@@ -33,13 +33,13 @@ body.wd #chips{bottom:auto;top:calc(88px + env(safe-area-inset-top))}
   let front = true; try { front = localStorage.getItem('pocketreads.cam') !== 'back'; } catch (e) {}
   const offer = () => { const m = location.hash.match(/^#o=(.+)$/); return m ? m[1] : ''; }; let code = offer();
   const say = (t, c, ms) => { const e = $('say'); if (!c && performance.now() < note) return; note = ms ? performance.now() + ms : 0; if (e.textContent !== t) e.textContent = t; e.className = c || ''; e.hidden = !t; };
-  const intro = () => { $('intro').textContent = code ? 'The game stays on your laptop. This phone is a second pair of eyes on your whole body.' : 'To link this phone to the game, open Camera > Add phone on the laptop and scan the code there. You can also start without it, to see what the camera sees.'; }; intro();
+  const intro = () => { $('intro').textContent = code ? 'The game stays on your laptop. This phone is a second pair of eyes on your whole body.' : 'To link this phone to the game, press the phone button beside Camera on the laptop and scan the code there. You can also start without it, to see what the camera sees.'; }; intro();
   const why = e => e && e.name === 'NotAllowedError' ? 'The camera is blocked for this page. Allow it in the browser\u2019s site settings, then tap Start again.' : e && e.name === 'NotFoundError' ? 'No camera found on this device.' : e && e.name === 'NotReadableError' ? 'Another app is using the camera. Close it, then tap Start again.' : 'The camera did not start. ' + (e && e.message || '');
   async function cam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: front ? 'user' : 'environment', width: { ideal: 640 }, height: { ideal: 480 } } }); v.srcObject = stream; await v.play(); lastT = -1; }
   async function awake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
   async function start() { if (busy) return; busy = true; $('err').textContent = ''; $('go').textContent = 'Starting...';
-    try { if (!navigator.mediaDevices) throw new Error('Open this page over https, in Safari or Chrome.'); await cam(); $('start').hidden = true; $('bar').hidden = false; words(); awake(); requestAnimationFrame(loop); if (code) link(); say('Loading the body reader...'); }
-    catch (e) { $('err').textContent = why(e); $('go').textContent = 'Start camera'; busy = false; return; }
+    try { if (!navigator.mediaDevices) throw new Error('Open this page over https, in Safari or Chrome.'); await cam(); $('start').hidden = true; $('bar').hidden = false; words(); awake(); requestAnimationFrame(loop); if (code && !K) link(); say('Loading the body reader...'); }
+    catch (e) { $('sheet').hidden = true; $('err').textContent = why(e); $('go').textContent = 'Start camera'; busy = false; return; }
     try { V = await import(new URL('body/vision_bundle.mjs', location.href).href); fs = await V.FilesetResolver.forVisionTasks(new URL('body/wasm', location.href).href);
       const o = d => ({ baseOptions: { modelAssetPath: new URL('body/models/pose_landmarker_lite.task', location.href).href, delegate: d }, runningMode: 'VIDEO', numPoses: 1 }); pose = await V.PoseLandmarker.createFromOptions(fs, o('GPU')).catch(() => V.PoseLandmarker.createFromOptions(fs, o('CPU'))); say('');
       READER.load(V, fs, new URL('body/', location.href).href).catch(() => {}); } catch (e) { say('The body reader did not load. Check the internet on this phone, then reload.', 'bad', 1e9); } }
@@ -67,6 +67,7 @@ body.wd #chips{bottom:auto;top:calc(88px + env(safe-area-inset-top))}
   $('flip').onclick = async () => { front = !front; try { localStorage.setItem('pocketreads.cam', front ? 'front' : 'back'); } catch (e) {} try { await cam(); } catch (e) { front = !front; try { await cam(); } catch (x) {} say('This phone could not switch cameras.', 'bad', 2500); } if (linked) K.tell({ flip: 1 }); };
   addEventListener('hashchange', () => { code = offer(); intro(); if (code && stream) link(); });
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !stream) return; awake(); const t = stream.getVideoTracks()[0]; if (!t || t.readyState !== 'live' || t.muted || v.paused) { try { await cam(); } catch (e) { say(why(e), 'bad', 1e9); } } });
+  if (code) { link(); start(); } /* opened by scanning the laptop's code: nothing to tap but Allow, and the answer is already on the screen */
   window.PHONE = { get K() { return K; }, words: L => { wl = L; words(); }, get linked() { return linked; }, get ghost() { return ghost; }, link }; /* test hook */
 })();
 </script></body></html>
