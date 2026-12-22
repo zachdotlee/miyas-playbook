@@ -4910,7 +4910,7 @@ const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
 const typeCls = t => 't-' + (t === 'Double move' || t === 'Trick' ? 'double' : t.toLowerCase());
 
 /* ---------- settings + favorites ---------- */
-const DEFAULTS = { statRing: true, wrRoom: 'trio', wrLine: [0, 1, 2], dwCard: false, zpbG: true, zpbD: false, cb: false, sound: true, volume: 0.6, wrist: true, haptics: true, hitShake: true, coachAlert: true, defMem: 'session', qb: 0, diff: 2, wind: false, coverage: 'situational', covReveal: 'always', disguise: false, aim: 'look', sens: 1, fov: 66, invertY: false, leadHint: true, readNums: true, routeLabels: true, trail: true, mask: 0.6, maskStyle: 'classic', gfx: 'auto', bob: true, cards: true, autoBook: true, openness: true, numbers: true, trajectory: true, redo: false, fireworks: true, posLabels: 'all', gamePlan: true, ballCam: true, ballFollow: true, followDist: 5, replayBallDist: 3, instantReplay: true, night: false, crowd: true, field: 'stadium', weather: 'random', gameSpeed: 1, intro: true, replayQBDist: 5, timing: 0.5, readCues: true, fatigue: true, gusts: true, theme: 'now', statPops: true, playerStyle: 'new', recap: 'full', qbCard: 'full', oval: 'prac' };
+const DEFAULTS = { statRing: true, wrRoom: 'trio', wrLine: [0, 1, 2], dwCard: false, zpbG: true, zpbD: false, cb: false, sound: true, volume: 0.6, wristCard: false, haptics: true, hitShake: true, coachAlert: true, defMem: 'session', qb: 0, diff: 2, wind: false, coverage: 'situational', covReveal: 'always', disguise: false, aim: 'look', sens: 1, fov: 66, invertY: false, leadHint: true, readNums: true, routeLabels: true, trail: true, mask: 0.6, maskStyle: 'classic', gfx: 'auto', bob: true, cards: true, autoBook: true, openness: true, numbers: true, trajectory: true, redo: false, fireworks: true, posLabels: 'all', gamePlan: true, ballCam: true, ballFollow: true, followDist: 5, replayBallDist: 3, instantReplay: true, night: false, crowd: true, field: 'stadium', weather: 'random', gameSpeed: 1, intro: true, replayQBDist: 5, timing: 0.5, readCues: true, fatigue: true, gusts: true, theme: 'now', statPops: true, playerStyle: 'new', recap: 'full', qbCard: 'full', oval: 'prac' };
 const MASK_IDS = { classic: '#maskClassic', thick: '#maskThick', cage: '#maskCage', visor: '#maskVisor', full: '#maskFull' };
 let settings = Object.assign({}, DEFAULTS);
 const UNI_DEF = { off: { p: '#f4f5f7', s: '#c9a64a', h: '#14306b', a: 'b' }, def: { p: '#b3242c', s: '#f0f0ec', h: '#f0f0ec', a: 'b' } };
@@ -11920,18 +11920,21 @@ function cdbOpen() { return new Promise(res => { try { const rq = indexedDB.open
 function cdbPut(k, v) { return new Promise(res => { try { const tx = CDB.db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } }); }
 function cdbGet(k) { return new Promise(res => { try { const rq = CDB.db.transaction('kv').objectStore('kv').get(k); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(undefined); } catch (e) { res(undefined); } }); }
 const packClip = c => Object.assign({}, c, { rec: c.rec && { meta: c.rec.meta, frames: c.rec.frames.map(x => ({ t: x.t, f: x.f instanceof Float32Array ? x.f : Float32Array.from(x.f) })) } }); // frames as compact float arrays
+const cdbRead = k => new Promise(res => { try { const rq = CDB.db.transaction('kv').objectStore('kv').get(k); rq.onsuccess = () => res({ ok: true, v: rq.result }); rq.onerror = () => res({ ok: false }); } catch (e) { res({ ok: false }); } });
+const CLIP_SEEN = new Set(); /* (v528) clips this page has held: one it doesn't know was saved by another window, so it joins instead of being written over */
+function clipPut() { clips.forEach(c => CLIP_SEEN.add(c.clipId)); return new Promise(res => { try { const tx = CDB.db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), rq = st.get('clips'); rq.onsuccess = () => { try { const add = (rq.result || []).filter(c => c && !CLIP_SEEN.has(c.clipId)); if (add.length) { add.forEach(c => CLIP_SEEN.add(c.clipId)); clips = clips.concat(add).sort((a, b) => (b.when || 0) - (a.when || 0)); } st.put(clips.map(packClip), 'clips'); } catch (e) { try { tx.abort(); } catch (x) {} } }; tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } }); }
 function saveClips() {
-  if (CDB.ok) { cdbPut('clips', clips.map(packClip)).then(ok => { if (!ok) toast('Couldn\'t save clips on this device'); }); return true; }
+  if (CDB.ok) { clipPut().then(ok => { if (!ok) toast('Couldn\'t save clips on this device'); }); return true; }
   if (clips.length > 30) clips.length = 30; try { localStorage.setItem('pocketreads.clips', JSON.stringify(clips)); return true; } catch (e) { return false; } }
-cdbOpen().then(async ok => { if (!ok) return; const stored = await cdbGet('clips'); const have = new Set((stored || []).map(c => c.clipId)), old = clips.filter(c => !have.has(c.clipId));
-  clips = (stored || []).concat(old).sort((a, b) => (b.when || 0) - (a.when || 0)).slice(0, CLIP_MAX);
-  if (old.length || !stored) await cdbPut('clips', clips.map(packClip));
+cdbOpen().then(async ok => { if (!ok) return; logBoot(); const got = await cdbRead('clips'); if (!got.ok) return; /* (v528) a failed read used to look like no clips, and an empty list was written over them */ trashBoot(); const stored = got.v; const have = new Set((stored || []).map(c => c.clipId)), old = clips.filter(c => !have.has(c.clipId));
+  clips = (stored || []).concat(old).sort((a, b) => (b.when || 0) - (a.when || 0)); clips.forEach(c => CLIP_SEEN.add(c.clipId));
+  if (old.length) await clipPut();
   try { localStorage.removeItem('pocketreads.clips'); } catch (e) {} // moved over: frees localStorage for everything else
   if (PB.open && PB.menu === 'clips') renderPlaybook(); });
 // removed clips sit in the trash for 30 days, then they're gone for good
 let clipTrash = []; try { clipTrash = JSON.parse(localStorage.getItem('pocketreads.cliptrash') || '[]'); } catch (e) {}
-function saveTrash() { const now = Date.now(); clipTrash = clipTrash.filter(c => now - c.trashedAt < 30 * 864e5).slice(-10); for (;;) { try { localStorage.setItem('pocketreads.cliptrash', JSON.stringify(clipTrash)); return true; } catch (e) { if (!clipTrash.length) return false; clipTrash.shift(); } } }
-saveTrash();
+function saveTrash() { const now = Date.now(); clipTrash = clipTrash.filter(c => now - c.trashedAt < 30 * 864e5).slice(-10); if (CDB.ok) { cdbPut('cliptrash', clipTrash).then(ok => { if (ok) try { localStorage.removeItem('pocketreads.cliptrash'); } catch (e) {} }); return true; } /* (v528) ten replays took most of localStorage's room, and the throws paid for it */ for (;;) { try { localStorage.setItem('pocketreads.cliptrash', JSON.stringify(clipTrash)); return true; } catch (e) { if (!clipTrash.length) return false; clipTrash.shift(); } } }
+async function trashBoot() { const g = await cdbRead('cliptrash'); if (!g.ok) return; const have = new Set(clipTrash.map(c => c.clipId)); clipTrash = (g.v || []).filter(c => !have.has(c.clipId)).concat(clipTrash).sort((a, b) => (a.trashedAt || 0) - (b.trashedAt || 0)); saveTrash(); }
 function trashClip(c) { if (!c) return; clipTrash.push(Object.assign({}, c, { trashedAt: Date.now(), rec: c.rec && { meta: c.rec.meta, frames: c.rec.frames.map(x => ({ t: x.t, f: Array.from(x.f, v => Math.round(v * 100) / 100) })) } })); saveTrash(); }
 const isSaved = e => !!(e && e.clipId && clips.some(c => c.clipId === e.clipId));
 function toggleSaveClip(e) {
@@ -11942,7 +11945,7 @@ function toggleSaveClip(e) {
   const c = { clipId: e.clipId, vd: e.vd || '', when: e.when || Date.now(), desc: (e.clip && e.clip.desc) || (e.result + (e.yds ? ' · ' + e.yds + ' yd' : '')), thumb: e.thumb || null, mode: e.mode, play: e.play, cov: e.cov, type: e.type, result: e.result, cls: e.cls, grade: e.grade, yds: e.yds, air: e.air, dd: e.dd, qb: e.qb,
     rec: { meta: e.rec.meta, frames: e.rec.frames.map(x => ({ t: r2(x.t), f: Array.from(x.f, r2) })) } };
   const cap = CDB.ok ? CLIP_MAX : 30; clips.unshift(c); if (clips.length > cap) { clips.slice(cap).forEach(trashClip); clips.length = cap; }
-  while (!saveClips() && clips.length > 1) clips.pop(); // out of room: drop the oldest
+  if (!saveClips()) toast('This browser is out of storage, so the clip isn\'t saved. Remove one and try again.'); /* (v528) it used to throw away your oldest clips until the new one fit */
   if (e.name) c.name = e.name; toast('Saved to your clips (Menu → Clips)'); try { clipNameAsk(c); } catch (er) {} return true;
 }
 function heartBtn(e, id) { return '<button class="heart' + (isSaved(e) ? ' on' : '') + '" type="button" ' + id + ' title="Save this clip" aria-label="Save this clip">♥</button>'; }
@@ -12762,7 +12765,7 @@ function finalScreen() {
   if (G.season && G.playoff && G.me === G.cpu) { const me = Math.random() < 0.5 + (S.game.dAdj || 0) * -0.08; gScore(me ? 'me' : 'cpu', 3, 'Field goal in the second overtime'); } // the playoffs can't end in a tie
   G.over = true; G.won = G.me > G.cpu; G.run = false; const sfin = G.season ? seasonFinal(G) : null;
   const head = G.me > G.cpu ? 'You win' : G.me < G.cpu ? 'You lose' : 'Tie game';
-  try { const rec = JSON.parse(localStorage.getItem('pocketreads.games') || '[]'); rec.push({ t: Date.now(), me: G.me, cpu: G.cpu, opp: G.opp, q: G.opts.q, lvl: G.opts.cpu, st: s }); localStorage.setItem('pocketreads.games', JSON.stringify(rec.slice(-100))); } catch (e) {}
+  try { const rec = JSON.parse(localStorage.getItem('pocketreads.games') || '[]'); rec.push({ t: Date.now(), me: G.me, cpu: G.cpu, opp: G.opp, q: G.opts.q, lvl: G.opts.cpu, st: s }); localStorage.setItem('pocketreads.games', JSON.stringify(rec.slice(-500))); } catch (e) {}
   if (G.season && G.playoff && G.round === 3 && SEASON && SEASON.done && SEASON.done.me) { updateHud(); trophyCeremony(G, () => championScreen()); return; } /* won the Super Bowl */
   gameDlg('<div class="gd-k">Final' + (G.q >= 5 ? ' · OT' : '') + '</div><h2 class="' + (G.won ? 'win' : G.me < G.cpu ? 'loss' : '') + '">' + head + '</h2>' + scoreLine() +
     '<div class="gd-stats"><div><b>' + s.comp + '/' + s.att + '</b><span>Passing</span></div><div><b>' + s.yds + '</b><span>Pass yds</span></div><div><b>' + s.td + '</b><span>Pass TD</span></div><div><b>' + s.int + '</b><span>INT</span></div><div><b>' + s.ryds + '</b><span>Rush yds</span></div><div><b>' + (s.att ? Math.round(s.comp / s.att * 100) : 0) + '%</b><span>Comp</span></div></div>' + scoringHTML() + tendTookHTML(G) + (sfin ? '<p class="gd-sub">' + esc(sfin) + '</p>' : ''),
@@ -13093,7 +13096,7 @@ function seasonRestore() {
    After a load the page reloads. Until then every save is switched off, or the old stats still in memory would be written over the new ones. Test: sv.js. */
 const SV_KIND = 'miyas-playbook-stats', SV_LOCAL = /^pocketreads\.(gfxLow|gfxFix|errlog|rookie|seenAbout|spw|clips)$/, SV_BODY = /^pocketreads\.(body|moves)$/;
 const svParse = t => { try { return JSON.parse(t); } catch (e) { return null; } };
-function svKeys() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !SV_LOCAL.test(k)) o[k] = localStorage.getItem(k); } return o; }
+function svKeys() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !SV_LOCAL.test(k)) o[k] = localStorage.getItem(k); } Object.keys(LG).forEach(k => { o['pocketreads.' + k] = JSON.stringify(LG[k].get()); }); o['pocketreads.cliptrash'] = JSON.stringify(clipTrash); return o; } /* (v528) the logs in full, not the short copies */
 function svData() { try { flushLater(true); } catch (e) {} try { if (SEASON) seasonSave(); } catch (e) {} const r2 = v => Math.round(v * 100) / 100;
   return { kind: SV_KIND, v: 1, at: Date.now(), ls: svKeys(), clips: clips.map(c => Object.assign({}, c, { rec: c.rec && { meta: c.rec.meta, frames: c.rec.frames.map(x => ({ t: x.t, f: Array.from(x.f, r2) })) } })) }; }
 async function svSave() {
@@ -13109,7 +13112,7 @@ function svMerge(L, F, takeSeason) {
   const byId = (a, b, k, join) => { const m = new Map(); A(b).concat(A(a)).forEach(x => { if (!x) return; m.set(x[k], m.has(x[k]) && join ? join(x, m.get(x[k])) : x); }); return [...m.values()]; }; /* same id twice: the one here wins, or join(here, file) */
   const grow = (a, b) => { if (a == null) return b; if (b == null) return a; if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b); if (typeof a === 'boolean' && typeof b === 'boolean') return a || b; if (Array.isArray(a) && Array.isArray(b)) return log(a, b, 1e6, '_'); if (typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) { const o = Object.assign({}, b); Object.keys(a).forEach(k => { o[k] = grow(a[k], b[k]); }); return o; } return a; };
   const R = {
-    throws: (a, b) => log(a, b, 4000, 't'), runs: (a, b) => log(a, b, 3000, 't'), snaps: (a, b) => log(a, b, 2000, 't'), games: (a, b) => log(a, b, 100, 't'),
+    throws: (a, b) => log(a, b, LOG_MAX, 't'), runs: (a, b) => log(a, b, LOG_MAX, 't'), snaps: (a, b) => log(a, b, LOG_MAX, 't'), games: (a, b) => log(a, b, 500, 't'),
     seasons: (a, b) => byId(a, b, 'id').sort((x, y) => (x.end || 0) - (y.end || 0)).slice(-30),
     scrap: (a, b) => byId(a, b, 'id', (x, y) => A(y.pages).length > A(x.pages).length ? y : x).sort((x, y) => (parseInt(x.id, 36) || 0) - (parseInt(y.id, 36) || 0)),
     cliptrash: (a, b) => byId(a, b, 'clipId').sort((x, y) => (x.trashedAt || 0) - (y.trashedAt || 0)).slice(-10),
@@ -13131,8 +13134,11 @@ async function svApply(o, takeSeason) {
   if (S.game && S.game.season) { try { seasonSave(); endGameMode(); } catch (e) {} } try { flushLater(true); } catch (e) {}
   const L = svKeys(), old = {}, W = svMerge(L, o.ls, takeSeason), put = () => Object.keys(W).forEach(k => { if (!(k in old)) old[k] = localStorage.getItem(k); localStorage.setItem(k, W[k]); }), all = svClips(o.clips), left = Math.max(0, all.length - CLIP_MAX);
   const undo = () => { Object.keys(old).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); Object.keys(old).forEach(k => { try { if (old[k] != null) localStorage.setItem(k, old[k]); } catch (e) {} }); };
-  try { put(); } catch (e) { undo(); /* out of room: the scrapbook's pictures and the clip trash go first */ const tr = 'pocketreads.cliptrash'; if (W[tr]) W[tr] = L[tr] || '[]'; const sc = 'pocketreads.scrap'; if (W[sc]) W[sc] = JSON.stringify(svParse(W[sc]).map(a => Object.assign({}, a, { pages: (a.pages || []).map(p => { const q = Object.assign({}, p); delete q.img; return q; }) }))); try { put(); } catch (e2) { undo(); toast('This browser is out of storage, so nothing was loaded.'); return; } }
+  const FULL = {}; Object.keys(LG).forEach(k => { const key = 'pocketreads.' + k; if (W[key] == null) return; FULL[k] = svParse(W[key]) || []; if (FULL[k].length > LS_KEEP) W[key] = JSON.stringify(FULL[k].slice(-LS_KEEP)); }); /* (v526) the vault gets the whole log below, localStorage the newest */
+  const short = () => { if (!CDB.ok) return; Object.keys(FULL).forEach(k => { W['pocketreads.' + k] = JSON.stringify(FULL[k].slice(-200)); }); };
+  try { put(); } catch (e) { undo(); short(); /* out of room: the scrapbook's pictures and the clip trash go first */ const tr = 'pocketreads.cliptrash'; if (W[tr]) W[tr] = L[tr] || '[]'; const sc = 'pocketreads.scrap'; if (W[sc]) W[sc] = JSON.stringify(svParse(W[sc]).map(a => Object.assign({}, a, { pages: (a.pages || []).map(p => { const q = Object.assign({}, p); delete q.img; return q; }) }))); try { put(); } catch (e2) { undo(); toast('This browser is out of storage, so nothing was loaded.'); return; } }
   if (all.length > clips.length) { const keep = all.slice(0, CDB.ok ? CLIP_MAX : 30), ok = CDB.ok ? await cdbPut('clips', keep.map(packClip)) : (() => { try { localStorage.setItem('pocketreads.clips', JSON.stringify(keep)); return true; } catch (e) { return false; } })(); if (!ok) { undo(); toast('Couldn\'t save the clips, so nothing was loaded.'); return; } }
+  if (CDB.ok) for (const k of Object.keys(FULL)) if (!(await cdbPut('log.' + k, FULL[k]))) { undo(); toast('Couldn\'t save the throws, so nothing was loaded.'); return; } /* the loaded list already holds everything this copy had */
   try { localStorage.setItem('pocketreads.seenAbout', '1'); } catch (e) {} Storage.prototype.setItem = Storage.prototype.removeItem = () => {}; CDB.ok = false; /* no saves from the old stats in memory: the reload reads the new ones */
   toast('Stats loaded.' + (left ? ' You have over ' + CLIP_MAX + ' clips, so the oldest ' + left + ' stayed out.' : '') + ' Restarting the game...'); setTimeout(() => location.reload(), left ? 3500 : 1200); }
 function svLoad() {
@@ -13361,11 +13367,10 @@ function flushLater(force) { LATER.t = 0; if (!LATER.q.size) return; const busy 
   if (busy && !force && performance.now() - LATER.since < 20000) { LATER.t = setTimeout(flushLater, 1200); return; }
   const fns = [...LATER.q.values()]; LATER.q.clear(); LATER.since = 0; fns.forEach(f => { try { f(); } catch (e) {} }); }
 addEventListener('pagehide', () => flushLater(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) flushLater(true); });
-function saveThrows() { try { localStorage.setItem('pocketreads.throws', JSON.stringify(THROWS)); } catch (e) { if (THROWS.length > 300) { THROWS.splice(0, Math.floor(THROWS.length / 3)); try { localStorage.setItem('pocketreads.throws', JSON.stringify(THROWS)); } catch (e2) {} } } }
-if (THROWS.length > 4000) { THROWS.splice(0, THROWS.length - 4000); saveThrows(); }
+function saveThrows() { logSave('throws'); } /* (v528) never cuts the log to make it fit: see SAVED PLAYS below */
 let RUNS = []; try { RUNS = JSON.parse(localStorage.getItem('pocketreads.runs') || '[]'); if (!Array.isArray(RUNS)) RUNS = []; } catch (e) { RUNS = []; }
 let RUN_T0 = 0; try { RUN_T0 = +localStorage.getItem('pocketreads.runs0') || 0; if (!RUN_T0) { RUN_T0 = Date.now(); localStorage.setItem('pocketreads.runs0', String(RUN_T0)); } } catch (e) { RUN_T0 = Date.now(); } // rushing has been tracked since this moment
-function saveRuns() { if (RUNS.length > 3000) RUNS.splice(0, RUNS.length - 3000); try { localStorage.setItem('pocketreads.runs', JSON.stringify(RUNS)); } catch (e) {} }
+function saveRuns() { logSave('runs'); }
 const gradeLetter = sc => sc >= 93 ? 'A+' : sc >= 85 ? 'A' : sc >= 80 ? 'A-' : sc >= 76 ? 'B+' : sc >= 70 ? 'B' : sc >= 66 ? 'B-' : sc >= 62 ? 'C+' : sc >= 56 ? 'C' : sc >= 52 ? 'C-' : sc >= 45 ? 'D' : 'F';
 function runGrade(res, rl) { // how good was the run: the yards, whether it moved the chains or scored, the moves that worked, and getting down safely
   const y = res.yds | 0, need = Math.max(1, Math.round(S.marker - S.los)), mv = rl.mv || [], ok = mv.filter(m => m.ok && m.k !== 'slide').length, bad = mv.filter(m => !m.ok).length, td = res.kind === 'td';
@@ -13382,8 +13387,53 @@ let SNAPS = []; try { SNAPS = JSON.parse(localStorage.getItem('pocketreads.snaps
 function logSnap(r) { // every snap on a play (not just throws), so sacks can be tracked per play
   if (!isPlayMode() || !r || isOpen()) return; const p = curPlay(); if (!p || p.run) return;
   SNAPS.push({ t: Date.now(), e: S.escapeT != null ? 1 : 0, st: +S.t.toFixed(2), ls: Math.abs(S.yaw) < 0.2 ? 'middle' : S.yaw > 0 ? 'left' : 'right', p: p.id, k: r.kind === 'sack' || (r.kind === 'fumble' && !S.releaseT) ? 'sack' : r.kind, m: S.mode === 'drive' ? (S.tm ? (S.tm.game ? 'game' : '2min') : 'drive') : S.mode });
-  if (SNAPS.length > 2000) SNAPS.splice(0, SNAPS.length - 2000); saveLater('snaps', () => { try { localStorage.setItem('pocketreads.snaps', JSON.stringify(SNAPS)); } catch (e) {} });
+  saveLater('snaps', () => logSave('snaps'));
 }
+/* =====================================================================
+   (v528) SAVED PLAYS: NOTHING IS DROPPED QUIETLY.
+   WHERE THEY LIVE. The big logs (LG: throws, runs, snaps) are kept in full in IndexedDB (the vault, key 'log.<name>', lots of room).
+   localStorage holds a copy of the newest ones (LS_KEEP) so the page still starts with them at once. Before v528 a full localStorage made saveThrows cut the oldest THIRD of
+   the throws without a word, and a second window of the game wrote its own older list over the newer one. Now:
+   - logSave(name) first takes in plays another window saved (anything on disk this page has never held, LG.x.seen), then writes. logBoot() does the same with the vault at startup,
+     so throws cut from localStorage come back. A play this page removed itself (My bad) is in seen, so it stays removed.
+   - A full localStorage makes room by shortening the copies that are safe in the vault (lsRoom), and says so on screen if a save still fails (lsWarn). Never cut a log to make room.
+   - One backup of everything as it was before v528, then one a day for four days, sits in the vault under 'bak' (bakList / bakRestore(i) in the console).
+   ===================================================================== */
+const LOG_MAX = 20000, LS_KEEP = 4000, logId = e => e.t + '|' + (e.p || '') + '|' + (e.k || '') + '|' + (e.y == null ? '' : e.y);
+const logLoad = k => { try { const a = JSON.parse(localStorage.getItem('pocketreads.' + k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const LG = { throws: { get: () => THROWS, set: a => { THROWS = a; } }, runs: { get: () => RUNS, set: a => { RUNS = a; } }, snaps: { get: () => SNAPS, set: a => { SNAPS = a; } } };
+Object.keys(LG).forEach(k => { const L = LG[k]; L.seen = new Set(L.get().map(logId)); L.last = null; L.safe = false; });
+let BAK0 = (() => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && k !== 'pocketreads.cliptrash' && k !== 'pocketreads.clips') o[k] = localStorage.getItem(k); } } catch (e) {} return o; })();
+/* takes plays from elsewhere (another window, the vault) into this page's list. True when something was new */
+function logTake(k, list) { const L = LG[k], a = L.get(), add = []; for (const e of a) L.seen.add(logId(e));
+  if (Array.isArray(list)) for (const e of list) { if (!e || !e.t) continue; const id = logId(e); if (L.seen.has(id)) continue; L.seen.add(id); add.push(e); }
+  if (!add.length) return false; L.set(a.concat(add).sort((x, y) => x.t - y.t)); return true; }
+function logLS(k) { const L = LG[k], a = L.get(); let n = LS_KEEP; for (;;) { try { const s = JSON.stringify(a.length > n ? a.slice(-n) : a); localStorage.setItem('pocketreads.' + k, s); L.last = s; return true; } catch (e) { if (n > 200 && L.safe) { n = 200; continue; } return false; } } }
+function logSave(k) { const L = LG[k]; try { const d = localStorage.getItem('pocketreads.' + k); if (d && d !== L.last) logTake(k, svParse(d)); } catch (e) {} const ok = logLS(k); logVault(k).then(v => { if (!v && !ok) lsWarn(); else if (v && !ok) logLS(k); }); }
+/* one read and write in a single step, so two windows can't lose each other's plays */
+function logVault(k) { const L = LG[k]; if (!CDB.ok) return Promise.resolve(false); return new Promise(res => { try { const tx = CDB.db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), rq = st.get('log.' + k); let more = false;
+    rq.onsuccess = () => { try { more = logTake(k, rq.result); const a = L.get(); if (a.length > LOG_MAX) L.set(a.slice(-LOG_MAX)); st.put(L.get(), 'log.' + k); } catch (e) { try { tx.abort(); } catch (x) {} } };
+    tx.oncomplete = () => { L.safe = true; if (more) logLS(k); res(true); }; tx.onerror = tx.onabort = () => { L.safe = false; res(false); }; } catch (e) { L.safe = false; res(false); } }); }
+/* the plays before a My bad come back; what another window added meanwhile stays */
+function logBack(k, old, at) { const have = new Set(old.map(logId)), x = LG[k].get().filter(e => !have.has(logId(e)) && e.t < (at || 0)); return x.length ? old.concat(x).sort((a, b) => a.t - b.t) : old; }
+async function logBoot() { /* called once, when the vault is open */
+  try { const bk = await cdbGet('bak'), B = Array.isArray(bk) ? bk : [], day = 864e5, l = B[B.length - 1]; if (BAK0 && Object.keys(BAK0).length && (!B.length || Date.now() - l.at > day)) { B.push({ at: Date.now(), v: VERSIONS[0].v, ls: BAK0 }); while (B.length > 5) B.splice(1, 1); await cdbPut('bak', B); } BAK0 = null; } catch (e) {}
+  for (const k of Object.keys(LG)) await logVault(k);
+  try { if (navigator.storage && navigator.storage.persist && /Chrome|Safari/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); } catch (e) {} /* asks the browser not to clear the saves by itself */
+  if (PB.open && PB.menu === 'stats') renderPlaybook(); }
+async function bakList() { return ((await cdbGet('bak')) || []).map((b, i) => [i, new Date(b.at).toLocaleString(), b.v, Object.keys(b.ls).length + ' things']); }
+async function bakRestore(i) { const b = ((await cdbGet('bak')) || [])[i]; if (!b) return false; await svApply({ kind: SV_KIND, v: 1, at: b.at, ls: b.ls, clips: [] }, false); return true; }
+/* a save that doesn't fit: shorten the copies of logs that are safe in the vault, then try once more */
+function lsRoom(not) { let n = 0; Object.keys(LG).forEach(k => { const L = LG[k], key = 'pocketreads.' + k; if (key === not || !L.safe || L.get().length <= 200 || localStorage.getItem(key) !== L.last) return; const s = JSON.stringify(L.get().slice(-200)); if (s.length >= L.last.length) return; try { LS_SET.call(localStorage, key, s); n += L.last.length - s.length; L.last = s; } catch (e) {} }); return n; }
+let lsWarnT = 0; function lsWarn() { if (Date.now() - lsWarnT < 12e4) return; lsWarnT = Date.now(); try { toast('This browser is out of storage, so the last save didn\'t fit. Save your stats to a file in Settings, My stats.'); } catch (e) {} }
+const LS_SET = Storage.prototype.setItem;
+Storage.prototype.setItem = function (k, v) { try { return LS_SET.call(this, k, v); } catch (e) { if (this !== localStorage || !/^pocketreads\./.test(k)) throw e; if (lsRoom(k) > 0) { try { return LS_SET.call(this, k, v); } catch (e2) {} } if (!(k.slice(12) in LG)) lsWarn(); throw e; } };
+addEventListener('storage', e => { try { if (e.storageArea !== localStorage || !e.key || !e.key.startsWith('pocketreads.') || e.newValue == null) return; const k = e.key.slice(12); /* another window of the game saved: keep up with it, so neither writes over the other */
+  if (LG[k]) { logTake(k, svParse(e.newValue)); return; }
+  if (k === 'sessions') { const a = svParse(e.newValue); if (Array.isArray(a)) sessions = a.filter(x => x && x.id !== SESSION.id).concat(sessions.filter(x => x.id === SESSION.id)); return; }
+  if (k === 'records') { const o = svParse(e.newValue); if (o) REC = o; return; }
+  } catch (er) {} });
+
 /* Coach's read on a play: plain-language patterns from your own throws and sacks */
 function playInsights(id, A) {
   const out = [], comp = e => e.k === 'catch' || e.k === 'td', RN = r => ({ X: 'WR1', Z: 'WR2', H: 'SLOT', Y: 'TE', RB: 'RB' })[r] || r, pc = (a, b) => Math.round(a / b * 100) + '%';
@@ -13421,7 +13471,6 @@ function logThrow(r) {
   if (r.setup) THROWS[THROWS.length - 1].su = r.setup.ok ? (r.setup.how === 'pump' ? 2 : 1) : 0;
   if (S.plan && S.plan.top && r.target) THROWS[THROWS.length - 1].rr = r.target.role === S.plan.top.role ? 1 : 0; /* (Prompt 72) threw to the read computePlan picked */
   S.lastThrow = THROWS[THROWS.length - 1];
-  if (THROWS.length > 4000) THROWS.splice(0, THROWS.length - 4000);
   saveLater('throws', saveThrows);
 }
 const offSpot = t => t.sx != null && (!!t.scr || Math.abs(t.qx - t.sx) > 3 || (t.l + (t.qd ?? -7)) > t.sz + 1); // a drop-back is not a scramble: lateral movement, climbing the pocket or a flushed QB is
@@ -13757,6 +13806,8 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '528', d: '2026-12-22', t: 'Your throws can\'t get lost', items: ['Your throws, runs and snaps are now kept in a bigger, safer place. When the browser ran out of room, the game used to delete the oldest third of your throws without saying so. It never does that anymore.', 'Two windows of the game open at once no longer write over each other\'s throws and clips.', 'When clips don\'t fit, the game tells you. It used to delete your oldest ones to make room.', 'It keeps up to five backups of your stats by itself, the first one from before this update.'] },
+  { v: '527', d: '2026-12-22', img: [['upd/v527-1.webp', 'Before and after you pick a play', 1000, 264]], t: 'No pop-up after you pick a play', items: ['The little card at the bottom that repeated your play is gone. Your play is at the top left, as always.', 'If you want it back, it is in Settings under Help on the field.'] },
   { v: '526', d: '2026-12-22', img: [['upd/v526-1.webp', 'The diving catch from the side: back arched, head up, legs trailing', 1000, 500], ['upd/v526-2.webp', 'The same dive from above', 1000, 500]], t: 'Diving catches are no longer flat', items: ['A receiver laying out for a ball used to fly dead straight, like a plank. Now his back arches, his head comes up to the ball and his legs trail behind with the knees folded. Same catches as before, a new look.'] },
   { v: '525', d: '2026-12-22', img: [['upd/v525-1.webp', 'Play Practice: pick where you start, right under the play', 1000, 522], ['upd/v525-2.webp', 'Open Field: the three things to try', 1000, 522]], t: 'Training: where to start, in plain sight', items: ['Play Practice shows the play\'s name, its picture and "Where to start" (after a punt, red zone, or a spot you choose) right away. They were hidden under the Terms tab.', 'Open Field shows its "Try this" list right away too.'] },
   { v: '524', d: '2026-12-22', img: [['upd/v524-1.webp', 'One hand at full stretch, the other breaking the fall', 1000, 500], ['upd/v524-2.webp', 'Hands to the helmet after a drop', 1000, 500]], t: 'One-handed diving catch, a reaction after a drop', items: ['A diving catch at the very edge of his reach is now made with one outstretched hand, while the other hand goes down to break the fall. Same catches as before, a new look.', 'After a plain drop, the receiver puts both hands to his helmet, head back, then lets it drop. The pause before the result card is a little longer there (1.5 seconds, was 0.9) so you see it.'] },
@@ -17626,7 +17677,7 @@ const STAT_KEYS = ['points', 'tds', 'drives', 'plays', 'att', 'comp', 'yds', 'ry
 /* Part 13: today's throws scanned from the end (log is chronological) instead of a Date per entry; career TD count kept incrementally */
 function throwsOnDay(dk) { const out = []; for (let i = THROWS.length - 1; i >= 0; i--) { const e = THROWS[i], k = dayKey(e.t); if (k === dk) out.push(e); else if (k < dk) break; } return out.reverse(); }
 const TDC = { n: 0, td: 0, last: null };
-function tdCount() { if (THROWS.length < TDC.n || (TDC.n && THROWS[TDC.n - 1] !== TDC.last)) { TDC.n = 0; TDC.td = 0; } for (let i = TDC.n; i < THROWS.length; i++) if (THROWS[i].k === 'td') TDC.td++; TDC.n = THROWS.length; TDC.last = THROWS[TDC.n - 1] || null; return TDC.td; }
+function tdCount() { const A = THROWS; if (A.length < TDC.n || (TDC.n && A[TDC.n - 1] !== TDC.last)) { TDC.n = 0; TDC.td = 0; } for (let i = TDC.n; i < A.length; i++) if (A[i].k === 'td') TDC.td++; TDC.n = A.length; TDC.last = A[TDC.n - 1] || null; return TDC.td; }
 const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function statDays() { // every visit rolled up into one row per calendar day
   const cur = Object.assign({}, SESSION, { points: drive.points }), by = {};
@@ -19283,7 +19334,7 @@ function renderSettings() {
   if (SND_ENABLED) html += '<div class="set"><label for="sSnd">Sound</label>' + chk('sSnd', settings.sound !== false) + '<div class="help">The cadence, the crowd, the catch, pads, the whistle. All made in the game, no downloads. It starts after your first click or key.</div></div>';
   if (SND_ENABLED) html += '<div class="set"><label for="sVol">Volume: <span id="sVolL">' + Math.round((settings.volume == null ? 0.6 : settings.volume) * 100) + '%</span></label>' + rangeT('sVol', 0, 1, 0.05, settings.volume == null ? 0.6 : settings.volume, [[0, 'Off'], [0.25, ''], [0.5, '50%'], [0.75, ''], [1, 'Full']]) + '</div>';
   html += '<div class="set"><label for="sShake">Screen shake on big hits</label>' + chk('sShake', settings.hitShake !== false) + '</div>';
-  html += '<div class="set"><label for="sWrist">Wristband card when you call a play</label>' + chk('sWrist', settings.wrist !== false) + '</div>';
+  html += '<div class="set"><label for="sWrist">Wristband card when you call a play</label>' + chk('sWrist', settings.wristCard === true) + '<div class="help">Off: the play card at the top left already shows your play.</div></div>';
   if (hapOK()) html += '<div class="set"><label for="sHap">Phone vibration on touchdowns, picks and sacks</label>' + chk('sHap', settings.haptics !== false) + '</div>';
   html += '<div class="set"><label>My stats</label><div class="sv-row"><button class="btn" id="sSvSave" type="button">Save to a file</button><button class="btn" id="sSvLoad" type="button">Load a file</button></div><div class="help">Everything saved in this browser: throws, clips, scrapbook, season, records, custom plays and settings. Load the file on another copy of the game to pick up where you left off. Loading adds to what is there.</div></div>';
   html += '<div class="set" style="border:0"><label>Reset drive</label><button class="btn" id="sReset" type="button">Start a new game</button></div>';
@@ -19340,7 +19391,7 @@ function renderSettings() {
   bind('sBob', 'bob', e => e.checked);
   bind('sCB', 'cb', e => e.checked, cbApply);
   if (SND_ENABLED) { bind('sSnd', 'sound', e => e.checked, () => { sndWake(); sndApply(); if (settings.sound !== false) sndPlay('pop'); }); bind('sVol', 'volume', e => +e.value, () => { $('#sVolL').textContent = Math.round(settings.volume * 100) + '%'; sndWake(); sndApply(); sndPlay('pop'); }); }
-  bind('sShake', 'hitShake', e => e.checked); bind('sWrist', 'wrist', e => e.checked); if ($('#sHap')) bind('sHap', 'haptics', e => e.checked, () => { if (settings.haptics !== false) buzz('sack'); });
+  bind('sShake', 'hitShake', e => e.checked); bind('sWrist', 'wristCard', e => e.checked); if ($('#sHap')) bind('sHap', 'haptics', e => e.checked, () => { if (settings.haptics !== false) buzz('sack'); });
   bind('sMask', 'mask', e => +e.value, () => { $('#sMaskL').textContent = Math.round(settings.mask * 100) + '%'; renderMaskPrev(); });
   
   renderMaskPrev();
@@ -21208,7 +21259,7 @@ function rdStep() { if (!RD.on) { if (RD.g) rdOff(); return; } if (S.state !== '
 /* (v431, Prompt 35) THE WRISTBAND, page only. Real quarterbacks wear a numbered grid of plays on the wrist: the coach sends in a number, the QB lifts the flap and reads the play off it.
    wbNum(p) = the play's wristband number: its place in PLAYS (1, 2, 3...), so it stays the same for as long as plays are only added at the end of their lists (a new play in the middle moves the numbers after it). It is on every play tile (the #N chip) and on the card.
    wbShow() runs when a called play's playbook has closed (callSelected): #wrist comes up, the flap lifts (CSS: wbUp, wbFlap), it holds about 1.6 s and drops. wbOff() takes it away at once: the snap, the playbook opening, leaving the line (checked every frame in the updateCamera wrapper).
-   Timers check WB.n instead of trusting clearTimeout. Off with settings.wrist === false (Settings). Nothing in S, nothing read by the play. */
+   Timers check WB.n instead of trusting clearTimeout. Off unless settings.wristCard is true (Settings; a new key, so an old saved wrist: true does not bring it back): Zach, 2026-12-22, the play card at the top left already shows the play. Nothing in S, nothing read by the play. */
 const WB = { n: 0, el: null };
 function wbNum(p) { const z = p && zpbPos(p.id); if (z) return z; const i = PLAYS.indexOf(p); return i < 0 ? 0 : i + 1; } /* (Prompt 72) install plays read tier-play, like 3-2 */
 /* =====================================================================
@@ -21612,7 +21663,7 @@ function zpbInstRes(r, p, comp, runOk) { const A = S.inst; if (!A || S.mode !== 
 { const st = document.createElement('style'); st.textContent = '.zpb-inst p{margin:6px 0;font-size:13px;line-height:1.4}.zpb-inst .zpb-inst-l{color:var(--muted);font-size:12px}.zpb-inst .zpb-inst-l b{color:var(--gold);font-weight:600}.zpb-inst .btn{margin-top:6px}'; document.head.appendChild(st); }
 
 function wbOff() { WB.n++; const el = WB.el || (WB.el = $('#wrist')); if (el && !el.hidden) { el.hidden = true; el.className = ''; } }
-function wbShow() { const el = WB.el || (WB.el = $('#wrist')); if (!el || settings.wrist === false || !isPlayMode() || S.state !== 'presnap' || PB.open) return false; const p = curPlay(); if (!p) return false; const F = FORMATIONS[p.form] || {}; let ZK = null; try { ZK = zpvKind(p); if (ZK === 'base') ZK = null; } catch (e) {} /* (v471) the playbook colour of this play */
+function wbShow() { const el = WB.el || (WB.el = $('#wrist')); if (!el || settings.wristCard !== true || !isPlayMode() || S.state !== 'presnap' || PB.open) return false; const p = curPlay(); if (!p) return false; const F = FORMATIONS[p.form] || {}; let ZK = null; try { ZK = zpvKind(p); if (ZK === 'base') ZK = null; } catch (e) {} /* (v471) the playbook colour of this play */
   el.innerHTML = '<div class="wb-band"><div class="wb-card' + (ZK ? ' zk-' + ZK : '') + '"><div class="wb-n"><small>PLAY</small>' + wbNum(p) + '</div><div class="wb-t"><b>' + esc(p.name) + (ZK ? '<i class="wb-sh" style="font-style:normal">' + ZPV_SH[ZK] + '</i>' : '') + '</b><span>' + esc((F.name || F.family || '') + (S.flip ? ' · flipped' : '')) + '</span></div><div class="wb-d">' + playSVG(p) + '</div></div><div class="wb-flap">WRISTBAND</div></div>';
   el.hidden = false; el.className = 'in'; const n = ++WB.n; setTimeout(() => { if (WB.n !== n) return; el.className = 'out'; setTimeout(() => { if (WB.n === n) { el.hidden = true; el.className = ''; } }, 280); }, 2300); return true; }
 { const _uc3 = updateCamera; updateCamera = function (dt) { const el = WB.el; if (el && !el.hidden && (S.state !== 'presnap' || PB.open)) wbOff(); return _uc3.apply(this, arguments); }; }
@@ -21636,7 +21687,7 @@ function mbCapture() {
   const ls = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !MB_SKIP.test(k)) ls[k] = localStorage.getItem(k); }
   const J = o => o == null ? null : JSON.stringify(o);
   S.mb = { ls, mode: S.mode, drive: J(drive), game: J(S.game), tm: S.game ? null : J(S.tm), TDS: J(TDS), REC: J(REC), sessions: J(sessions), hl: J(hlProgress), DPLAY: J(DPLAY), ARC: J(ARC_BEST), SEASON: J(SEASON),
-    DRVEND: J(DRVEND), REDODRV: J(REDODRV), IQ: J(IQ), hist: history.slice(), clips: clips.slice(), THROWS: THROWS.slice(), RUNS: RUNS.slice(), SNAPS: SNAPS.slice(), bs: backStack.slice(), snap: snapshot(), mem: memSnap(),
+    DRVEND: J(DRVEND), REDODRV: J(REDODRV), IQ: J(IQ), hist: history.slice(), clips: clips.slice(), at: Date.now(), THROWS: THROWS.slice(), RUNS: RUNS.slice(), SNAPS: SNAPS.slice(), bs: backStack.slice(), snap: snapshot(), mem: memSnap(),
     prevCall: S.prevCall, prac: S.prac ? Object.assign({}, S.prac) : null, flipSeen: S.flipSeen, streak: S.streak, streakUndo: S.streakUndo, redoPending: S.redoPending, dsgPick: S.dsgPick, jit: S.jit ? JSON.parse(JSON.stringify(S.jit)) : null, peek: S.peek, peekUsed: S.peekUsed, iqTwist: S.iqTwist, covId: S.covId, covWhy: S.covWhy, hlIdx: S.hlIdx, goalDone: S.goalDone, arc: S.arc ? J(S.arc) : null, used: false };
 }
 const mbReady = () => !!S.mb && !S.mb.used && !LOCK && S.mode === S.mb.mode && S.state !== 'replay' && (S.state === 'presnap' ? !S.hotSeq : !$('#result').hidden) && drawerKind == null && $('#leaveDlg').hidden && $('#pause').hidden && !PB.open && (!$('#gameDlg') || $('#gameDlg').hidden); // (v311) from the end of the play until you snap the next one: the result card, then the whole pre-snap
@@ -21649,7 +21700,7 @@ function myBad() {
   mbObj(drive, M.drive); if (S.game && M.game) mbObj(S.game, M.game); else if (S.tm && M.tm) mbObj(S.tm, M.tm);
   mbObj(TDS, M.TDS); REC = JSON.parse(M.REC || '{}'); sessions = JSON.parse(M.sessions || '[]'); hlProgress = JSON.parse(M.hl || '{}'); DPLAY = JSON.parse(M.DPLAY || '{}'); ARC_BEST = JSON.parse(M.ARC || '{}'); SEASON = M.SEASON ? JSON.parse(M.SEASON) : null;
   mbObj(DRVEND, M.DRVEND); mbObj(REDODRV, M.REDODRV); IQ = JSON.parse(M.IQ);
-  history.length = 0; M.hist.forEach(h => history.push(h)); clips = M.clips; THROWS = M.THROWS; RUNS = M.RUNS; SNAPS = M.SNAPS; backStack.length = 0; M.bs.forEach(b => backStack.push(b));
+  history.length = 0; M.hist.forEach(h => history.push(h)); clips = M.clips; THROWS = logBack('throws', M.THROWS, M.at); RUNS = logBack('runs', M.RUNS, M.at); SNAPS = logBack('snaps', M.SNAPS, M.at); /* (v528) */ backStack.length = 0; M.bs.forEach(b => backStack.push(b));
   restore(M.snap); memRestore(M.mem); mbObj(drive, M.drive); // (the drive last: exactly as it was)
   Object.assign(S, { prevCall: M.prevCall, prac: M.prac, flipSeen: M.flipSeen, streak: M.streak, streakUndo: M.streakUndo, redoPending: M.redoPending, dsgPick: M.dsgPick, jit: M.jit, peek: M.peek, peekUsed: M.peekUsed, iqTwist: M.iqTwist, covId: M.covId, covWhy: M.covWhy, hlIdx: M.hlIdx, goalDone: M.goalDone,
     result: null, lastEntry: null, recapPend: false, redoNext: false, isRedo: false, td: null });
@@ -21660,6 +21711,7 @@ function myBad() {
   // saved data last: exactly what was on disk before the snap (the restores above re-save a few things)
   Object.keys(M.ls).forEach(k => { try { localStorage.setItem(k, M.ls[k]); } catch (e) {} });
   for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !MB_SKIP.test(k) && !(k in M.ls)) localStorage.removeItem(k); }
+  Object.keys(LG).forEach(logSave); /* (v528) the vault too */
   toast('My bad: that play never happened. Same down, same call.');
 }
 
@@ -25356,7 +25408,7 @@ const { open } = require('./zs.js'); const fs = require('fs'); const DSG = !!pro
 // (v431; Prompt 35) the wristband card. node wb.js FILE: calls a play from the play caller at Mac, laptop and sideways-phone sizes; frames while the card is open (OUT=/tmp/wb), its box against the throw bar, the play card and the middle of the screen; that it is gone at the snap (Space during the animation), with the setting off, and outside play modes; the #N chip on the tiles and that the numbers are unique.
 const { open } = require('./zs.js'); const fs = require('fs'); const FILE = process.argv[2], OUT = process.env.OUT || '/tmp/wb';
 (async () => { const { b, p } = await open(FILE, 2); if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
-  await p.evaluate(() => { document.querySelectorAll('#finalsLock').forEach(e => e.remove()); const ps = document.getElementById('pause'); if (ps) ps.hidden = true; window.__noTrv = 1; });
+  await p.evaluate(() => { document.querySelectorAll('#finalsLock').forEach(e => e.remove()); const ps = document.getElementById('pause'); if (ps) ps.hidden = true; window.__noTrv = 1; settings.wristCard = true; /* off by default now */ });
   const shot = async n => { try { await p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 84, timeout: 30000 }); } catch (e) { console.log(n, 'shot failed'); } };
   console.log('numbers', JSON.stringify(await p.evaluate(() => { const ns = PLAYS.map(wbNum); return { plays: PLAYS.length, unique: new Set(ns).size, first: PLAYS.slice(0, 3).map(q => wbNum(q) + ' ' + q.name) }; })));
   for (const [n, w, h] of [['mac', 1440, 810], ['laptop', 1280, 720], ['phone-side', 844, 390]]) { await p.setViewportSize({ width: w, height: h });
@@ -25365,7 +25417,7 @@ const { open } = require('./zs.js'); const fs = require('fs'); const FILE = proc
       return { chip: chip && chip.textContent, shown: !el.hidden, cls: el.className, text: el.textContent.replace(/\s+/g, ' ').trim(), wrist: R(el.firstElementChild), bar: R(document.getElementById('throwBar') || document.querySelector('.throwbar, #types')), playCard: R(document.getElementById('playCard')), qb: R(document.getElementById('qbcard')), center: [innerWidth / 2, innerHeight / 2] }; });
     console.log(n, JSON.stringify(r)); await p.waitForTimeout(400); await shot(n + '-lift'); await p.waitForTimeout(1300); await shot(n + '-open');
     console.log(' snap', JSON.stringify(await p.evaluate(() => { renderer.render = () => {}; if (S.presnapView === 'sky') toEyeView(); tick(30); startSnap(); tick(3); const el = document.getElementById('wrist'); return { state: S.state, hidden: el.hidden }; }))); }
-  console.log('setting off', JSON.stringify(await p.evaluate(() => { testFresh(); settings.wrist = false; S.mode = 'drive'; startDrive(); closePlaybook(true); tick(3); toPresnap(true); closePlaybook(true); tick(30); openCaller(); tick(10); PB.sel = PLAYS[5].id; callSelected(); tick(40); const h = document.getElementById('wrist').hidden; settings.wrist = true; return { hidden: h, err: __E }; })));
+  console.log('setting off', JSON.stringify(await p.evaluate(() => { testFresh(); settings.wristCard = false; S.mode = 'drive'; startDrive(); closePlaybook(true); tick(3); toPresnap(true); closePlaybook(true); tick(30); openCaller(); tick(10); PB.sel = PLAYS[5].id; callSelected(); tick(40); const h = document.getElementById('wrist').hidden; settings.wristCard = true; return { hidden: h, err: __E }; })));
   await b.close(); })();
 === FILE: sz.js
 // (v432; Prompt 36) the Season schedule in two columns. node sz.js FILE: starts a season, then looks at the Schedule card at week 1, mid-season (8 games recorded through seasonFinal with made-up scores) and when the season is over: rows on each side, the NEXT mark, the record column against standings(), a tap opening a game's numbers, the phone tabs, and whether the card fits its screen. Frames at Mac, laptop and phone sizes in OUT=/tmp/sz. The season in the test page's storage is thrown away.
