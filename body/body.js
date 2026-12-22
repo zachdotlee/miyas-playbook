@@ -45,6 +45,7 @@
   CMDS.forEach(c => { DEF.words[c[0]] = c[2]; });
   const load = () => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}'); return Object.assign({}, DEF, o, { words: Object.assign({}, DEF.words, o.words || {}) }); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } };
   const B = window.BODY = { cfg: load(), yaw: null, c0: 0, H: 0, Happ: 0, zone: 0, rear: false, call: null, callAt: -1, heard: '', did: '', face: false, fps: 0, st: null };
+  if (!B.cfg.headR && B.cfg.gain > 4) { const d = 4 + 63 / B.cfg.gain; B.cfg.headR = { l: d, r: d }; } /* set up before Dec 22's second update: the same comfortable turn, on the steadier curve */
   if (!B.cfg.flight) { B.cfg.flight = 1; B.cfg.afT = Date.now(); } /* Dec 22: throws now come down where they were read. Answers from before that don't count toward a corrected map */
   const save = () => { try { spotSync(); localStorage.setItem(LS, JSON.stringify(B.cfg)); } catch (e) {} };
   const D2R = Math.PI / 180, cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -77,23 +78,36 @@
   let tsLast = 0;
   function camLoop() {
     if (!running) return; requestAnimationFrame(camLoop);
-    if (!video || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
-    const w = wants(); let ts = Math.max(performance.now(), tsLast + 1); tsLast = ts;
-    frames++; const now = performance.now(); if (now - fpsT > 1000) { B.fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; uiStatus(); }
+    if (!video || video.readyState < 2) return; if (video.currentTime !== lastVT) { lastVT = video.currentTime; JOB.pose = JOB.face = true; frames++; }
+    if (!JOB.pose && !JOB.face) return; const w = wants(); let ts = Math.max(performance.now(), tsLast + 1); tsLast = ts;
+    const now = performance.now(); if (now - fpsT > 1000) { B.fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; uiStatus(); }
+    /* one tracker for each picture the game draws, never two: the body first, the head and hands on the next one (Zach, Dec 22: "no lag or quality dip"). If the
+       computer is behind, the head waits at most 90 ms */
+    const pose = JOB.pose && !(JOB.face && (w.face || w.hand) && now - JOB.ft > 90); if (pose) JOB.pose = false; else { JOB.face = false; JOB.ft = now; } if (!pose && !(w.face || w.hand)) return;
+    if (!pose) {
     if (w.face && T.face) { let r = null; try { r = T.face.detectForVideo(video, ts); } catch (e) {}
       if (!B.testHold) { const M = r && r.facialTransformationMatrixes && r.facialTransformationMatrixes[0];
         if (!M) B.face = false; else { B.face = true; const d = M.data || M; /* 4x4, column-major: yaw = atan2(R02, R22) */
           feedYaw(-Math.atan2(d[8], d[10]) / D2R); /* checked on a squeezed test face: a face turned to its own right reads +12 */ } } }
     if (w.hand && T.hand && gestOK()) { let r = null; try { r = T.hand.detectForVideo(video, ts + 0.1); } catch (e) {}
       if (!B.testHold) feedHand(r && r.landmarks && r.landmarks[0] || null); } else if (w.hand) feedHand(null);
+    } else {
     if (w.pose && T.pose && poseNeed() && (B.bodyOn || !phLive())) { const ph = phLive(); let r = null; const ft = performance.now(); try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} const L0 = r && r.landmarks && r.landmarks[0] || null, W0 = r && r.worldLandmarks && r.worldLandmarks[0] || null; if (!B.testHold) { B.lap = L0 && W0 ? { L: L0, W: W0, t: ft } : null; if (!ph) { useSrc('lap'); feedPose(L0, W0, ft); } } if (B.bodyOn) bodyDraw(r); }
     else if (w.pose && T.pose && S.state === 'presnap' && !PB.open && !drawerKind && now - (B.chkT || 0) > 400) { B.chkT = now; let r = null; try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} if (!B.testHold) partsFeed(r && r.landmarks && r.landmarks[0] || null, now); } /* before the snap: a look twice a second, only to tell you if you are in the picture */
-  }
+    }
+    const took = performance.now() - now; JOB.ms += (took - JOB.ms) * 0.1; JOB.owed += took; }
+  const JOB = { pose: false, face: false, ft: 0, ms: 0, owed: 0 };
+  /* the time tracking took since the last drawn picture. The game leaves it out when it decides if graphics are too heavy, so the camera never makes the picture softer */
+  B.took = () => { const v = JOB.owed; JOB.owed = 0; return v; };
+  B.perf = () => ({ camera: B.fps, tracking: +JOB.ms.toFixed(1), game: FPSG.v }); /* pictures a second from the camera, ms each tracker takes, pictures a second the game draws */
+  const FPSG = { n: 0, t: 0, v: 0 }; (function tick(t) { FPSG.n++; if (t - FPSG.t > 1000) { FPSG.v = Math.round(FPSG.n * 1000 / (t - FPSG.t)); FPSG.n = 0; FPSG.t = t; } requestAnimationFrame(tick); })(performance.now());
   const poseNeed = () => B.bodyOn || runner() || spikeOK() || thLive() || stepLive() || B.cfg.room && S.state === 'live' && (B.cfg.throws || B.cfg.moves);
   /* one path for the camera and for tests: degrees, + = you turned to your right */
   function feedYaw(deg) {
-    const a = 0.45; B.yaw = B.yaw == null ? deg : B.yaw + (deg - B.yaw) * a; /* light smoothing: kills camera jitter, ~2 frames of lag */
+    const nowT = performance.now(), dT = B.yT ? cl((nowT - B.yT) / 1000, 0.01, 0.2) : 0.033; B.yT = nowT; if (B.yaw != null) B.yV = (B.yV || 0) + (Math.abs(deg - (B.yR == null ? deg : B.yR)) / dT - (B.yV || 0)) * 0.3; B.yR = deg;
+    const a = 1 - Math.exp(-dT * 2 * Math.PI * (0.9 + 0.09 * Math.max(0, (B.yV || 0) - 18))); B.yaw = B.yaw == null ? deg : B.yaw + (deg - B.yaw) * a; /* holding still: smoothed hard, so a small turn can move the view a lot without shaking. Turning: hardly smoothed at all, so it does not lag */
     if (B.need0) { B.c0 = B.yaw; B.need0 = false; }
+    if (Math.abs(B.yaw - B.c0) < 3 && (B.yV || 0) < 15) B.c0 += (B.yaw - B.c0) * Math.min(1, dT / 8); /* looking about straight: the middle drifts back to where you look, over several seconds */
     const rel = B.yaw - B.c0, t = performance.now();
     /* snap looks: a flick counts only if it starts near the middle and goes past 10 degrees within 250 ms (the head coming back never counts) */
     if (Math.abs(rel) < 5) B.fl = { t, y: rel };
@@ -109,13 +123,17 @@
     if (S.state === 'presnap') return S.presnapView === 'eye' && !PB.open && !drawerKind;
     return S.state === 'live' && S.phase === 'pre' && !S.paused && !S.scramble && !S.releaseT;
   }
+  /* how far his own comfortable turn swings the view (Zach, Dec 22: "it needs to not break my neck"). headR = degrees he turned each way in setup, 7 to 20.
+     The middle 1.5 degrees do nothing, it starts gently so reading the middle stays calm, and his comfortable turn reaches the sideline (63 degrees) */
+  const FULL = 1.1; function headCurve(r) { const H = B.cfg.headR, lim = r > 0 ? H.r : H.l, u = cl((Math.abs(r) - 1.5) / Math.max(4, lim * 0.95 - 1.5), 0, 1); return Math.sign(r) * FULL * (0.55 * u + 0.45 * u * u); }
+  B.headCurve = headCurve; B.headRange = (l, r) => { B.cfg.headR = { l: cl(Math.abs(+l) || 14, 7, 20), r: cl(Math.abs(+r) || 14, 7, 20) }; save(); return B.cfg.headR; };
   function headStep(dt, cur) {
     if (!(dt > 0)) dt = 1 / 60;
     if (B.Happ && S.yaw === 0 && B.lastY !== 0) B.Happ = 0; /* the game re-centred your eyes (a new snap, V, X): start the layer from there */
     let want = 0;
     if (active()) {
       if (B.cfg.head === 'snap') want = -B.zone * 0.62; /* S.yaw turns right when it goes DOWN (the mouse: yaw = -x) */
-      else { const r = B.rel || 0, dz = 4, x = Math.abs(r) <= dz ? 0 : (r - Math.sign(r) * dz) * D2R; want = cl(-x * B.cfg.gain, -1.1, 1.1); }
+      else if (B.cfg.headR) want = -headCurve(B.rel || 0); else { const r = B.rel || 0, dz = 4, x = Math.abs(r) <= dz ? 0 : (r - Math.sign(r) * dz) * D2R; want = cl(-x * B.cfg.gain, -1.1, 1.1); }
       if (B.rear) want = B.H; /* a rear-view glance holds the view where it was */
     }
     const k = 1 - Math.exp(-dt * 14), step = cl((want - B.H) * k, -4 * dt, 4 * dt); /* smooth, and never faster than 4 rad/s (comfort) */
@@ -206,7 +224,7 @@
     const headOn = B.cfg.head !== 'off' && B.face && B.rel != null, RS = READER.read(video, video.videoWidth || 640, video.videoHeight || 480, r, performance.now()); /* with Head on, show exactly what the game uses */
     partsFeed(r && r.landmarks && r.landmarks[0] || null, performance.now()); READER.draw(g, W, H, video, r, { mirror: true, head: headOn ? B.rel : null, parts: B.pt, hand: B.cfg.hand }); calBar();
     const ph = phLive() && PH.out; let L = r && r.landmarks && r.landmarks[0], Wd = r && r.worldLandmarks && r.worldLandmarks[0]; trail(g, W, H, L); ghostFeed(g, W, H, L); if (VIEW.cv && bodyCv && bodyEl && !bodyEl.hidden) bodyCv.getContext('2d').drawImage(cv, 0, 0, bodyCv.width, bodyCv.height); B.hdNow = headOn ? B.rel : RS.head ? RS.head.yaw : null; if (ph) { L = ph.L; Wd = ph.W; } else figDraw(L, Wd, B.hdNow); /* with the phone on, its pictures move the QB */ const out = document.getElementById('bcRead');
-    bcMsg(!L || !Wd ? 'I can\u2019t see you. Step back until your whole body is in the picture.' : ''); if (!L || !Wd) return;
+    bcMsg(!L || !Wd ? 'I can\u2019t see you. Step into the picture, at least from your head to your hips.' : ''); if (!L || !Wd) return;
     const R = reads(L, Wd), head = headOn ? B.rel : RS.head ? RS.head.yaw : null, handW = k => RS.hand[k] ? READER.NAME[RS.hand[k].st] : 'not seen', turn = v => Math.abs(v) < 8 ? 'square to the screen' : 'turned ' + Math.round(Math.abs(v)) + ' degrees to your ' + (v > 0 ? 'left' : 'right'); /* + = your left: that shoulder is farther from the camera */
     if (out) out.innerHTML = '<b>Hips</b> (where you run): ' + turn(R.hips) + '<br><b>Shoulders</b> (where you face): ' + turn(R.sh) + '<br><b>Head</b> (where you look): ' + (head == null ? READER.ready() ? 'not seen' : 'loading...' : Math.abs(head) < 8 ? 'straight ahead' : 'turned ' + READER.headWords(head)) + '<br><b>Hands</b>: right ' + handW('R') + ', left ' + handW('L') +
       '<br><b>Throwing arm</b> (' + (B.cfg.hand === 'L' ? 'left' : 'right') + '): ' + ((B.cfg.hand === 'L' ? R.armL : R.armR) > 160 ? 'fully extended' : Math.round(B.cfg.hand === 'L' ? R.armL : R.armR) + ' degrees at the elbow') + '<br><b>Feet</b>: ' + (M.air ? 'off the ground' : 'on the ground');
@@ -269,18 +287,33 @@
   function secureRead(L) { const shW = Math.abs(L[11].x - L[12].x) || 0.1, cx = (L[11].x + L[12].x) / 2, shY = (L[11].y + L[12].y) / 2, hipY = (L[23].y + L[24].y) / 2;
     const near = w => Math.abs(w.x - cx) < shW * 0.75 && w.y > shY - 0.02 && w.y < hipY; const out = w => Math.abs(w.x - cx) > shW * 1.3 || w.y > hipY + 0.05;
     const a = L[15], b = L[16]; return near(a) && near(b) && Math.hypot(a.x - b.x, a.y - b.y) < shW * 0.9 ? 'tight' : out(a) || out(b) ? 'loose' : 'ok'; }
+  /* any distance (Zach, Dec 22: "it should just work in general with however far I am from the camera"). Two things happen before anything is read:
+     1. sideways and up-and-down motion is measured against the size of your own body in the picture, so a hop is the same hop up close and across the room;
+     2. when your feet are out of the picture, jumping is read from your shoulders and hips rising together over where they usually are, instead of your feet. */
+  const NB = { k: 1, legs: null, n: 0, up: [], st: null };
+  const inPic = p => (p.visibility == null || p.visibility > 0.4) && p.y > -0.03 && p.y < 1.03 && p.x > -0.03 && p.x < 1.03;
+  function nearRead(L, R, t) { if (NB.t == null || t - NB.t > 1000) { NB.st = null; NB.up = []; NB.k = 0; } const dt = NB.t == null ? 0 : Math.min(0.2, (t - NB.t) / 1000); NB.t = t; const T = Math.hypot((L[11].x + L[12].x - L[23].x - L[24].x) / 2 * 4 / 3, R.torso), k = cl(T / 0.24, 0.5, 3); NB.k = NB.k ? NB.k + (k - NB.k) * (1 - Math.exp(-dt / (k > NB.k ? 0.4 : 2.5))) : k; /* bending over makes you look small for a moment: shrink slowly */
+    const see = inPic(L[27]) && inPic(L[28]); if (NB.legs == null) NB.legs = see; if (see === NB.legs) NB.n = 0; else if (++NB.n > 9) { NB.legs = see; NB.n = 0; M.foot0 = null; M.air = false; NB.st = null; NB.up = []; }
+    R.hipX = 0.5 + (R.hipX - 0.5) / NB.k; if (NB.legs) { R.feet = 0.9 - (0.9 - R.feet) / NB.k; return; }
+    /* where they usually are = the highest level held for 0.7 s (longer than any hop), sinking back only slowly, so getting up from a slide is not a jump */
+    const hipY = (L[23].y + L[24].y) / 2, U = NB.up; U.push([R.shY, hipY, t]); while (t - U[0][2] > 700) U.shift(); if (U.length < 6) { R.feet = 0.9; return; } const lo = i => Math.max(...U.map(u => u[i])); if (!NB.st) NB.st = [lo(0), lo(1)];
+    [0, 1].forEach(i => { const v = lo(i); NB.st[i] = v < NB.st[i] ? v : NB.st[i] + (v - NB.st[i]) * dt / 10; }); R.feet = 0.9 - Math.max(0, Math.min(NB.st[0] - R.shY, NB.st[1] - hipY)) / NB.k; }
+  B.NB = NB;
+  /* what he can use from where he stands: his arm, head, hops and dips need him from the head to the hips; only pocket steps and running in place need his feet */
+  function canRead() { const P = partsAll(), up = !!P.ok.body && !!P.ok[B.cfg.hand === 'L' ? 'L' : 'R'], both = up && P.ok.R && P.ok.L, legs = !!P.ok.legs, need = 'Back up a little to add this'; const list = [['head', 'Looking around', !!P.ok.head], ['throws', 'Throws', up], ['pump', 'Pump fake', up], ['jump', 'Jump throw', up], ['moves', 'Juke, spin, duck, dive', both], ['low', 'Slide', both], ['steps', 'Pocket steps', legs && up]].map(([k, name, ok]) => ({ k, name, ok: !!ok, need: ok ? '' : k === 'steps' && up ? need + ' (it needs your feet)' : P.tip })); return { ok: up, tip: up ? '' : P.tip, list, legs }; }
+  B.canRead = canRead;
   /* one path for the camera and for tests: 33 pose points (picture) + 33 world points (meters), or nulls */
   function feedPose(L, Wd, at, pos) { /* at = when the picture came in; pos = where you stand, when the phone already worked it out */
-    if (!L || !Wd) { if (RM.warn && !/view/.test(RM.warn)) roomClear(); RM.want = null; M.hist.length = 0; M.sec = null; TH.prev = null; TH.st = 'idle'; return; } const t = at || performance.now(), R = reads(L, Wd);
-    { const z0 = RM.x == null || t - RM.t > 1000 ? null : RM.z; if (z0 == null) M.foot0 = M.sh0 = null; try { roomFeed(L, Wd, t, pos); } catch (e) { console.error(e); } if (z0 && RM.z && !pos) { const k = z0 / RM.z, f = M.foot0 != null ? 0.5 + (M.foot0 - 0.5) * k : null; if (f != null && Math.abs(R.feet - f) <= Math.abs(R.feet - M.foot0)) { M.foot0 = f; if (M.sh0 != null) M.sh0 = 0.5 + (M.sh0 - 0.5) * k; } } /* only when the feet really moved that way: a crouch can fool the size */ } /* walking back makes your feet rise in the picture: that is not a hop, and walking up is not a duck */
+    if (!L || !Wd) { if (RM.warn && !/view/.test(RM.warn)) roomClear(); RM.want = null; M.hist.length = 0; M.sec = null; TH.prev = null; TH.st = 'idle'; return; } const t = at || performance.now(), R = reads(L, Wd); nearRead(L, R, t);
+    { const z0 = RM.x == null || t - RM.t > 1000 ? null : RM.z; if (M.tp == null || t - M.tp > 1000) M.foot0 = M.sh0 = null; M.tp = t; try { roomFeed(L, Wd, t, pos); } catch (e) { console.error(e); } if (z0 && RM.z && !pos && NB.legs) { const k = z0 / RM.z, f = M.foot0 != null ? 0.5 + (M.foot0 - 0.5) * k : null; if (f != null && Math.abs(R.feet - f) <= Math.abs(R.feet - M.foot0)) { M.foot0 = f; if (M.sh0 != null) M.sh0 = 0.5 + (M.sh0 - 0.5) * k; } } /* only when the feet really moved that way: a crouch can fool the size */ } /* walking back makes your feet rise in the picture: that is not a hop, and walking up is not a duck */
     if (M.foot0 == null || R.feet > M.foot0) M.foot0 = R.feet; else M.foot0 += (R.feet - M.foot0) * 0.03; /* the floor: the lowest the feet have been lately */
     const tu = TUNE, air = M.foot0 - R.feet > 0.035 * tu('spin'); if (air && !M.air) { M.hopT = t; M.maxSh = 0; M.hopX = R.hipX; M.hopDone = false; } if (!air && M.air) M.landT = t; M.air = air; /* landing from a hop bends the knees: no duck or slide read for half a second after */ if (air) M.maxSh = Math.max(M.maxSh, Math.abs(R.sh));
     if (M.sh0 == null) M.sh0 = R.shY; else if (M.foot0 - R.feet < 0.015 && t - (M.landT || 0) > 100) M.sh0 = R.shY < M.sh0 ? R.shY : M.sh0 + (R.shY - M.sh0) * 0.01; /* standing height: the highest the shoulders have been lately with the feet down (a jump is not taller) */
     M.hist.push({ t, x: R.hipX, y: R.shY }); while (M.hist.length && t - M.hist[0].t > 400) M.hist.shift();
     const drop = (R.shY - M.sh0) / R.torso; /* how far the shoulders sank, in torso lengths */ M.drop = drop; M.L = L; FIG.at = t;
     try { thFeed(Wd, R, t); } catch (e) { console.error(e); }
-    if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24, 27, 28].every(k => (L[k].visibility == null || L[k].visibility > 0.4) && L[k].y > -0.03 && L[k].y < 1.03); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
-      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0); runRead(L, R, t);
+    if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24].concat(MT.ask && /^run/.test(MT.ask.k) || LV.ask && /^run/.test(LV.ask.k) ? [27, 28] : []).every(k => inPic(L[k])); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
+      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0); if (NB.legs) runRead(L, R, t);
       { const h = L[B.cfg.hand === 'L' ? 15 : 16]; w.n++; if (h.visibility != null && h.visibility < 0.4 || h.x < 0 || h.x > 1 || h.y < 0) w.lost++; if (TH.st !== 'idle') { w.cock = true; w.vf = Math.max(w.vf, TH.prev && TH.prev.vf || 0); } } if (MT.mode === 'feed') nearFeed(L, R, t); }
     else if (spikeOK()) { /* the throwing hand goes up past the shoulder, then is slammed straight down below the hip and held there half a second */
       const wr = L[16], hipY = (L[23].y + L[24].y) / 2; if (wr.y < R.shY) M.spUp = t;
@@ -324,12 +357,12 @@
      The size of your whole skeleton in the picture gives your distance (crouching or turning does not change it), your hips give left and right. x = meters to
      your left of the camera's middle, z = meters from the camera. Only changes matter, so a camera with a different lens still works. */
   const RM = { x: null, z: null, vx: 0, vz: 0, t: 0, warn: '', set: null };
-  function roomPos(L, Wd, asp) { const K = [11, 12, 23, 24, 25, 26, 27, 28].filter(k => L[k].visibility == null || L[k].visibility > 0.5); if (K.length < 5) return null;
+  function roomPos(L, Wd, asp) { const K = [11, 12, 23, 24, 25, 26, 27, 28].filter(k => L[k].visibility == null || L[k].visibility > 0.5); if (K.length < 4) return null;
     const m = f => K.reduce((a, k) => a + f(k), 0) / K.length, px = m(k => L[k].x * asp), py = m(k => L[k].y), wx = m(k => Wd[k].x), wy = m(k => Wd[k].y); let n = 0, d = 0; K.forEach(k => { const a = Wd[k].x - wx, b = Wd[k].y - wy; n += a * (L[k].x * asp - px) + b * (L[k].y - py); d += a * a + b * b; }); const sc = n / d; if (!(sc > 0.03)) return null;
     return { z: 0.785 * Math.max(1, asp) / sc, x: ((L[23].x + L[24].x) / 2 - 0.5) * asp / sc, sc }; }
   function roomFeed(L, Wd, t, pos) { const q = pos || roomPos(L, Wd, video && video.videoWidth ? video.videoWidth / video.videoHeight : 4 / 3); if (!q) return; const { x, z } = q; if (RM.x == null || t - RM.t > 1000) { Object.assign(RM, { x, z, vx: 0, vz: 0, t, go: 0 }); RM.ax = null; }
     else { const dt = Math.max(0.016, (t - RM.t) / 1000), a = 1 - Math.exp(-dt / 0.08), b = 1 - Math.exp(-dt / 0.13), ox = RM.x, oz = RM.z; RM.x += (x - ox) * a; RM.z += (z - oz) * b; RM.vx += ((RM.x - ox) / dt - RM.vx) * 0.4; RM.vz += ((RM.z - oz) / dt - RM.vz) * 0.4; RM.t = t; }
-    if (RM.set) { RM.set.push([RM.x, RM.z]); if (RM.set.length > 1500) RM.set.shift(); } steps(t); safety(L, t, pos); }
+    if (RM.set) { RM.set.push([RM.x, RM.z]); if (RM.set.length > 1500) RM.set.shift(); } if (NB.legs || pos) steps(t); /* small steps need your feet: from the hips up, turning to throw looks like a step */ safety(L, t, pos); }
   const hull = P => { const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = q => { const h = []; q.forEach(v => { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], v) <= 0) h.pop(); h.push(v); }); h.pop(); return h; }; return half(p).concat(half(p.slice().reverse())); };
   const roomMid = R => [mean(R.map(p => p[0])), mean(R.map(p => p[1]))];
   /* meters to the nearest edge of your space, minus = outside */
@@ -607,7 +640,7 @@
 
   function comboStep(e) { const A = MT.ask, want = A.k.split('+'); A.got = A.got || []; A.got.push(e); const ok = e.kind === want[A.got.length - 1]; if (ok && A.got.length < want.length) { mtFlash('\u2713 ' + MNAME[e.kind], 'Now ' + MNAME[want[A.got.length]].toLowerCase(), 'go'); return; } comboScore(ok); }
   function comboScore(ok) { clearTimeout(MT.timer); const A = MT.ask, k = A.k, want = k.split('+'), got = A.got || [], body = MT.w.body; MT.ask = null; const last = got[got.length - 1], bad = got.length - (ok ? 0 : got.length && last.kind !== want[got.length - 1] ? 1 : 0);
-    const ms = got.slice(0, bad).map(g => g.ms); MT.res = { k, ok, ms, tip: ok ? '' : !body ? 'I could not see your whole body. Step back so your head and feet are in the picture.' : got.length > bad ? 'After ' + (bad ? MNAME[want[0]].toLowerCase() : 'Go') + ' I read ' + MNAME[last.kind].toLowerCase() + ' instead of ' + MNAME[want[bad]].toLowerCase() + '.' : 'I never read the ' + MNAME[want[bad]].toLowerCase() + '. ' + mtTip(want[bad], null, null) };
+    const ms = got.slice(0, bad).map(g => g.ms); MT.res = { k, ok, ms, tip: ok ? '' : !body ? 'I could not see enough of you. Step back so your head and hips are in the picture.' : got.length > bad ? 'After ' + (bad ? MNAME[want[0]].toLowerCase() : 'Go') + ' I read ' + MNAME[last.kind].toLowerCase() + ' instead of ' + MNAME[want[bad]].toLowerCase() + '.' : 'I never read the ' + MNAME[want[bad]].toLowerCase() + '. ' + mtTip(want[bad], null, null) };
     if (body) { (tries[k] = tries[k] || []).push({ d: Date.now(), ok: ok ? 1 : 0, ms: ok ? ms : null, gap: ok ? Math.round(got[1].t - got[0].t) : null }); tries[k] = tries[k].slice(-20); saveTries(); }
     mtFlash(ok ? '\u2713 ' + MNAME[k] : 'Missed: ' + MNAME[k], ok ? want.map((w, i) => MNAME[w] + ' ' + (ms[i] / 1000).toFixed(2) + ' s').join(', ') : MT.res.tip, ok ? 'ok' : 'bad'); mtUI(); MT.timer = setTimeout(mtNext, ok ? 2200 : 3800); }
   /* calling moves */
@@ -615,7 +648,7 @@
   function mtNext() { clearTimeout(MT.timer); const cb = MT.mode === 'combo'; if (!MT.on || !cb && MT.mode !== 'call') return; if (!MT.q.length) MT.q = shuffle((cb ? COMBO : MV).map(m => m[0]).filter(k => !MT.only || MT.only === k)); const k = MT.q.shift(); newWin(); MT.run = null; MT.ask = { k }; MT.res = null; mtFlash('Next: ' + MNAME[k], 'Get set', 'wait'); mtUI();
     MT.timer = setTimeout(() => { newWin(); MT.run = null; M.hist.length = 0; MT.ask.go = performance.now(); mtFlash(MNAME[k] + '!', 'Go', 'go'); MT.timer = setTimeout(() => cb ? comboScore(false) : mtScore(null), cb || /^run|slide/.test(k) ? 4500 : 3500); }, 1500); }
   function mtScore(e) { clearTimeout(MT.timer); const k = MT.ask.k, ok = !!e && e.kind === k, s = e && e.s || MT.w.s, body = MT.w.body; MT.ask = null;
-    MT.res = { k, ok, read: e ? e.kind : null, ms: e ? e.ms : null, tip: ok ? '' : body ? mtTip(k, e, s) : 'I could not see your whole body. Step back so your head and feet are in the picture.' };
+    MT.res = { k, ok, read: e ? e.kind : null, ms: e ? e.ms : null, tip: ok ? '' : body ? mtTip(k, e, s) : 'I could not see enough of you. Step back so your head and hips are in the picture.' };
     if (body) { (tries[k] = tries[k] || []).push({ d: Date.now(), ok: ok ? 1 : 0, r: e ? e.kind : null, ms: ok ? e.ms : null, str: Object.fromEntries(Object.entries(MT.str).map(([a, v]) => [a, +v.toFixed(2)])) }); tries[k] = tries[k].slice(-20); saveTries(); MT.res.tuned = mtTune(k, s); }
     mtFlash(ok ? '\u2713 ' + MNAME[k] : e ? 'I read: ' + MNAME[e.kind] : 'I missed it', ok ? delayWords(k, e.ms) : MT.res.tip, ok ? 'ok' : 'bad'); mtUI(); MT.timer = setTimeout(mtNext, ok ? 1500 : 3800); }
   function mtTip(k, e, s) { const C = TC(), w = MT.w, st = MT.str, pc = v => Math.round(100 * (v || 0) / TUNE(gameKey(k))) + '%';
@@ -774,7 +807,7 @@
   function coach(k, cb) { if (!AN[k] || k === 'run') throw new Error('coach: no such kind: ' + k); lvStart('coach', cb); const A = LV.ask = { k, cb, t: performance.now(), other: null }; LV.tm = setTimeout(() => { if (LV.ask === A) coachEnd(null); }, /^run/.test(k) ? 4800 : 4000); return () => { if (LV.ask === A) lvStop(); }; }
   function coachRead(e) { const A = LV.ask; if (!A || e.t0 < A.t - 150) return; const arm = armKind(A.k); if (armKind(e.kind) !== arm || /^run/.test(e.kind) && !/^run/.test(A.k)) { A.other = e; return; } coachEnd(e); } /* a step into the throw is not an answer, and neither is an arm swing in a juke */
   function coachEnd(e) { const A = LV.ask, k = A.k, arm = armKind(k), s = e && e.s || (arm ? MT.w.s : null), read = e ? e.kind : null, ok = read === k, body = MT.w.body, P = partsAll(); let why = '', fix = '', learned = '';
-    if (!ok) { if (!body && !e) { why = 'I could not see all of you.'; fix = P.all || !P.tip ? 'Step back so your head and feet are in the picture.' : /[.!]$/.test(P.tip) ? P.tip : P.tip + '.'; } else if (arm) [why, fix] = coachThrow(k, read, s); else { why = read ? 'I read ' + AN[read] + '.' : A.other ? 'I read ' + AN[A.other.kind] + ', but not ' + AN[k] + '.' : 'I did not read ' + AN[k] + '.'; fix = mtTip(k, e, null); } }
+    if (!ok) { if (!body && !e) { why = 'I could not see enough of you.'; fix = /^run/.test(k) ? 'Step back so I can see your feet.' : P.all || !P.tip ? 'Step back so I can see you from your head to your hips.' : /[.!]$/.test(P.tip) ? P.tip : P.tip + '.'; } else if (arm) [why, fix] = coachThrow(k, read, s); else { why = read ? 'I read ' + AN[read] + '.' : A.other ? 'I read ' + AN[A.other.kind] + ', but not ' + AN[k] + '.' : 'I did not read ' + AN[k] + '.'; fix = mtTip(k, e, null); } }
     if (body || e) { (tries[k] = tries[k] || []).push({ d: Date.now(), ok: ok ? 1 : 0, r: read, ms: ok ? e.ms : null, str: Object.fromEntries(Object.entries(MT.str).map(([a, v]) => [a, +v.toFixed(2)])) }); tries[k] = tries[k].slice(-20); saveTries(); learned = arm ? learnThrow(k, read, s) : mtTune(k, s); }
     const out = Object.assign({ ask: k, ok, read, name: read ? KN[read] : null, type: e && e.type || null, ms: e ? e.ms : null, why, fix, learned: learned || '', body: !!body, m: numsOf(s), yd: read && read !== 'pump' ? ydOf(s, e.type) : null, guess: arm && !B.cfg.max && !(B.cfg.th && B.cfg.th.done), rate: rate(k) }, read ? { counts: gameTakes(read, e.type).counts, gameWhy: gameTakes(read, e.type).why } : { counts: false, gameWhy: '' }); lvStop(); lvTell(A.cb, out); }
   /* the reader learns too, only WHICH throw it was. A try that would push touch, normal and bullet into each other is dropped. Sidearm: halfway between his own low and high elbows */
@@ -1024,7 +1057,7 @@
     if (k === 'clap') { C.clap = !!v; save(); if (v) { ok = await clapStart(); if (!ok) { C.clap = false; save(); } } else clapStop(); return done(ok, B.err3); }
     if (k === 'hand') { C.hand = v === 'L' ? 'L' : 'R'; save(); return done(true); }
     if (k === 'couch') { setCouch(!!v); return done(true); }
-    if (k === 'strip' || k === 'gain') { C[k] = k === 'gain' ? cl(+v || 2.5, 1.5, 4) : !!v; save(); return done(true); }
+    if (k === 'strip' || k === 'gain') { C[k] = k === 'gain' ? cl(+v || 2.5, 1.5, 7) : !!v; save(); return done(true); }
     if (k.slice(0, 4) === 'off:') { (C.off = C.off || {})[gameKey(k.slice(4))] = !!v; save(); return done(true); } /* off:bullet, true = the game ignores it */
     return done(false, 'No such switch: ' + k); }
   B.opt = opt;
