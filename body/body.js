@@ -143,10 +143,10 @@
     if (S.state === 'presnap') return S.presnapView === 'eye' && !PB.open && !drawerKind;
     return S.state === 'live' && S.phase === 'pre' && !S.paused && !S.scramble && !S.releaseT;
   }
-  /* how far his own comfortable turn swings the view (Zach, Dec 22: "it needs to not break my neck", then "it only turns slightly for throwing down the field, but when i
-     really turn my head it magnifies more towards the edge"). headR = degrees he turned each way in setup, 7 to 20. The middle 3 degrees do nothing, half his turn looks
-     about 12 degrees over, his whole turn reaches the sideline (63 degrees), on one smooth curve. cfg.gain is the sensitivity on top: 2.5 is normal */
-  const FULL = 1.1; function headCurve(r) { const H = B.cfg.headR || { l: 16, r: 16 }, lim = r > 0 ? H.r : H.l, u = cl((Math.abs(r) - 3) / Math.max(4, lim - 3) * cl((B.cfg.gain || 2.5) / 2.5, 0.5, 2), 0, 1); return Math.sign(r) * FULL * (0.17 * u + 0.83 * u * u * u); }
+  /* how far a head turn swings the view. One steady speed all the way (Zach, Dec 22, after trying a curve: "the speeding up is weird", "the speed in the middle right now is
+     pretty good"): the middle 3 degrees do nothing, then half his comfortable turn (headR, from setup) looks about 12 degrees over, and it keeps going at that rate up to the
+     sideline (63 degrees). cfg.gain is the sensitivity on top: 2.5 is normal */
+  const FULL = 1.1; function headCurve(r) { const H = B.cfg.headR || { l: 16, r: 16 }, lim = Math.max(9, r > 0 ? H.r : H.l), k = 24 / (lim - 3) * cl((B.cfg.gain || 2.5) / 2.5, 0.5, 2); return Math.sign(r) * Math.min(FULL, Math.max(0, Math.abs(r) - 3) * k * D2R); }
   B.headCurve = headCurve; B.headRange = (l, r) => { B.cfg.headR = { l: cl(Math.abs(+l) || 14, 7, 20), r: cl(Math.abs(+r) || 14, 7, 20) }; save(); return B.cfg.headR; };
   function headStep(dt, cur) {
     if (!(dt > 0)) dt = 1 / 60;
@@ -163,6 +163,24 @@
     if (cur) { if (B.Happ) { S.yaw -= B.Happ; B.Happ = 0; } B.lastY = S.yaw; return; } /* cursor aim: the head moves the cursor's target instead (see the wrapper) */
     S.yaw += B.H - B.Happ; B.Happ = B.H; B.lastY = S.yaw;
   }
+  /* ---------------- the ball in your view follows your real hand (Zach, Dec 22: "why is that football just floating there") ----------------
+     Only what you see: where the ball goes is read from your arm elsewhere. Unseen for a third of a second, it eases back to the usual corner. The depth is squeezed so
+     a hand cocked by the ear stays in the picture instead of behind your eyes. The arm is the game's own dive arm, sleeve and glove, bent at your elbow. */
+  const BH = { at: 0, wr: null, el: null, m: 1, k: 0, p: null, e: null, arm: null, bg: false }; B.BH = BH;
+  const bhMap = v => [0.2 + v[0] * 0.95, -0.3 + v[1] * 0.85, -(0.62 + 0.95 * Math.max(-0.12, v[2]))];
+  const phb0 = povHandBall, phbp0 = povHandBallPost;
+  povHandBall = function (dt, seen) { const on = handBall.visible && handBall.parent === camera && S.state === 'live' && !S.fall && !S.paused, live = on && !!BH.wr && B.cfg.throws && !B.couch && performance.now() - BH.at < 350; dt = cl(dt || 0.016, 0.001, 0.1);
+    BH.k = on ? cl(BH.k + (live ? dt * 6 : -dt * 3), 0, 1) : 0; if (!BH.k) { BH.p = null; if (BH.arm) BH.arm.visible = false; return phb0.call(this, dt, seen); }
+    if (BH.wr) { const w = bhMap(BH.wr), e = bhMap(BH.el), a = 1 - Math.exp(-dt * 20); if (!BH.p) { BH.p = w; BH.e = e; } else for (let i = 0; i < 3; i++) { BH.p[i] += (w[i] - BH.p[i]) * a; BH.e[i] += (e[i] - BH.e[i]) * a; } }
+    phb0.call(this, dt, false); const k = BH.k * BH.k * (3 - 2 * BH.k); if (!POVB.mv) { POVB.px = handBall.position.x; POVB.py = handBall.position.y; POVB.ps = handBall.scale.x; POVB.mv = true; } BH.z = handBall.position.z; BH.r = handBall.rotation.clone(); BH.mv = true;
+    const c = Math.cos(B.H || 0), n = Math.sin(B.H || 0), f = handBall.userData.fk || 1, turn = q => { const x = q[0] * BH.m; return [(x * c - q[2] * n) * f, q[1] * f, q[2] * c + x * n]; } /* your body stays put when the view turns with your head */, P = turn(BH.p), E = turn(BH.e), H = handBall.position;
+    H.set(H.x + (P[0] - H.x) * k, H.y + (P[1] - H.y) * k, H.z + (P[2] - H.z) * k); handBall.rotation.set(0.5 - 0.5 * cl(BH.p[1] + 0.3, -0.3, 0.6) * k, -0.5 * BH.m, 0.3 * BH.m);
+    if (!BH.arm) { BH.arm = new THREE.Group(); const src = diveArms.arms[0].children; BH.lo = new THREE.Group(); BH.up = new THREE.Group(); const cp = (o, z, sx, sz) => { const m = src[o].clone(); m.position.z = z; m.scale.set(sx, o === 3 ? 0.8 : sx, sz); return m; }; BH.lo.add(cp(1, -0.5, 1, 1), cp(2, -0.88, 0.9, 0.1)); BH.gl = cp(3, 0, 1, 1.4); BH.up.add(cp(0, -0.5, 1, 1)); BH.arm.add(BH.lo, BH.up, BH.gl); camera.add(BH.arm); }
+    if (!BH.arm.visible) { BH.arm.visible = true; diveArms.mats.sleeve.color.copy(lin(uniCols('off').jersey)); diveArms.mats.skin.color.copy(lin(COLORS.skin)); }
+    const V = THREE.Vector3, h = new V(H.x + 0.045 * BH.m, H.y - 0.035, H.z + 0.05), e = new V(E[0] + 0.06 * BH.m, E[1] - 0.06, E[2] + 0.12), sd = turn([0.3, -0.52, 0.12]), s0 = new V(sd[0], sd[1], sd[2]), lay = (g, a, b) => { const d = b.clone().sub(a), l = Math.max(0.02, d.length()); g.position.copy(a); g.scale.set(1, 1, l); g.quaternion.setFromUnitVectors(new V(0, 0, -1), d.multiplyScalar(1 / l)); };
+    if (k < 1) { const off = new V(0.5 * BH.m, -1.1, -0.5); e.lerp(off, 1 - k); s0.lerp(off, 1 - k); } lay(BH.lo, e, h); lay(BH.up, s0, e); BH.gl.position.copy(h); BH.gl.quaternion.copy(BH.lo.quaternion);
+    BH.bg = ballGroup.visible; if (POVB.ball) ballGroup.visible = false; /* one ball: yours */ };
+  povHandBallPost = function () { if (BH.mv) { BH.mv = false; handBall.position.z = BH.z; handBall.rotation.copy(BH.r); if (POVB.ball) ballGroup.visible = BH.bg; } phbp0.call(this); };
   /* sprinting widens the view a little */
   B.fovAdd = () => (B.cfg.head !== 'off' && B.yaw != null && S.state === 'live' && typeof qbP !== 'undefined' && Math.hypot(qbP.vx || 0, qbP.vz || 0) > 5.5) ? 6 : 0;
   /* the rear-view glance: a small picture of what is behind you, drawn after the main picture */
@@ -609,8 +627,9 @@
   function idleThrow(s) { const th = B.cfg.th && B.cfg.th.done, C = TC(); if (!isThrow(s, C)) return; const type = th ? typeFor(s) : classify(s), ev = { kind: type, name: KN[type] || type, yd: th ? Math.round(pitchFor(s, 0)) : null }; if (VIEW.cv) { if (window.SETUP && SETUP.threw) { let r = false; try { r = SETUP.threw(ev); } catch (e) { console.error(e); } if (r) return; } missNote('That was a good throw, but this screen was not waiting for one.', 'Say next or redo first.', { kind: type }); return; }
     if (S.state !== 'live' || S.crossed || S.rbCarry || S.phase !== 'pre') return; if (B.hold || S.paused) missNote('The game is paused.', 'Say go first.', {}); else if (!th) missNote('I don\u2019t know your arm yet.', 'Open Camera and do the practice throws.', {}); else if (!B.cfg.throws) missNote('Throwing with your arm is switched off.', 'Turn it on in Camera.', {}); }
   function thFeed(Wd, R, t, L) { MS.pics.push(t); while (MS.pics.length && t - MS.pics[0] > 2000) MS.pics.shift(); Wd = handFill(Wd, L, t);
-    if (!(TH.cal || MT.on || thLive() || B.testTh || !B.couch && (VIEW.cv || S.state === 'live' && !S.rbCarry))) { TH.st = 'idle'; TH.fr.length = 0; TH.prev = null; return; }
+    if (TH.amb && !thLive()) TH.amb = null; if (!(TH.cal || MT.on || thLive() || B.testTh || !B.couch && (VIEW.cv || S.state === 'live' && !S.rbCarry))) { TH.st = 'idle'; TH.fr.length = 0; TH.prev = null; return; }
     const r = B.cfg.hand !== 'L', sh = Wd[r ? 12 : 11], el = Wd[r ? 14 : 13], wr = Wd[r ? 16 : 15], p = TH.prev;
+    { const m = r ? 1 : -1; BH.at = performance.now(); BH.wr = [(sh.x - wr.x) * m, sh.y - wr.y, sh.z - wr.z]; BH.el = [(sh.x - el.x) * m, sh.y - el.y, sh.z - el.z]; BH.m = m; } /* out to the side, up, toward the screen, from the shoulder, in meters */
     const f = { t, ext: elbow(sh, el, wr), fwd: sh.z - wr.z, up: sh.y - wr.y, lat: wr.x - sh.x, eUp: sh.y - el.y, sh: R.sh, hip: R.hips, air: !!M.air };
     const so = Wd[r ? 11 : 12]; f.tl = Math.atan2(sh.y - so.y, Math.hypot(sh.x - so.x, sh.z - so.z) || 0.01) / D2R; /* front shoulder up = + */
     if (p) { const dtp = cl((t - p.t) / 1000, 0.008, 0.3), a = 1 - Math.exp(-dtp / 0.0364), a4 = 1 - Math.exp(-dtp / 0.0653); /* the same smoothing in time whatever the camera's speed: at 15 pictures a second the old one ate half of a throw */ ['fwd', 'up', 'lat'].forEach(k => { f[k] = p[k] + (f[k] - p[k]) * a; }); f.tl = p.tl + (f.tl - p.tl) * a4; ['sh', 'hip'].forEach(k => { const d = ((f[k] - p[k]) % 360 + 540) % 360 - 180; f[k + 'S'] = (p[k + 'S'] == null ? p[k] : p[k + 'S']) + (((f[k] - (p[k + 'S'] == null ? p[k] : p[k + 'S'])) % 360 + 540) % 360 - 180) * a; }); } /* light smoothing of the wrist: camera jitter never costs you */
@@ -618,6 +637,7 @@
     const dt = Math.max(0.016, (t - p.t) / 1000); f.vf = (f.fwd - p.fwd) / dt; f.sp = Math.hypot(f.vf, (f.up - p.up) / dt, (f.lat - p.lat) / dt);
     ['sh', 'hip'].forEach(k => { f[k + 'V'] = p[k + 'S'] == null ? 0 : (((f[k + 'S'] - p[k + 'S']) % 360 + 540) % 360 - 180) / dt * (r ? 1 : -1); }); /* opening up toward the target = + */
     TH.ring = TH.ring || []; TH.ring.push(f); while (TH.ring.length && t - TH.ring[0].t > 1100) TH.ring.shift(); if (MT.on) mapLive(f); f.est = HH.hid === 'top'; effort(f, t);
+    if (TH.amb) { ambFeed(f, t); TH.st = 'idle'; return; }
     if (TH.st !== 'stroke') {
       if (TH.st === 'cocked' && f.vf > 1.0) { TH.st = 'stroke'; TH.fr = [TH.cock, f]; TH.t0 = t; TH.pv = f.vf; return; } /* the hand drives toward the screen */
       if (RN.arms ? f.ext < 140 && (f.up > 0.04 && f.fwd < 0.08 || f.up > -0.3 && f.fwd < 0.05 && Math.abs(f.lat) > 0.36) /* while you pump your arms, only a hand up by the ear or loaded wide out to the side is a throw coming */ : f.ext < 140 && (f.fwd < 0.08 && f.up > -0.1 || f.fwd < 0.2 && f.up > 0.02 && f.ext < 120 || f.fwd < 0.02 && f.up > -0.25 && Math.hypot(f.fwd, f.lat) > 0.22)) { TH.st = 'cocked'; TH.cock = f; TH.tilt = TH.tilt == null || t - (TH.tiltT || 0) > 400 ? f.tl : TH.tilt + (f.tl - TH.tilt) * 0.4; TH.tiltT = t; } /* the ball up by your ear, elbow bent; or lower but well out to the side or behind you, the way a sidearm loads */
@@ -655,7 +675,16 @@
     if (TH.cal) { calStroke(s); return; }
     if (MT.on) { mtStroke(s); return; }
     if (!thLive() && !B.testTh) { idleThrow(s); return; } const C = B.cfg.th; if (!C || !C.done) return; const now = performance.now(); if (now - TH.last < 700) return; if (S.phase !== 'pre' && !B.testTh) return;
-    if (isThrow(s, C)) { TH.last = now; bodyThrow(s); }
+    /* a bent elbow alone never makes it a pump fake: an arm coming at the camera looks bent, and a hidden hand is only a guess (Zach's real throw read 102 degrees). On the
+       practice field any real swing counts and teaches where HIS arm finishes. In a play, an unclear one waits up to a quarter second: the hand that comes back is a fake,
+       the hand that goes on down and through is a throw */
+    if (B.RG && B.RG.on && !B.fieldRun && (isThrow(s, C) || s.peak > 1.8 && s.reach >= Math.min(0.12, C.reachT * 0.5))) { finLearn(s, C); TH.last = now; TH.call = 'throw'; bodyThrow(s); return; }
+    if (!(isThrow(s, C) && s.ext >= 120) && s.peak > 1.8 && s.reach >= C.reachT * 0.5 && (isThrow(s, C) || s.est || s.ext >= C.extT - 45)) { TH.amb = { s, t: s.tEnd || TH.prev.t, top: TH.prev.fwd, up: TH.prev.up, sure: s.reach >= C.reachT * (s.est ? 1 : 1.3) && (isThrow(s, C) || s.est || s.ext >= C.extT - 18) }; return; }
+    strokeDo(s, isThrow(s, C)); }
+  function finLearn(s, C) { const F = C.fin = (C.fin || []).concat(Math.round(s.ext)).slice(-8); if (F.length < 3) return; const q = F.slice().sort((a, b) => a - b); C.extT = Math.min(C.extT, cl(q[q.length > 4 ? 1 : 0] - 8, 85, 165)); save(); }
+  function ambFeed(f, t) { const A = TH.amb, back = (A.top - f.fwd) / Math.max(0.1, A.s.reach), fell = A.up - f.up; A.top = Math.max(A.top, f.fwd); const thr = fell > 0.2 ? true : back > 0.4 && fell < 0.12 ? false : t - A.t > 240 ? A.sure : null; if (thr == null) return; TH.amb = null; if (S.phase === 'pre' && !S.releaseT || B.testTh) strokeDo(A.s, thr); }
+  function strokeDo(s, thr) { const C = B.cfg.th, now = performance.now(); if (!C) return; TH.call = thr ? 'throw' : 'pump';
+    if (thr) { TH.last = now; bodyThrow(s); }
     else if (s.reach >= Math.min(0.08, C.reachT * 0.5)) { if (s.peak > 1.5) missNote('I read that as a pump fake: ' + (s.ext < C.extT ? 'your arm stopped bent, at ' + Math.round(s.ext) + '\u00b0. A throw is over ' + Math.round(C.extT) + '\u00b0.' : 'your hand did not go far enough forward.'), 'Finish the throw all the way out.', { ext: s.ext, reach: s.reach, est: s.est ? 1 : 0 }); if (isOff('pump')) return; TH.last = now; const n = S.pumps; pumpFake(); if (S.pumps > n) { B.did = 'Pump fake (your arm)'; uiStrip(); } } }
     /* before a practice round the move test starts from typical numbers and learns yours */
   const DEFC = () => ({ extT: 145, reachT: 0.25, y0: 0, yk: 1.6, ax0: 0, l0: -12, l1: 20, pk: 5, side: -0.12, cent: { normal: [5, 5], bullet: [8, 2], touch: [3, 18] } });
