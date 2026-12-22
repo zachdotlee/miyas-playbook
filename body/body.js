@@ -183,11 +183,13 @@
      The hand you don't throw with, on every screen that is not a live play. Your raised hand moves the pointer: a box about 40 cm wide in front of that shoulder is
      the whole screen, measured in shoulder widths so it feels the same near and far. Closing an open hand clicks what the pointer was on just before the hand
      started to close. The hand held past the top or bottom edge scrolls the panel under it, faster the longer and farther it is held.
+     It is off until you squeeze that hand twice, held out at the screen, and the same double squeeze puts it away (Zach, Dec 22: "it's showing up with my left hand as I'm
+     throwing"). HM.on = the hand is up and followed; HM.pw = the mouse is switched on. One squeeze clicks once it is clear a second one isn't coming.
      It never clicks while you throw or move: the throwing arm has to be quiet, the hands apart, and the open hand steady first. */
   const freeHand = () => B.cfg.hand === 'L' ? 'R' : 'L';
   const camWant = () => B.cfg.head !== 'off' || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hsolo; /* what turns the camera on by itself: the hand mouse joins in, it never starts the camera for a visitor */
-  const mouseOK = () => !!B.cfg.hands && !B.couch && (AF.open === 'pick' || RG.on && RG.pick || !RG.on && S.state !== 'snapping' && !(S.state === 'live' && !S.paused)) && !(typeof CER !== 'undefined' && CER.on) && !(typeof PG !== 'undefined' && PG.on);
-  const HM = { on: false, up: 0, down: 0, x: null, y: 0, dx: 0, dy: 0, t: 0, sw: 0, sh: [], hist: [], st: 'none', open: 0, shut: 0, shape: null, arm: false, busy: 0, rw: null, edge: 0, dir: 0, over: 0, hot: null, list: [], lt: 0 };
+  const mouseOK = () => !!B.cfg.hands && !B.couch && (AF.open === 'pick' || RG.on && S.phase !== 'air' || S.state !== 'snapping' && !(S.state === 'live' && !S.paused)) && !(typeof CER !== 'undefined' && CER.on) && !(typeof PG !== 'undefined' && PG.on);
+  const HM = { pw: false, sq: null, on: false, up: 0, down: 0, x: null, y: 0, dx: 0, dy: 0, t: 0, sw: 0, sh: [], hist: [], st: 'none', open: 0, shut: 0, shape: null, arm: false, busy: 0, rw: null, edge: 0, dir: 0, over: 0, hot: null, list: [], lt: 0 };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   B.shape = READER.shape;
   let handEl = null; const root = document.documentElement;
@@ -216,30 +218,39 @@
     if (!L || !L[iF[0]] || !seen(L[iF[1]])) { if (HM.on && t - HM.t > 350) handOff(); return; }
     const P = i => ({ x: L[i].x * w, y: L[i].y * h }), s = P(iF[0]), r = P(iF[1]), s2 = P(iT[0]), r2 = P(iT[1]), hip = L[23] && L[24] && L[23].visibility > 0.5 ? Math.abs((L[23].y + L[24].y) / 2 * h - (s.y + s2.y) / 2) * 0.72 : 0, sw0 = Math.max(dist(s, s2), hip, 20); HM.sw = HM.sw ? HM.sw + (sw0 - HM.sw) * 0.1 : sw0; const sw = HM.sw, dt = cl((t - HM.t) / 1000, 0.008, 0.12); HM.t = t;
     /* the throwing arm: moving fast, or both hands on the ball, and nothing clicks until it has been quiet */
-    const md = { x: (s.x + s2.x) / 2, y: (s.y + s2.y) / 2 }; if (HM.rw) { const v2 = dist(r2, HM.rw) / sw / dt, vb = dist(md, HM.md) / sw / dt; if (v2 > 4 && seen(L[iT[1]])) HM.busy = t + 700; if (vb > 2) HM.busy = t + 500; } HM.rw = r2; HM.md = md; if (TH.st === 'stroke' || performance.now() - TH.last < 700) HM.busy = t + 500;
+    const md = { x: (s.x + s2.x) / 2, y: (s.y + s2.y) / 2 }; if (HM.rw) { const v2 = dist(r2, HM.rw) / sw / dt, vb = dist(md, HM.md) / sw / dt; if (v2 > 4 && seen(L[iT[1]])) HM.busy = t + 700; if (vb > 2) HM.busy = t + 500; } HM.rw = r2; HM.md = md; if (TH.st === 'stroke' || performance.now() - TH.last < 700 || seen(L[iT[1]]) && r2.y < s2.y + sw * 0.1 /* the ball is up by your ear */) HM.busy = t + 500;
     const two = seen(L[iT[1]]) && dist(r, r2) < sw * 0.5, u = (F === 'L' ? 1 : -1) * (r.x - s.x) / sw, v = (r.y - s.y) / sw; /* u = out to the side, v = down from the shoulder */
     const up = v < 1.2 && !two; if (up) { HM.down = 0; if (!HM.up) HM.up = t; } else { HM.up = 0; if (!HM.down) HM.down = t; }
-    if (!HM.on) { if (!HM.up || t - HM.up < 200 || t < HM.busy) return; HM.on = true; HM.x = null; HM.hist.length = 0; HM.arm = false; root.classList.add('hand-on'); if (!handEl) { handEl = document.createElement('div'); handEl.id = 'bodyHand'; document.body.appendChild(handEl); } handEl.hidden = false; }
-    else if (HM.down && t - HM.down > 250) { handOff(); return; }
+    if (!HM.on) { if (!HM.up || t - HM.up < 200 || t < HM.busy) return; HM.on = true; HM.x = null; HM.hist.length = 0; HM.arm = false; root.classList.add('hand-on'); if (!handEl) { handEl = document.createElement('div'); handEl.id = 'bodyHand'; document.body.appendChild(handEl); } handEl.hidden = !HM.pw; }
+    else if (HM.down && t - HM.down > 250 || t < HM.busy && TH.st === 'stroke') { handOff(); return; }
+    { const W = B.lap && B.lap.W; HM.out = !W || W[iF[0]].z - W[iF[1]].z > 0.12; } /* held out toward the screen, not at your chest */
+    if (handEl) handEl.hidden = !HM.pw || t < HM.busy; if (!HM.pw || t < HM.busy) hotSet(null);
     /* the box: 1.1 shoulder widths across, 0.9 down, a little to the outside of the shoulder and in front of the chest. Mirrored: your left is the screen's left */
     const nx = 0.5 + (F === 'L' ? -1 : 1) * (u - 0.1) / 1.1, ny = 0.5 + (v - 0.3) / 0.9;
     if (HM.x == null) { HM.x = nx; HM.y = ny; HM.dx = HM.dy = 0; }
     /* steady when the hand is slow, quick when it moves (one euro filter) */
     const al = c => { const q = 2 * Math.PI * c * dt; return q / (q + 1); }, ad = al(0.7); HM.dx += ((nx - HM.x) / dt - HM.dx) * ad; HM.dy += ((ny - HM.y) / dt - HM.dy) * ad; const sp = Math.hypot(HM.dx, HM.dy), a = al(0.6 + 3 * sp); HM.x += (nx - HM.x) * a; HM.y += (ny - HM.y) * a;
     if (!HM.shut) { HM.sx = cl(HM.x, 0, 1) * (innerWidth - 1); HM.sy = cl(HM.y, 0, 1) * (innerHeight - 1); } /* the pointer stays put while the hand is closed */
-    HM.over = HM.shut ? 0 : HM.y > 1 ? HM.y - 1 : HM.y < 0 ? HM.y : 0; const dir = Math.abs(HM.over) > 0.02 ? Math.sign(HM.over) : 0; if (dir !== HM.dir) { HM.dir = dir; HM.edge = t; if (dir && !HM.rq) HM.rq = requestAnimationFrame(edgeRoll); }
-    if (!HM.shut) hotSet(aimAt(HM.sx, HM.sy, t)); HM.hist.push({ t, x: HM.sx, y: HM.sy, el: HM.hot, sp }); while (HM.hist.length && t - HM.hist[0].t > 700) HM.hist.shift(); handDraw(); }
+    HM.over = HM.shut ? 0 : HM.y > 1 ? HM.y - 1 : HM.y < 0 ? HM.y : 0; const dir = HM.pw && t > HM.busy && Math.abs(HM.over) > 0.02 ? Math.sign(HM.over) : 0; if (dir !== HM.dir) { HM.dir = dir; HM.edge = t; if (dir && !HM.rq) HM.rq = requestAnimationFrame(edgeRoll); }
+    if (!HM.shut && HM.pw && t > HM.busy) hotSet(aimAt(HM.sx, HM.sy, t)); HM.hist.push({ t, x: HM.sx, y: HM.sy, el: HM.hot, sp }); while (HM.hist.length && t - HM.hist[0].t > 700) HM.hist.shift(); handDraw(); }
   function handDraw() { if (!handEl) return; handEl.style.left = HM.sx + 'px'; handEl.style.top = HM.sy + 'px'; handEl.className = HM.shut ? 'bh-shut' : HM.dir ? 'bh-roll' : HM.arm ? '' : 'bh-wait'; handEl.textContent = HM.dir ? HM.dir > 0 ? '\u25BC' : '\u25B2' : ''; }
   /* past the edge for 0.35 s, then it rolls: 250 px a second at first, up to about 1,800 */
   function edgeRoll(now) { HM.rq = 0; if (!HM.on || !HM.dir) { HM.rt = 0; return; } HM.rq = requestAnimationFrame(edgeRoll); const dt = HM.rt ? Math.min(0.1, (now - HM.rt) / 1000) : 0; HM.rt = now; const held = (performance.now() - HM.edge) / 1000 - 0.35; if (held < 0 || performance.now() - HM.t > 400) return;
     if (!HM.sc || !HM.sc.isConnected || HM.scT !== HM.edge) { HM.sc = scroller(HM.sx, HM.sy, HM.dir); HM.scT = HM.edge; HM.acc = 0; } if (!HM.sc) return; HM.acc += HM.dir * Math.min(1800, (250 + 450 * Math.min(held, 2.5)) * (1 + 2 * Math.min(0.4, Math.abs(HM.over)))) * dt; const px = Math.trunc(HM.acc); if (px) { HM.acc -= px; HM.sc.scrollTop += px; HM.lt = 0; } }
   /* the shape of the hand, read on its own from a cut-out of the picture: { n: fingers out, 0 to 4 } or null when it could not be read */
-  function feedShape(o, t) { t = t || performance.now(); if (!HM.on) return; if (!o) { if (HM.shut && t - HM.seenT > 500) shutEnd(); return; } HM.seenT = t;
-    if (o.n >= 3) { HM.fist = 0; HM.opens = (HM.opens || 0) + 1; if (HM.shut && HM.opens >= 2) shutEnd(); if (!HM.open) HM.open = t; if (!HM.arm && t - HM.open > 200) { HM.arm = true; handDraw(); } return; }
-    HM.opens = 0; if (o.n > 1 || HM.shut) return; HM.fist = (HM.fist || 0) + (o.n === 0 ? 1 : 0.6); if (HM.fist === 1 || HM.fist === 0.6) HM.fistT = t; if (HM.fist < 1.7) return; /* two pictures in a row */
+  function feedShape(o, t) { t = t || performance.now(); if (!HM.on) return; handBeat(t); if (!o) { if (HM.shut && t - HM.seenT > 500) shutEnd(); return; } HM.rd = (HM.rd || 60) + (Math.min(400, t - (HM.seenT || t)) - (HM.rd || 60)) * 0.2; const slow = HM.rd > 90; HM.seenT = t; /* on a slow stretch one clear picture has to be enough, or a quick squeeze is missed */
+    if (o.n >= 3) { HM.fist = 0; HM.opens = (HM.opens || 0) + 1; if (HM.shut && HM.opens >= (slow ? 1 : 2)) shutEnd(); if (!HM.open) HM.open = t; if (!HM.arm && t - HM.open > 200) { HM.arm = true; handDraw(); } return; }
+    HM.opens = 0; if (o.n > 1 || HM.shut) return; HM.fist = (HM.fist || 0) + (o.n === 0 ? 1 : 0.6); if (HM.fist === 1 || HM.fist === 0.6) HM.fistT = t; if (HM.fist < (slow ? 1 : 1.7)) return; /* two pictures in a row */
     HM.shut = t; HM.open = 0; const ok = HM.arm && t > HM.busy && t - HM.up > 400; HM.arm = false; const b = HM.hist.filter(q => q.t <= HM.fistT - 130).pop() || HM.hist[0]; if (!b) return; HM.sx = b.x; HM.sy = b.y; hotSet(b.el && b.el.isConnected ? b.el : null); if (HM.hot) HM.hot.classList.add('hand-press'); handDraw();
-    if (!ok || b.sp > 1.6 || HM.dir) return; HM.n = (HM.n || 0) + 1; if (HM.hot) pressIt(HM.hot, b.x, b.y); }
-  function shutEnd() { HM.shut = 0; HM.fist = 0; if (HM.hot) HM.hot.classList.remove('hand-press'); handDraw(); }
+    const two = HM.sq && HM.sq.up && t > HM.busy; /* the second one comes too quickly for the open hand to settle */ if ((ok || two) && HM.out && b.sp < 2.5) { if (HM.sq && HM.sq.up && t - HM.sq.t < 1300 && HM.fistT - HM.sq.up < 600) { HM.sq = null; handPower(!HM.pw); return; } HM.sq = { t: HM.fistT, up: 0 }; } else HM.sq = null;
+    HM.go = HM.pw && ok && b.sp <= 1.6 && !HM.dir && HM.hot ? { el: HM.hot, x: b.x, y: b.y, t } : null; }
+  /* a click waits a moment: held closed for 0.35 s, or opened again and no second squeeze within 0.45 s */
+  function handBeat(t) { const g = HM.go; if (!g) return; if (HM.shut ? t - g.t < 350 : HM.sq && HM.sq.up && t - HM.sq.up < 450) return; HM.go = null; if (HM.shut) HM.sq = null; if (!HM.pw || !g.el.isConnected || t < HM.busy) return; HM.n = (HM.n || 0) + 1; pressIt(g.el, g.x, g.y); }
+  /* a word big enough to read from across the room, gone by itself */
+  let noteEl = null, noteT = 0; function bigNote(a, b) { if (!noteEl) { noteEl = document.createElement('div'); noteEl.id = 'bodyNote'; noteEl.setAttribute('role', 'status'); noteEl.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:100002;pointer-events:none;text-align:center;padding:18px 40px;background:rgba(10,12,18,.88);border-left:6px solid #ffd34d;color:#fff;font:italic 800 clamp(40px,6vw,84px)/1 "Barlow Condensed",Inter,sans-serif;white-space:nowrap'; document.body.appendChild(noteEl); } noteEl.innerHTML = esc(a) + '<div style="font:600 clamp(18px,2vw,28px)/1.3 Inter,sans-serif;margin-top:6px">' + esc(b) + '</div>'; noteEl.hidden = false; noteEl.style.display = ''; clearTimeout(noteT); noteT = setTimeout(() => { noteEl.style.display = 'none'; }, 1800); }
+  function handPower(v, quiet) { HM.pw = !!v; HM.go = null; if (!v) { hotSet(null); HM.dir = 0; } if (handEl) handEl.hidden = !v || !HM.on; if (!quiet) { bigNote(v ? 'Hand mouse on' : 'Hand mouse off', v ? 'Squeeze once to click' : 'Squeeze twice to bring it back'); B.did = v ? 'Hand mouse on' : 'Hand mouse off'; } uiStrip(); }
+  B.handPower = handPower;
+  function shutEnd() { if (HM.shut && HM.sq && !HM.sq.up) HM.sq.up = HM.seenT; HM.shut = 0; HM.fist = 0; if (HM.hot) HM.hot.classList.remove('hand-press'); handDraw(); }
   setInterval(() => { if (HM.on && (!mouseOK() || performance.now() - HM.t > 600)) handOff(); }, 200);
   B.feedMouse = feedMouse; B.feedShape = feedShape; B.HM = HM;
 
@@ -1180,7 +1191,7 @@
   function rgDot(px, py) { const q = rgPickAt(px, py); if (!RG.dot) { RG.dot = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 32), new THREE.MeshBasicMaterial({ color: 0x8ff0b8, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); RG.dot.rotation.x = -Math.PI / 2; scene.add(RG.dot); } RG.dot.visible = !!q; if (q) RG.dot.position.set(q[0], 0.08, q[1]); return q; }
   /* while you point: the ring follows the mouse or your hand, and a click or a fist on the grass is the answer */
   let rgM = null; addEventListener('mousemove', e => { if (RG.pick) rgM = [e.clientX, e.clientY]; }, true);
-  setInterval(() => { if (!RG.on) return; if (S.mode !== 'training' || S.drill !== 'open' || PB.open) { if (!RG.off) RG.off = performance.now(); else if (performance.now() - RG.off > 1500) { RG.off = 0; rgStop(); } return; } RG.off = 0; if (RG.back && performance.now() - RG.back > 900 && !RG.pick && S.phase === 'pre') { const d = RG.y0 - S.yaw; S.yaw = Math.abs(d) < 0.01 ? (RG.back = 0, RG.y0) : S.yaw + d * 0.2; } /* the view followed the ball: look back downfield */ if (RG.pick) { const q = HM.on && HM.x != null ? [HM.sx, HM.sy] : rgM; if (q) rgDot(q[0], q[1]); } }, 50);
+  setInterval(() => { if (!RG.on) return; if (S.mode !== 'training' || S.drill !== 'open' || PB.open) { if (!RG.off) RG.off = performance.now(); else if (performance.now() - RG.off > 1500) { RG.off = 0; rgStop(); } return; } RG.off = 0; if (RG.back && performance.now() - RG.back > 900 && !RG.pick && S.phase === 'pre') { const d = RG.y0 - S.yaw; S.yaw = Math.abs(d) < 0.01 ? (RG.back = 0, RG.y0) : S.yaw + d * 0.2; } /* the view followed the ball: look back downfield */ if (RG.pick) { const q = HM.on && HM.pw && HM.x != null ? [HM.sx, HM.sy] : rgM; if (q) rgDot(q[0], q[1]); } }, 50);
   ['pointerdown', 'mousedown', 'mouseup', 'click'].forEach(t => addEventListener(t, e => { if (!RG.on || !RG.pick || e.target !== renderer.domElement && e.target !== document.body && !(e.target.closest && e.target.closest('#app') && !clickable(e.target))) return; e.preventDefault(); e.stopImmediatePropagation(); if (t !== 'click') return; const q = rgPickAt(e.clientX, e.clientY); if (q) B.range.meant(RG.cur.id, q[0], q[1]); }, true));
   B.range = { start: rgStart, stop: rgStop, on: cb => { RG.cb = cb; return () => { if (RG.cb === cb) RG.cb = null; }; }, targets: () => RG.tg.map((q, i) => ({ i, name: q.name, yd: q.d, on: i === RG.ti })), setTarget: rgAim, target: rgT, next: () => rgAim((RG.ti + 1) % (RG.tg.length || 1)), pickAt: rgPickAt,
     picking: v => { RG.pick = !!v && !!RG.cur && RG.cur.st === 'land'; if (RG.pick && document.pointerLockElement) document.exitPointerLock(); if (!RG.pick && RG.dot) RG.dot.visible = false; return RG.pick; },
@@ -1339,7 +1350,7 @@
     if (B.cfg.voice) { if (S.state === 'presnap') parts.push('<b>' + esc(w('snap')) + '</b> snap', '<b>' + esc(w('motion')) + ' + who</b>', '<b>' + esc(w('flip')) + '</b>', '<b>' + esc(w('kill')) + '</b>', '<b>' + esc(w('hard')) + '</b>', 'or a <b>play name</b>');
       else parts.push('<b>' + esc(w('bullet')) + '</b> bullet', '<b>' + esc(w('touch')) + '</b> touch', 'nothing = normal'); }
     if (S.state === 'presnap') { const c = B.cfg.clapc !== false && (B.cfg.moves || B.cfg.throws) && running, sky = S.presnapView === 'sky'; if (sky) { if (c || B.cfg.voice) parts.unshift('<b>' + [c ? 'clap' : '', B.cfg.voice ? 'say ' + esc(w('go')) : ''].filter(Boolean).join('</b> or <b>') + '</b> QB view'); } else if (c || B.cfg.clap) parts.unshift('<b>clap</b> snap'); }
-    if (B.cfg.hands && running && mouseOK()) parts.push('<span class="bs-h">' + (HM.on ? 'close your hand to click' : (freeHand() === 'L' ? 'left' : 'right') + ' hand up = mouse') + '</span>');
+    if (B.cfg.hands && running && mouseOK()) parts.push('<span class="bs-h">' + (HM.pw ? 'squeeze = click, twice = mouse off' : 'squeeze your ' + (freeHand() === 'L' ? 'left' : 'right') + ' hand twice = mouse') + '</span>');
     if (thOn() && S.state !== 'presnap' && !S.crossed) parts.push('<span class="bs-h">arm throws on</span>');
     if (B.cfg.voice && S.state === 'presnap') parts.push('<b>' + esc(w('hot')) + ' + who + route</b>');
     if (B.cfg.moves && runner()) parts.push('<span class="bs-h">body moves on</span>');
