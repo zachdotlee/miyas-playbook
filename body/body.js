@@ -35,13 +35,17 @@
     ['recenter', 'Recenter your head', 'recenter'],
     ['back', 'Back (like Esc)', 'back, go back'],
     ['menu', 'Main menu', 'main menu'],
-    ['next', 'Next play (after a play)', 'next, next play'],
+    ['next', 'Next (the next play, or the next step in a window)', 'next, next play'],
+    ['redo', 'Redo (do that one again)', 'redo, do it again'],
+    ['play', 'Play or start (the main button on the screen)', 'play, start'],
+    ['pause', 'Pause, any time', 'pause, time out'],
+    ['go', 'Go: keep playing after a pause', 'go, resume, keep going'],
     ['plays', 'Open the play screen', 'plays, call a play'],
     ['wrong', 'That body move was not what I did', 'wrong, not that'],
     ['missed', 'It missed my move (add the move: missed spin)', 'missed'],
     ['couch', 'Couch mode: back to keys and mouse', 'couch mode'],
     ['bodymode', 'Body mode back on', 'body mode']];
-  const DEF = { head: 'off', hands: false, moves: false, throws: false, hand: 'R', clap: false, gain: 2.5, voice: false, strip: true, words: {} };
+  const DEF = { head: 'off', hands: true, moves: false, throws: false, hand: 'R', clap: false, gain: 2.5, voice: true, strip: true, words: {} };
   CMDS.forEach(c => { DEF.words[c[0]] = c[2]; });
   const load = () => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}'); return Object.assign({}, DEF, o, { words: Object.assign({}, DEF.words, o.words || {}) }); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } };
   const B = window.BODY = { cfg: load(), yaw: null, c0: 0, H: 0, Happ: 0, zone: 0, rear: false, call: null, callAt: -1, heard: '', did: '', face: false, fps: 0, st: null };
@@ -49,13 +53,14 @@
   if (!B.cfg.flight) { B.cfg.flight = 1; B.cfg.afT = Date.now(); } /* Dec 22: throws now come down where they were read. Answers from before that don't count toward a corrected map */
   const save = () => { try { spotSync(); localStorage.setItem(LS, JSON.stringify(B.cfg)); } catch (e) {} };
   const D2R = Math.PI / 180, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (!B.cfg.hv1) { const C = B.cfg; C.hv1 = 1; C.vsolo = !!C.voice; C.hsolo = !!C.hands; C.voice = C.hands = true; } /* Dec 22: voice and the hand mouse are on by default. They come on with the camera; vsolo / hsolo = you switched one on yourself, so it also starts alone */
   const canCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   /* ---------------- the camera: one stream, the trackers you have on (face = head, hand = gestures, pose = Body check) ---------------- */
   let video = null, stream = null, V = null, fsr = null, running = false, lastVT = -1, frames = 0, fpsT = 0; const T = {}, TP = {}; B.T = T; /* the trackers (test hook) */
   const MODEL = { face: 'face_landmarker.task', hand: 'hand_landmarker.task', pose: 'pose_landmarker_lite.task' };
-  const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws });
+  const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hands });
   async function camStart() {
     if (running) return true; if (!canCam) { B.err = 'This browser page has no camera access.'; return false; }
     try { B.err = 'Starting the camera...'; uiStatus();
@@ -63,16 +68,17 @@
       video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = stream; await video.play();
       B.err = 'Loading tracking...'; uiStatus();
       V = V || await import(new URL('./vision_bundle.mjs', BODY_BASE).href); fsr = fsr || await V.FilesetResolver.forVisionTasks(new URL('./wasm', BODY_BASE).href);
-      running = true; B.err = ''; requestAnimationFrame(camLoop); uiStatus(); return true;
+      running = true; B.err = ''; requestAnimationFrame(camLoop); uiStatus(); if (B.cfg.voice && !B.couch) voiceStart(); if (B.cfg.hands && !B.couch) mouseLoad(); return true; /* your free hand and your voice come on with the camera */
     } catch (e) { B.err = 'Camera did not start: ' + ((e && (e.name + ': ' + e.message)) || e); camStop(); uiStatus(); return false; }
   }
   function camStop() { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (video) video.srcObject = null; }
-  function camMaybeStop() { const w = wants(); if (!w.face && !w.hand && !w.pose) camStop(); }
+  function camMaybeStop() { if (B.couch ? !wants().pose : !B.bodyOn && !camWant()) { camStop(); handOff(); if (listening && !B.cfg.vsolo) voiceStop(); } }
   function ensure(k) { if (T[k]) return Promise.resolve(T[k]); if (TP[k]) return TP[k];
     const C = k === 'face' ? V.FaceLandmarker : k === 'hand' ? V.HandLandmarker : V.PoseLandmarker;
     const opt = gpu => ({ baseOptions: { modelAssetPath: new URL('./models/' + MODEL[k], BODY_BASE).href, delegate: gpu ? 'GPU' : 'CPU' }, runningMode: 'VIDEO', numFaces: 1, numHands: 1, numPoses: 1, outputFacialTransformationMatrixes: true });
     return TP[k] = C.createFromOptions(fsr, opt(true)).catch(() => C.createFromOptions(fsr, opt(false))).then(t => (T[k] = t)); }
-  async function trackerOn(k) { if (!await camStart()) return false; try { await ensure(k); } catch (e) { B.err = 'Tracking did not load: ' + (e.message || e); uiStatus(); return false; } uiStatus(); return true; }
+  async function mouseLoad() { try { await ensure('pose'); await READER.load(V, fsr, BODY_BASE); } catch (e) { B.err = 'The hand reader did not load: ' + (e.message || e); uiStatus(); } }
+  async function trackerOn(k) { if (!await camStart()) return false; try { if (k === 'hand') await mouseLoad(); else await ensure(k); } catch (e) { B.err = 'Tracking did not load: ' + (e.message || e); uiStatus(); return false; } uiStatus(); return true; }
   async function headStart() { B.yaw = null; B.need0 = true; return trackerOn('face'); }
   function headStop() { B.yaw = null; B.face = false; camMaybeStop(); }
   let tsLast = 0;
@@ -89,10 +95,10 @@
       if (!B.testHold) { const M = r && r.facialTransformationMatrixes && r.facialTransformationMatrixes[0];
         if (!M) B.face = false; else { B.face = true; const d = M.data || M; /* 4x4, column-major: yaw = atan2(R02, R22) */
           feedYaw(-Math.atan2(d[8], d[10]) / D2R); /* checked on a squeezed test face: a face turned to its own right reads +12 */ } } }
-    if (w.hand && T.hand && gestOK()) { let r = null; try { r = T.hand.detectForVideo(video, ts + 0.1); } catch (e) {}
-      if (!B.testHold) feedHand(r && r.landmarks && r.landmarks[0] || null); } else if (w.hand) feedHand(null);
+    if (w.hand && HM.on && B.lap && now - B.lap.t < 250 && READER.ready()) { const o = READER.handOf(video, B.lap.L, freeHand(), video.videoWidth || 640, video.videoHeight || 480); if (!B.testHold) feedShape(o); }
     } else {
-    if (w.pose && T.pose && poseNeed() && (B.bodyOn || !phLive())) { const ph = phLive(); let r = null; const ft = performance.now(); try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} const L0 = r && r.landmarks && r.landmarks[0] || null, W0 = r && r.worldLandmarks && r.worldLandmarks[0] || null; if (!B.testHold) { B.lap = L0 && W0 ? { L: L0, W: W0, t: ft } : null; if (!ph) { useSrc('lap'); feedPose(L0, W0, ft); } } if (B.bodyOn) bodyDraw(r); }
+    const hm = w.hand && T.pose && mouseOK() && (HM.on || HM.up || now - (HM.look || 0) > 110); if (hm) HM.look = now; else if (w.hand && !B.testHold) mouseOK() || handOff(); /* hand down: about 9 looks a second is enough to see it come up */
+    if (w.pose && T.pose && (hm || poseNeed() && (B.bodyOn || !phLive()))) { const ph = phLive(); let r = null; const ft = performance.now(); try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} const L0 = r && r.landmarks && r.landmarks[0] || null, W0 = r && r.worldLandmarks && r.worldLandmarks[0] || null; if (!B.testHold) { B.lap = L0 && W0 ? { L: L0, W: W0, t: ft } : null; if (hm) { feedMouse(L0, ft, video.videoWidth || 640, video.videoHeight || 480); if (S.state === 'presnap' && !PB.open && !drawerKind && !poseNeed() && now - (B.chkT || 0) > 400) { B.chkT = now; partsFeed(L0, now); } } if (!ph && poseNeed()) { useSrc('lap'); feedPose(L0, W0, ft); } } if (B.bodyOn) bodyDraw(r); }
     else if (w.pose && T.pose && S.state === 'presnap' && !PB.open && !drawerKind && now - (B.chkT || 0) > 400) { B.chkT = now; let r = null; try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} if (!B.testHold) partsFeed(r && r.landmarks && r.landmarks[0] || null, now); } /* before the snap: a look twice a second, only to tell you if you are in the picture */
     }
     const took = performance.now() - now; JOB.ms += (took - JOB.ms) * 0.1; JOB.owed += took; }
@@ -157,50 +163,86 @@
     Object.assign(rearEl.style, { left: x + 'px', bottom: (y + h + 2) + 'px', width: w + 'px' });
   }
 
-  /* ---------------- hand gestures (Prompt 90): only on menus and before the snap, so a throwing motion never scrolls a screen ----------------
-     fist = grab and drag (move your arm up and the list scrolls down, like pulling it); a fist held high (or low) keeps scrolling; open hand = let go;
-     open hand swiped right or left = one play over; point (index finger out) moves a cursor, then close your fist quickly in place = pick (on the play
-     that is already picked, it calls it). The camera is not mirrored, so your right is the picture's left. */
-  const gestOK = () => !!B.cfg.hands && !B.couch && !MT.on && !TH.cal && S.state !== 'live' && S.state !== 'snapping' && S.state !== 'replay' && !(typeof CER !== 'undefined' && CER.on) && !(typeof PG !== 'undefined' && PG.on);
-  const G = { st: 'none', n: 0, raw: 'none', x: 0.5, y: 0.5, hist: [], grab: null, lastSwipe: 0, pt: null };
+  /* ---------------- your free hand is the mouse (Zach, Dec 22: "I should be able to use my left hand and clench to click", "holding my arm down or up ... makes it scroll") ----------------
+     The hand you don't throw with, on every screen that is not a live play. Your raised hand moves the pointer: a box about 40 cm wide in front of that shoulder is
+     the whole screen, measured in shoulder widths so it feels the same near and far. Closing an open hand clicks what the pointer was on just before the hand
+     started to close. The hand held past the top or bottom edge scrolls the panel under it, faster the longer and farther it is held.
+     It never clicks while you throw or move: the throwing arm has to be quiet, the hands apart, and the open hand steady first. */
+  const freeHand = () => B.cfg.hand === 'L' ? 'R' : 'L';
+  const camWant = () => B.cfg.head !== 'off' || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hsolo; /* what turns the camera on by itself: the hand mouse joins in, it never starts the camera for a visitor */
+  const mouseOK = () => !!B.cfg.hands && !B.couch && (AF.open === 'pick' || S.state !== 'snapping' && !(S.state === 'live' && !S.paused)) && !(typeof CER !== 'undefined' && CER.on) && !(typeof PG !== 'undefined' && PG.on);
+  const HM = { on: false, up: 0, down: 0, x: null, y: 0, dx: 0, dy: 0, t: 0, sw: 0, sh: [], hist: [], st: 'none', open: 0, shut: 0, shape: null, arm: false, busy: 0, rw: null, edge: 0, dir: 0, over: 0, hot: null, list: [], lt: 0 };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const shape = READER.shape; /* body/reader.js: one hand reader for the game, the Body check and the phone page */
-  B.shape = shape;
-  let handEl = null;
-  function handCursor(on, x, y, st) { if (!handEl) { if (!on) return; handEl = document.createElement('div'); handEl.id = 'bodyHand'; document.body.appendChild(handEl); }
-    handEl.hidden = !on; if (!on) return; handEl.style.left = x + 'px'; handEl.style.top = y + 'px'; handEl.className = 'bh-' + st; }
-  function scroller(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4) return e; } return null; }
-  function underCursor(x, y) { if (handEl) handEl.style.display = 'none'; const el = document.elementFromPoint(x == null ? G.sx : x, y == null ? G.sy : y); if (handEl) handEl.style.display = ''; return el; }
-  function pick() { const px = G.pt ? G.pt.sx : G.sx, py = G.pt ? G.pt.sy : G.sy; /* where the finger pointed: closing the fist moves the tracked spot from the fingertip to the palm */
-    const el = underCursor(px, py); if (!el) return; const c = el.closest('.pcard,button,[role=button],a,summary,label');
-    if (!c) { B.did = 'Nothing to pick there'; uiStrip(); return; }
-    if (c.classList.contains('pcard') && c.classList.contains('sel')) { c.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: px, clientY: py })); B.did = 'Called the play'; }
-    else { c.click(); B.did = 'Picked ' + (c.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30); } uiStrip(); }
-  function swipe(dir) { const cards = [...document.querySelectorAll('.pcard')].filter(c => c.offsetParent && !c.matches('.coachsug,.compsug,.lead')); if (!cards.length) return;
-    let i = cards.findIndex(c => c.dataset.id && c.dataset.id === PB.sel); if (i < 0) i = cards.findIndex(c => c.classList.contains('sel'));
-    const n = cards[cl(i < 0 ? 0 : i + dir, 0, cards.length - 1)]; if (n && n !== cards[i]) { n.click(); n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); B.did = 'One play ' + (dir > 0 ? 'right' : 'left'); uiStrip(); } }
-  /* one path for the camera and for tests: 21 hand points (0..1 picture coordinates), or null for no hand */
-  function feedHand(L) {
-    const t = performance.now(), dt = Math.min(0.1, (t - (G.t || t)) / 1000) || 1 / 30; G.t = t;
-    if (!L || !gestOK()) { G.st = 'none'; G.grab = null; handCursor(false); return; }
-    const raw = shape(L); if (raw === G.raw) G.n++; else { G.raw = raw; G.n = 1; }
-    const palm = [0, 5, 9, 13, 17].reduce((a, k) => ({ x: a.x + L[k].x / 5, y: a.y + L[k].y / 5 }), { x: 0, y: 0 }), src = raw === 'point' ? L[8] : palm, a = 0.5;
-    G.x += ((1 - src.x) - G.x) * a; G.y += (src.y - G.y) * a; /* mirror: your right is the picture's left */
-    const W = innerWidth, H = innerHeight; G.sx = cl(W * (0.5 + (G.x - 0.5) * 1.7), 0, W - 1); G.sy = cl(H * (0.5 + (G.y - 0.5) * 1.7), 0, H - 1);
-    G.hist.push({ t, x: G.x, y: G.y }); while (G.hist.length && t - G.hist[0].t > 500) G.hist.shift(); /* the camera gives 5 to 15 hand reads a second */
-    const prev = G.st; if (G.n >= 2 && raw !== 'other') G.st = raw; /* two frames in a row before a shape counts */
-    if (G.st === 'fist' && prev !== 'fist') { /* a fist right after pointing, in place = pick; otherwise a grab */
-      if (G.pt && t - G.pt.t < 1000 && Math.abs(G.x - G.pt.x) < 0.08 && Math.abs(G.y - G.pt.y) < 0.2) { pick(); G.grab = { pickOnly: true }; }
-      else { const el = underCursor(), sc = scroller(el) || document.scrollingElement; G.grab = { sc, y0: G.y, y: G.y }; B.did = 'Grabbed'; uiStrip(); } }
-    if (G.st === 'point' && raw === 'point') G.pt = { t, x: G.x, y: G.y, sx: G.sx, sy: G.sy };
-    if (G.st === 'fist' && G.grab && G.grab.sc) { const g = G.grab, dy = g.y - G.y; g.sc.scrollTop += dy * H * 1.6; g.y = G.y; /* hand up = the list scrolls down */
-      const off = g.y0 - G.y; if (Math.abs(off) > 0.12 && Math.abs(dy) < 0.004) g.sc.scrollTop += Math.sign(off) * (Math.abs(off) - 0.12) * H * 5 * dt; } /* held high or low: keeps scrolling */
-    if (G.st !== 'fist') G.grab = null;
-    if (G.st === 'open' && G.hist.length >= 2 && t - G.lastSwipe > 600) { const h0 = G.hist[0], dx = G.x - h0.x, dyy = G.y - h0.y;
-      if (Math.abs(dx) > 0.18 && Math.abs(dx) > 2 * Math.abs(dyy)) { G.lastSwipe = t; G.hist.length = 0; swipe(dx > 0 ? 1 : -1); } }
-    handCursor(true, G.sx, G.sy, G.st);
-  }
-  B.feedHand = feedHand; B.G = G;
+  B.shape = READER.shape;
+  let handEl = null; const root = document.documentElement;
+  const CLICKY = 'button,a[href],[role=button],[role=tab],[role=switch],.pcard,summary,label,input,select,[onclick],[data-say]';
+  function hotSet(el) { if (HM.hot === el) return; if (HM.hot) HM.hot.classList.remove('hand-hot', 'hand-press'); HM.hot = el; if (el) el.classList.add('hand-hot'); }
+  function handOff() { if (!HM.on && !handEl) return; HM.on = false; HM.st = 'none'; HM.arm = false; HM.dir = 0; HM.hist.length = 0; HM.x = null; hotSet(null); if (handEl) handEl.hidden = true; clearTimeout(HM.ot); HM.ot = setTimeout(() => { if (!HM.on) root.classList.remove('hand-on'); }, 2000); }
+  function clickable(el) { const c = el && el.closest && el.closest(CLICKY); if (c && !c.disabled) return c; for (let e = el, n = 0; e && e !== document.body && n < 4; e = e.parentElement, n++) if (typeof e.onclick === 'function') return e; return null; }
+  /* what the pointer means: the thing right under it, or the nearest button within 50 px, and it holds on a little so a shaky hand does not flicker between two */
+  function aimAt(x, y, t) { const under = document.elementFromPoint(x, y), c = clickable(under); if (c) return c;
+    if (t - HM.lt > 250) { HM.lt = t; HM.list = [...document.querySelectorAll(CLICKY)].filter(e => !e.disabled && e.offsetParent !== null || e.closest && e.closest('#csWin') && e.getClientRects().length); }
+    let best = null, bd = 50; HM.list.forEach(e => { const r = e.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return; const nx = cl(x, r.left + 2, r.right - 2), ny = cl(y, r.top + 2, r.bottom - 2), d = Math.hypot(nx - x, ny - y) - (e === HM.hot ? 16 : 0); if (d < bd) { const u = document.elementFromPoint(cl(nx, 0, innerWidth - 1), cl(ny, 0, innerHeight - 1)); if (u && (u === e || e.contains(u))) { bd = d; best = e; } } }); return best; }
+  function scroller(x, y, dir) { for (let k = 0; k < 12; k++) { let e = document.elementFromPoint(x, cl(y - dir * k * innerHeight * 0.07, 2, innerHeight - 3)); for (; e && e !== document.documentElement; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e; } const d = document.scrollingElement; return d && d.scrollHeight > d.clientHeight + 4 && getComputedStyle(d).overflowY !== 'hidden' ? d : null; }
+  /* a click made by code: it counts as yours everywhere except for the mouse lock, which the browser only gives to a real click */
+  function pressIt(el, x, y) { const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1 };
+    B.vSnap = true; B.handT = performance.now();
+    try { if (!el) return; if (el.id === 'pResume') { goOn(); return; }
+      if (el.classList.contains('pcard') && el.classList.contains('sel')) { el.dispatchEvent(new MouseEvent('dblclick', o)); B.did = 'Called the play'; return; }
+      if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change', { bubbles: true })); return; }
+      if (el.tagName === 'INPUT' && el.type === 'range') { const r = el.getBoundingClientRect(), a = +el.min || 0, b = el.max === '' ? 100 : +el.max, s = +el.step || 1; el.value = a + Math.round(cl((x - r.left) / r.width, 0, 1) * (b - a) / s) * s; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); return; }
+      el.dispatchEvent(new MouseEvent('mousedown', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.dispatchEvent(new MouseEvent('click', o)); B.did = 'Clicked ' + (el.dataset.say || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30));
+    } finally { B.vSnap = false; if ((S.state === 'live' || S.state === 'snapping') && settings.aim === 'look' && !S.lockFailed && !document.pointerLockElement) B.vSnapLive = true; HM.lt = 0; uiStrip(); } }
+  B.pressIt = pressIt;
+  /* the body points of one picture: where the hand is. sizes in pixels so the picture's shape does not matter */
+  function feedMouse(L, t, w, h) { t = t || performance.now(); w = w || 640; h = h || 480; if (!mouseOK()) { handOff(); return; }
+    const F = freeHand(), iF = F === 'L' ? [11, 15] : [12, 16], iT = F === 'L' ? [12, 16] : [11, 15], seen = p => p && (p.visibility == null || p.visibility > 0.5) && p.x > -0.03 && p.x < 1.03 && p.y > -0.03 && p.y < 1.03;
+    if (!L || !L[iF[0]] || !seen(L[iF[1]])) { if (HM.on && t - HM.t > 350) handOff(); return; }
+    const P = i => ({ x: L[i].x * w, y: L[i].y * h }), s = P(iF[0]), r = P(iF[1]), s2 = P(iT[0]), r2 = P(iT[1]), hip = L[23] && L[24] && L[23].visibility > 0.5 ? Math.abs((L[23].y + L[24].y) / 2 * h - (s.y + s2.y) / 2) * 0.72 : 0, sw0 = Math.max(dist(s, s2), hip, 20); HM.sw = HM.sw ? HM.sw + (sw0 - HM.sw) * 0.1 : sw0; const sw = HM.sw, dt = cl((t - HM.t) / 1000, 0.008, 0.12); HM.t = t;
+    /* the throwing arm: moving fast, or both hands on the ball, and nothing clicks until it has been quiet */
+    const md = { x: (s.x + s2.x) / 2, y: (s.y + s2.y) / 2 }; if (HM.rw) { const v2 = dist(r2, HM.rw) / sw / dt, vb = dist(md, HM.md) / sw / dt; if (v2 > 4 && seen(L[iT[1]])) HM.busy = t + 700; if (vb > 2) HM.busy = t + 500; } HM.rw = r2; HM.md = md; if (TH.st === 'stroke' || performance.now() - TH.last < 700) HM.busy = t + 500;
+    const two = seen(L[iT[1]]) && dist(r, r2) < sw * 0.5, u = (F === 'L' ? 1 : -1) * (r.x - s.x) / sw, v = (r.y - s.y) / sw; /* u = out to the side, v = down from the shoulder */
+    const up = v < 1.2 && !two; if (up) { HM.down = 0; if (!HM.up) HM.up = t; } else { HM.up = 0; if (!HM.down) HM.down = t; }
+    if (!HM.on) { if (!HM.up || t - HM.up < 200 || t < HM.busy) return; HM.on = true; HM.x = null; HM.hist.length = 0; HM.arm = false; root.classList.add('hand-on'); if (!handEl) { handEl = document.createElement('div'); handEl.id = 'bodyHand'; document.body.appendChild(handEl); } handEl.hidden = false; }
+    else if (HM.down && t - HM.down > 250) { handOff(); return; }
+    /* the box: 1.1 shoulder widths across, 0.9 down, a little to the outside of the shoulder and in front of the chest. Mirrored: your left is the screen's left */
+    const nx = 0.5 + (F === 'L' ? -1 : 1) * (u - 0.1) / 1.1, ny = 0.5 + (v - 0.3) / 0.9;
+    if (HM.x == null) { HM.x = nx; HM.y = ny; HM.dx = HM.dy = 0; }
+    /* steady when the hand is slow, quick when it moves (one euro filter) */
+    const al = c => { const q = 2 * Math.PI * c * dt; return q / (q + 1); }, ad = al(0.7); HM.dx += ((nx - HM.x) / dt - HM.dx) * ad; HM.dy += ((ny - HM.y) / dt - HM.dy) * ad; const sp = Math.hypot(HM.dx, HM.dy), a = al(0.6 + 3 * sp); HM.x += (nx - HM.x) * a; HM.y += (ny - HM.y) * a;
+    if (!HM.shut) { HM.sx = cl(HM.x, 0, 1) * (innerWidth - 1); HM.sy = cl(HM.y, 0, 1) * (innerHeight - 1); } /* the pointer stays put while the hand is closed */
+    HM.over = HM.shut ? 0 : HM.y > 1 ? HM.y - 1 : HM.y < 0 ? HM.y : 0; const dir = Math.abs(HM.over) > 0.02 ? Math.sign(HM.over) : 0; if (dir !== HM.dir) { HM.dir = dir; HM.edge = t; if (dir && !HM.rq) HM.rq = requestAnimationFrame(edgeRoll); }
+    if (!HM.shut) hotSet(aimAt(HM.sx, HM.sy, t)); HM.hist.push({ t, x: HM.sx, y: HM.sy, el: HM.hot, sp }); while (HM.hist.length && t - HM.hist[0].t > 700) HM.hist.shift(); handDraw(); }
+  function handDraw() { if (!handEl) return; handEl.style.left = HM.sx + 'px'; handEl.style.top = HM.sy + 'px'; handEl.className = HM.shut ? 'bh-shut' : HM.dir ? 'bh-roll' : HM.arm ? '' : 'bh-wait'; handEl.textContent = HM.dir ? HM.dir > 0 ? '\u25BC' : '\u25B2' : ''; }
+  /* past the edge for 0.35 s, then it rolls: 250 px a second at first, up to about 1,800 */
+  function edgeRoll(now) { HM.rq = 0; if (!HM.on || !HM.dir) { HM.rt = 0; return; } HM.rq = requestAnimationFrame(edgeRoll); const dt = HM.rt ? Math.min(0.1, (now - HM.rt) / 1000) : 0; HM.rt = now; const held = (performance.now() - HM.edge) / 1000 - 0.35; if (held < 0 || performance.now() - HM.t > 400) return;
+    if (!HM.sc || !HM.sc.isConnected || HM.scT !== HM.edge) { HM.sc = scroller(HM.sx, HM.sy, HM.dir); HM.scT = HM.edge; HM.acc = 0; } if (!HM.sc) return; HM.acc += HM.dir * Math.min(1800, (250 + 450 * Math.min(held, 2.5)) * (1 + 2 * Math.min(0.4, Math.abs(HM.over)))) * dt; const px = Math.trunc(HM.acc); if (px) { HM.acc -= px; HM.sc.scrollTop += px; HM.lt = 0; } }
+  /* the shape of the hand, read on its own from a cut-out of the picture: { n: fingers out, 0 to 4 } or null when it could not be read */
+  function feedShape(o, t) { t = t || performance.now(); if (!HM.on) return; if (!o) { if (HM.shut && t - HM.seenT > 500) shutEnd(); return; } HM.seenT = t;
+    if (o.n >= 3) { HM.fist = 0; HM.opens = (HM.opens || 0) + 1; if (HM.shut && HM.opens >= 2) shutEnd(); if (!HM.open) HM.open = t; if (!HM.arm && t - HM.open > 200) { HM.arm = true; handDraw(); } return; }
+    HM.opens = 0; if (o.n > 1 || HM.shut) return; HM.fist = (HM.fist || 0) + (o.n === 0 ? 1 : 0.6); if (HM.fist === 1 || HM.fist === 0.6) HM.fistT = t; if (HM.fist < 1.7) return; /* two pictures in a row */
+    HM.shut = t; HM.open = 0; const ok = HM.arm && t > HM.busy && t - HM.up > 400; HM.arm = false; const b = HM.hist.filter(q => q.t <= HM.fistT - 130).pop() || HM.hist[0]; if (!b) return; HM.sx = b.x; HM.sy = b.y; hotSet(b.el && b.el.isConnected ? b.el : null); if (HM.hot) HM.hot.classList.add('hand-press'); handDraw();
+    if (!ok || b.sp > 1.6 || HM.dir) return; HM.n = (HM.n || 0) + 1; if (HM.hot) pressIt(HM.hot, b.x, b.y); }
+  function shutEnd() { HM.shut = 0; HM.fist = 0; if (HM.hot) HM.hot.classList.remove('hand-press'); handDraw(); }
+  setInterval(() => { if (HM.on && (!mouseOK() || performance.now() - HM.t > 600)) handOff(); }, 200);
+  B.feedMouse = feedMouse; B.feedShape = feedShape; B.HM = HM;
+
+  /* ---------------- "pause" and "go" by voice (Zach, Dec 22: "stop and go like pause so I can walk up to the laptop") ---------------- */
+  let holdEl = null, holdN = 0; const inPlay = () => S.state === 'live' || S.state === 'snapping', pausedUp = () => { const p = document.getElementById('pause'); return !!(p && !p.hidden); };
+  function holdShow(big, small) { if (!holdEl) { holdEl = document.createElement('div'); holdEl.id = 'bodyHold'; document.body.appendChild(holdEl); } holdEl.hidden = !big; holdEl.innerHTML = big ? '<b>' + big + '</b>' + (small ? '<span>' + small + '</span>' : '') : ''; }
+  const word1 = k => esc((B.cfg.words[k] || k).split(',')[0].trim());
+  function holdOn() { if (B.hold) return; holdN++; B.hold = true; B.holdPlay = inPlay(); if (B.holdPlay) { if (!S.paused || !pausedUp()) sp0(); if (document.pointerLockElement) document.exitPointerLock(); }
+    if (window.SETUP && SETUP.hold && SETUP.on) SETUP.hold({ word: word1('go'), go: goOn }); else holdShow('PAUSED', 'Say <i>' + word1('go') + '</i> to keep going'); B.did = 'Paused'; uiStrip(); }
+  function goOn() { if (B.cd) return; if (!B.hold && !(inPlay() && S.paused)) return false; B.cd = true; const n = ++holdN, end = () => { if (n !== holdN) return; B.cd = false; B.hold = false; holdShow(''); if (inPlay() && S.paused) { closeDrawer(); if (settings.aim === 'look' && !S.lockFailed && !document.pointerLockElement) B.vSnapLive = true; S.paused = false; const p = document.getElementById('pause'); if (p) p.hidden = true; updateHud(); } B.did = 'Go'; uiStrip(); };
+    if (window.SETUP && SETUP.unhold && SETUP.on && !B.holdPlay) { SETUP.unhold(end); return true; }
+    const step = k => { if (n !== holdN) return; if (!k) return end(); holdShow(String(k), ''); setTimeout(() => step(k - 1), 800); }; step(3); return true; }
+  B.pause = holdOn; B.go = goOn;
+  /* a spoken word clicks the button that says it: first the one marked for that word, then by its text, in the setup window if it is open */
+  const SAY = { next: [/^next\b/i, /^continue\b/i, /^got it\b/i, /^done\b/i, /^start playing\b/i, /^go$/i, /^skip\b/i], redo: [/^redo\b/i, /again\b/i, /^restart\b/i, /^run it back\b/i], play: [/^play\b/i, /^start playing\b/i, /^start\b/i, /^call (it|this|the play)\b/i, /^resume\b/i, /^try it\b/i, /^next\b/i], back: [/^back\b/i, /^close\b/i, /^cancel\b/i], go: [/^go$/i, /^resume\b/i] };
+  function sayClick(k) { const W = document.getElementById('csWin'), scope = W && !W.hidden && W.getClientRects().length ? W : document, vis = e => { if (e.disabled || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(), u = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!u && (u === e || e.contains(u)); };
+    const A = [...scope.querySelectorAll('[data-say],button,.btn,[role=button]')].filter(vis); let el = A.find(e => String(e.dataset.say || '').split(',').some(q => norm(q) === norm(k))); if (!el) for (const re of SAY[k] || []) { el = A.find(e => re.test((e.textContent || '').trim().replace(/^[^\w]+/, ''))); if (el) break; }
+    if (!el) return false; const r = el.getBoundingClientRect(); pressIt(el, r.left + r.width / 2, r.top + r.height / 2); return true; }
+  B.sayClick = sayClick;
 
   /* ---------------- Body check (groundwork for 87): your stick figure, and the hips, shoulders and head read live ---------------- */
   let bodyEl = null, bodyCv = null; const VIEW = { cv: null }; /* VIEW.cv = the setup window's own canvas */
@@ -304,6 +346,7 @@
   B.canRead = canRead;
   /* one path for the camera and for tests: 33 pose points (picture) + 33 world points (meters), or nulls */
   function feedPose(L, Wd, at, pos) { /* at = when the picture came in; pos = where you stand, when the phone already worked it out */
+    if (B.hold) L = null; /* paused: your body does nothing until "go" */
     if (!L || !Wd) { if (RM.warn && !/view/.test(RM.warn)) roomClear(); RM.want = null; M.hist.length = 0; M.sec = null; TH.prev = null; TH.st = 'idle'; return; } const t = at || performance.now(), R = reads(L, Wd); nearRead(L, R, t);
     { const z0 = RM.x == null || t - RM.t > 1000 ? null : RM.z; if (M.tp == null || t - M.tp > 1000) M.foot0 = M.sh0 = null; M.tp = t; try { roomFeed(L, Wd, t, pos); } catch (e) { console.error(e); } if (z0 && RM.z && !pos && NB.legs) { const k = z0 / RM.z, f = M.foot0 != null ? 0.5 + (M.foot0 - 0.5) * k : null; if (f != null && Math.abs(R.feet - f) <= Math.abs(R.feet - M.foot0)) { M.foot0 = f; if (M.sh0 != null) M.sh0 = 0.5 + (M.sh0 - 0.5) * k; } } /* only when the feet really moved that way: a crouch can fool the size */ } /* walking back makes your feet rise in the picture: that is not a hop, and walking up is not a duck */
     if (M.foot0 == null || R.feet > M.foot0) M.foot0 = R.feet; else M.foot0 += (R.feet - M.foot0) * 0.03; /* the floor: the lowest the feet have been lately */
@@ -347,8 +390,8 @@
   B.learn = learn;
   /* couch mode (Zach, Dec 19): one switch back to plain keys and mouse, any time, even mid-game; your settings are kept for when you come back */
   async function setCouch(on) { B.couch = !!on; B.cfg.couch = B.couch; save();
-    if (B.couch) { camStop(); clapStop(); feedHand(null); toastB('Couch mode: keys and mouse only. Press ` or say "' + ((B.cfg.words.bodymode || 'body mode').split(',')[0].trim()) + '" to come back.'); }
-    else { toastB('Body mode on.'); if (B.cfg.head !== 'off') await headStart(); if (B.cfg.hands) await trackerOn('hand'); if (B.cfg.moves || B.cfg.throws) await trackerOn('pose'); if (B.cfg.clap) await clapStart(); }
+    if (B.couch) { camStop(); clapStop(); handOff(); B.hold = false; holdShow(''); toastB('Couch mode: keys and mouse only. Press ` or say "' + ((B.cfg.words.bodymode || 'body mode').split(',')[0].trim()) + '" to come back.'); }
+    else { toastB('Body mode on.'); if (B.cfg.head !== 'off') await headStart(); if (B.cfg.hsolo && B.cfg.hands) await trackerOn('hand'); if (B.cfg.moves || B.cfg.throws) await trackerOn('pose'); if (B.cfg.clap) await clapStart(); }
     document.querySelectorAll('#bsCouch').forEach(b => { b.classList.toggle('on', B.couch); b.textContent = B.couch ? 'Couch mode (on)' : 'Couch mode'; }); uiStatus(); uiStrip(); }
   B.setCouch = setCouch;
   B.feedPose = feedPose; B.M = M;
@@ -914,7 +957,7 @@
     if (listening) return true; if (!SR) { B.err2 = 'This browser has no speech recognition (Chrome, Edge and Safari do).'; uiStatus(); return false; }
     try { rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
       rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) hear(e.results[i][0].transcript, e.results[i].isFinal, i); };
-      rec.onerror = e => { B.err2 = e.error === 'not-allowed' ? 'Microphone blocked: allow it in the address bar, then turn voice on again.' : e.error === 'no-speech' ? '' : 'Voice: ' + e.error; uiStatus(); if (e.error === 'not-allowed') { B.cfg.voice = false; save(); listening = false; } };
+      rec.onerror = e => { B.err2 = e.error === 'not-allowed' ? 'Microphone blocked: allow it in the address bar, then turn voice on again.' : e.error === 'no-speech' ? '' : 'Voice: ' + e.error; uiStatus(); if (e.error === 'not-allowed') { B.cfg.vsolo = false; save(); listening = false; } };
       rec.onend = () => { if (listening && B.cfg.voice) { try { rec.start(); } catch (e) {} } }; /* it stops after a silence: keep it going */
       rec.start(); listening = true; B.err2 = ''; uiStatus(); return true;
     } catch (e) { B.err2 = 'Voice did not start: ' + (e.message || e); uiStatus(); return false; }
@@ -927,6 +970,8 @@
     B.heard = text.trim(); let any = false;
     const hits = [];
     CMDS.forEach(([k]) => words(k).forEach(w => { const p = t.indexOf(w); if (p >= 0) hits.push({ k, w, p }); }));
+    /* "go" and "play" are in many play names: "go" only counts while paused or in the setup window, "play" and "start" only when that is all you said */
+    { const held = B.hold || inPlay() && S.paused, W = document.getElementById('csWin'), win = W && !W.hidden; for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i], alone = t.trim() === h.w.trim(); if (h.k === 'go' && !held && !(win && alone) || h.k === 'play' && !(alone && final) || h.k === 'redo' && !alone && !win) hits.splice(i, 1); } if (B.hold) for (let i = hits.length - 1; i >= 0; i--) if (!/^(go|couch|back|menu)$/.test(hits[i].k)) hits.splice(i, 1); } /* while paused, only "go" and the way out are heard */
     hits.sort((a, b) => a.p - b.p || b.w.length - a.w.length);
     const taken = [], seen = {};
     if (B.couch) { const h = hits.find(h => h.k === 'bodymode'); if (h && !f.has('bm')) { f.add('bm'); setCouch(false); } uiStrip(); return; }
@@ -950,9 +995,14 @@
     if (k === 'wrong') { if (M.did && performance.now() - M.didT < 20000) { learn(M.did, 1); M.did = null; } else toastB('No body move to fix: say "wrong" soon after one fires.'); return; }
     if (k === 'missed') { const m = Object.keys(NAMES).find(n => rest.indexOf(n) >= 0) || (/(jump|whip)/.test(rest) ? 'spin' : /(crouch|squat)/.test(rest) ? 'slide' : null);
       if (m) learn(m, -1); else B.did = 'Say "missed" and the move: missed spin, missed juke...'; uiStrip(); return; }
+    if (k === 'pause') { holdOn(); return; }
+    if (k === 'go') { if (!goOn()) sayClick('go') || sayClick('next'); return; }
+    if (k === 'redo') { if (inPlay()) return; if (!sayClick('redo')) toastB('Nothing to redo here.'); return; }
+    if (k === 'play') { if (inPlay() && !S.paused) return; if (!sayClick('play')) toastB('No play button on this screen.'); return; }
+    { const W = document.getElementById('csWin'); if (W && !W.hidden && (k === 'back' || k === 'next') && sayClick(k)) return; }
     if (k === 'back') { if (drawerKind) closeDrawer(); else key('Escape'); B.did = 'Back'; return; }
     if (k === 'menu') { if (S.state === 'live' || S.state === 'snapping') { toastB('Not during a play.'); return; } if (drawerKind) closeDrawer(); leaveToMenu(); B.did = 'Main menu'; return; }
-    if (k === 'next') { if (S.state === 'result') { rcNext(); B.did = 'Next play'; } else toastB('"Next" works on the result card after a play.'); return; }
+    if (k === 'next') { if (S.state === 'result') { rcNext(); B.did = 'Next play'; } else if (inPlay() || !sayClick('next')) toastB('"Next" works on the result card after a play.'); return; }
     if (k === 'plays') { if (S.state === 'presnap' && !PB.open) { openCaller(); B.did = 'Play screen'; } return; }
     if (k === 'bullet' || k === 'touch' || k === 'normal') {
       const ok = (S.state === 'snapping' || (S.state === 'live' && S.phase === 'pre' && !S.releaseT));
@@ -1002,7 +1052,7 @@
 
   /* ---------------- the reminder strip and the Settings panel ---------------- */
   const css = document.createElement('style');
-  css.textContent = '#bodyHand{position:fixed;z-index:99999;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #5fd4ff;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.5)}#bodyHand.bh-fist{background:rgba(95,212,255,.6);transform:scale(.8)}#bodyHand.bh-point{border-color:#ffd34d;width:16px;height:16px;margin:-8px 0 0 -8px}#bodyHand[hidden]{display:none}' + '#bodyCheck{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}#bodyCheck[hidden]{display:none}#bodyCheck .bc-card{background:#0d1522;border:1px solid rgba(255,211,77,.35);border-radius:12px;padding:12px;color:#e6eefa;font:13px/1.45 Inter,system-ui,sans-serif;max-width:96vw;max-height:96vh;overflow:auto;box-sizing:border-box}#bodyCheck .bc-top{display:flex;gap:12px;align-items:center;margin-bottom:10px}#bodyCheck .bc-top>b{font-size:15px}#bodyCheck .bc-tabs{flex:1;display:flex;gap:6px;flex-wrap:wrap}#bodyCheck .bs-more{min-height:30px}#bodyCheck .bs-more.on{background:#ffd34d;border-color:#ffd34d;color:#111}#bodyCheck .bc-main{display:flex;gap:14px;align-items:flex-start}#bodyCheck .bc-view{position:relative;flex:none}#bodyCheck canvas{width:min(700px,60vw,calc((96vh - 225px)*4/3));height:auto;border-radius:8px;display:block;background:#05080e}#bcSide{width:320px;font-size:13px}#phQR{width:200px;margin:6px 0 8px;border-radius:8px;overflow:hidden}#phBox{background:#05080e;border-radius:8px;height:230px;display:flex;align-items:center;justify-content:center}#phPic{max-width:100%;max-height:230px;border-radius:8px}#camPill{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;padding:5px 14px;border-radius:99px;font:700 13px/1.35 Inter,system-ui,sans-serif;pointer-events:none;white-space:nowrap}#camPill.ok{background:#123f28;color:#8ff0b8;border:1px solid #2f8f5b}#camPill.no{background:#7a1f1a;color:#fff;border:1px solid #ff5a4d;font-size:16px}#afBox{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9990;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:min(94vw,860px);padding:10px 16px;border-radius:12px;background:#0d1522;border:1px solid rgba(255,211,77,.45);color:#e6eefa;font:14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#afBox[hidden],#camPill[hidden]{display:none}#afBox p{margin:0;flex-basis:100%;text-align:center}#afBox button{min-height:40px;padding:0 16px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:none;color:inherit;font:700 14px/1 Inter,system-ui,sans-serif;cursor:pointer}#afBox .yes{background:#1d6b3a;border-color:#4be08a;color:#fff}#afBox .no{background:#7a1f1a;border-color:#ff5a4d;color:#fff}#afBox kbd{font:inherit;opacity:.75;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:1px 6px}#afBox canvas{width:min(560px,86vw);height:auto;border-radius:8px;cursor:crosshair}#bcStat{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;min-height:46px;margin-bottom:10px}#bcStat .cs-h{padding:6px 12px;border-radius:8px;display:flex;flex-direction:column;line-height:1.3;border-left:5px solid}#bcStat .cs-h b{font-size:15px}#bcStat .cs-h.no{background:#4a1518;border-color:#ff5a4d}#bcStat .cs-h.mid{background:#40350f;border-color:#ffd34d}#bcStat .cs-h.ok{background:#123f28;border-color:#4be08a}#bcStat .cs-p{display:flex;gap:6px;flex-wrap:wrap}.pchip{padding:4px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap;border:1px solid}.pchip.ok{color:#8ff0b8;border-color:#2f8f5b;background:rgba(75,224,138,.12)}.pchip.no{color:#ffb0a8;border-color:#c2453b;background:rgba(255,90,77,.14)}.pchip.na{color:#9fb0c6;border-color:rgba(255,255,255,.2)}#bcRead{line-height:1.75;margin-top:8px}#bcMsg{position:absolute;left:12px;right:12px;top:12px;padding:8px 12px;border-radius:8px;background:rgba(8,14,24,.9);text-align:center;font-weight:600}#bcMsg[hidden]{display:none}#mtFlash{margin-top:8px;text-align:center}#mtFlash:empty{display:none}#bcSide .row{gap:6px}#mtFlash b{display:block;font:800 34px/1.1 Inter,system-ui,sans-serif}#mtFlash span{font-size:14px}#mtFlash[class]:not([class=""]){padding:9px 14px;border-radius:10px;background:rgba(255,255,255,.06);min-height:58px}#mtFlash.mt-ok b{color:#8fe3a8}#mtFlash.mt-go b{color:#ffd34d}#mtFlash.mt-bad b{color:#ff9d8c}.mt-p{margin:8px 0}.mt-log{list-style:none;margin:0;padding:0}.mt-log li{padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between}.mt-log li:first-child b{color:#8fe3a8}.mt-log span{opacity:.75}.mt-t{width:100%;border-collapse:collapse}.mt-t th{text-align:left;font-weight:600;opacity:.7;padding:3px 4px}.mt-t td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.08);font-variant-numeric:tabular-nums}.mt-t button{background:none;border:0;color:inherit;font:inherit;padding:3px 0;cursor:pointer;text-align:left}.mt-t button:hover{text-decoration:underline}.mt-t .cur td{background:rgba(255,211,77,.14)}.mt-t .good{color:#8fe3a8}.mt-t .mid{color:#ffd34d}.mt-t .bad{color:#ff9d8c}.mt-map{width:100%;background:#12351f;border-radius:8px;display:block}@media (max-width:820px){#bodyCheck .bc-main{flex-direction:column}#bodyCheck canvas{width:88vw}#bcSide{width:88vw}}' + '#bodyStrip{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:30;max-width:min(92%,980px);padding:5px 12px;border-radius:8px;background:rgba(8,14,24,.72);color:#cfe0f5;font:600 12px/1.35 Inter,system-ui,sans-serif;pointer-events:none;text-align:center;backdrop-filter:blur(4px)}' +
+  css.textContent = '#bodyHand{position:fixed;z-index:99999;width:44px;height:44px;margin:-22px 0 0 -22px;box-sizing:border-box;border-radius:50%;border:4px solid #ffd34d;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.7),inset 0 0 0 2px rgba(0,0,0,.5);color:#ffd34d;font:700 18px/36px sans-serif;text-align:center;transition:transform .08s}#bodyHand.bh-wait{opacity:.55}#bodyHand.bh-shut{transform:scale(.4);background:#ffd34d}.hand-hot{outline:3px solid #ffd34d!important;outline-offset:2px}.hand-hot.hand-press{filter:brightness(1.3)}#bodyHold{position:fixed;z-index:99998;left:50%;top:16%;transform:translateX(-50%);text-align:center;color:#ffd34d;pointer-events:none;text-shadow:0 3px 16px #000,0 0 4px #000}#bodyHold[hidden]{display:none}#bodyHold b{display:block;font:italic 800 clamp(70px,13vw,190px)/1 "Barlow Condensed",Inter,sans-serif}#bodyHold span{font:700 clamp(20px,2.6vw,38px)/1.2 Barlow,Inter,sans-serif;color:#fff}#bodyHold i{font-style:normal;color:#ffd34d}#bodyHand[hidden]{display:none}' + '#bodyCheck{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}#bodyCheck[hidden]{display:none}#bodyCheck .bc-card{background:#0d1522;border:1px solid rgba(255,211,77,.35);border-radius:12px;padding:12px;color:#e6eefa;font:13px/1.45 Inter,system-ui,sans-serif;max-width:96vw;max-height:96vh;overflow:auto;box-sizing:border-box}#bodyCheck .bc-top{display:flex;gap:12px;align-items:center;margin-bottom:10px}#bodyCheck .bc-top>b{font-size:15px}#bodyCheck .bc-tabs{flex:1;display:flex;gap:6px;flex-wrap:wrap}#bodyCheck .bs-more{min-height:30px}#bodyCheck .bs-more.on{background:#ffd34d;border-color:#ffd34d;color:#111}#bodyCheck .bc-main{display:flex;gap:14px;align-items:flex-start}#bodyCheck .bc-view{position:relative;flex:none}#bodyCheck canvas{width:min(700px,60vw,calc((96vh - 225px)*4/3));height:auto;border-radius:8px;display:block;background:#05080e}#bcSide{width:320px;font-size:13px}#phQR{width:200px;margin:6px 0 8px;border-radius:8px;overflow:hidden}#phBox{background:#05080e;border-radius:8px;height:230px;display:flex;align-items:center;justify-content:center}#phPic{max-width:100%;max-height:230px;border-radius:8px}#camPill{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;padding:5px 14px;border-radius:99px;font:700 13px/1.35 Inter,system-ui,sans-serif;pointer-events:none;white-space:nowrap}#camPill.ok{background:#123f28;color:#8ff0b8;border:1px solid #2f8f5b}#camPill.no{background:#7a1f1a;color:#fff;border:1px solid #ff5a4d;font-size:16px}#afBox{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9990;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:min(94vw,860px);padding:10px 16px;border-radius:12px;background:#0d1522;border:1px solid rgba(255,211,77,.45);color:#e6eefa;font:14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#afBox[hidden],#camPill[hidden]{display:none}#afBox p{margin:0;flex-basis:100%;text-align:center}#afBox button{min-height:40px;padding:0 16px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:none;color:inherit;font:700 14px/1 Inter,system-ui,sans-serif;cursor:pointer}#afBox .yes{background:#1d6b3a;border-color:#4be08a;color:#fff}#afBox .no{background:#7a1f1a;border-color:#ff5a4d;color:#fff}#afBox kbd{font:inherit;opacity:.75;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:1px 6px}#afBox canvas{width:min(560px,86vw);height:auto;border-radius:8px;cursor:crosshair}#bcStat{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;min-height:46px;margin-bottom:10px}#bcStat .cs-h{padding:6px 12px;border-radius:8px;display:flex;flex-direction:column;line-height:1.3;border-left:5px solid}#bcStat .cs-h b{font-size:15px}#bcStat .cs-h.no{background:#4a1518;border-color:#ff5a4d}#bcStat .cs-h.mid{background:#40350f;border-color:#ffd34d}#bcStat .cs-h.ok{background:#123f28;border-color:#4be08a}#bcStat .cs-p{display:flex;gap:6px;flex-wrap:wrap}.pchip{padding:4px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap;border:1px solid}.pchip.ok{color:#8ff0b8;border-color:#2f8f5b;background:rgba(75,224,138,.12)}.pchip.no{color:#ffb0a8;border-color:#c2453b;background:rgba(255,90,77,.14)}.pchip.na{color:#9fb0c6;border-color:rgba(255,255,255,.2)}#bcRead{line-height:1.75;margin-top:8px}#bcMsg{position:absolute;left:12px;right:12px;top:12px;padding:8px 12px;border-radius:8px;background:rgba(8,14,24,.9);text-align:center;font-weight:600}#bcMsg[hidden]{display:none}#mtFlash{margin-top:8px;text-align:center}#mtFlash:empty{display:none}#bcSide .row{gap:6px}#mtFlash b{display:block;font:800 34px/1.1 Inter,system-ui,sans-serif}#mtFlash span{font-size:14px}#mtFlash[class]:not([class=""]){padding:9px 14px;border-radius:10px;background:rgba(255,255,255,.06);min-height:58px}#mtFlash.mt-ok b{color:#8fe3a8}#mtFlash.mt-go b{color:#ffd34d}#mtFlash.mt-bad b{color:#ff9d8c}.mt-p{margin:8px 0}.mt-log{list-style:none;margin:0;padding:0}.mt-log li{padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between}.mt-log li:first-child b{color:#8fe3a8}.mt-log span{opacity:.75}.mt-t{width:100%;border-collapse:collapse}.mt-t th{text-align:left;font-weight:600;opacity:.7;padding:3px 4px}.mt-t td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.08);font-variant-numeric:tabular-nums}.mt-t button{background:none;border:0;color:inherit;font:inherit;padding:3px 0;cursor:pointer;text-align:left}.mt-t button:hover{text-decoration:underline}.mt-t .cur td{background:rgba(255,211,77,.14)}.mt-t .good{color:#8fe3a8}.mt-t .mid{color:#ffd34d}.mt-t .bad{color:#ff9d8c}.mt-map{width:100%;background:#12351f;border-radius:8px;display:block}@media (max-width:820px){#bodyCheck .bc-main{flex-direction:column}#bodyCheck canvas{width:88vw}#bcSide{width:88vw}}' + '#bodyStrip{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:30;max-width:min(92%,980px);padding:5px 12px;border-radius:8px;background:rgba(8,14,24,.72);color:#cfe0f5;font:600 12px/1.35 Inter,system-ui,sans-serif;pointer-events:none;text-align:center;backdrop-filter:blur(4px)}' +
     '#bodyStrip b{color:#ffd34d;font-weight:700}#bodyStrip .bs-h{color:#8fe3a8}#bodyStrip .bs-call{color:#ff9d5c}' +
     '#bodyRear{position:absolute;z-index:31;transform:translateY(-4px);font:700 11px Inter,system-ui,sans-serif;color:#fff;text-align:center;letter-spacing:.06em;text-transform:uppercase;pointer-events:none;text-shadow:0 1px 3px #000}' +
     '.body-set{position:relative;border:1px solid rgba(255,211,77,.35);border-radius:10px;padding:3px 8px;margin:0 8px;white-space:nowrap;background:rgba(255,211,77,.05);font-size:13px}#bodySet>.row{flex-wrap:nowrap;gap:6px}#bodySet .seg button{padding:3px 8px;font-size:12px;min-height:0}.bs-more{background:none;border:1px solid rgba(255,255,255,.25);color:inherit;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer}#bsMorePane{white-space:normal;position:absolute;left:0;top:calc(100% + 6px);z-index:50;width:min(620px,90vw);max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border-radius:10px;background:#0d1522;border:1px solid rgba(255,211,77,.35);box-shadow:0 10px 30px rgba(0,0,0,.5)}.body-set h3{margin:0 0 4px;font-size:15px}.body-set .help{opacity:.75;font-size:12px;margin:2px 0 8px}' +
@@ -1019,7 +1069,7 @@
     if (B.cfg.voice) { if (S.state === 'presnap') parts.push('<b>' + esc(w('snap')) + '</b> snap', '<b>' + esc(w('motion')) + ' + who</b>', '<b>' + esc(w('flip')) + '</b>', '<b>' + esc(w('kill')) + '</b>', '<b>' + esc(w('hard')) + '</b>', 'or a <b>play name</b>');
       else parts.push('<b>' + esc(w('bullet')) + '</b> bullet', '<b>' + esc(w('touch')) + '</b> touch', 'nothing = normal'); }
     if (B.cfg.clap && S.state === 'presnap') parts.push('<b>clap</b> snap');
-    if (B.cfg.hands && gestOK()) parts.push('<span class="bs-h">hands ' + (G.st === 'none' ? 'ready' : G.st) + '</span>');
+    if (B.cfg.hands && running && mouseOK()) parts.push('<span class="bs-h">' + (HM.on ? 'close your hand to click' : (freeHand() === 'L' ? 'left' : 'right') + ' hand up = mouse') + '</span>');
     if (thOn() && S.state !== 'presnap' && !S.crossed) parts.push('<span class="bs-h">arm throws on</span>');
     if (B.cfg.voice && S.state === 'presnap') parts.push('<b>' + esc(w('hot')) + ' + who + route</b>');
     if (B.cfg.moves && runner()) parts.push('<span class="bs-h">body moves on</span>');
@@ -1050,10 +1100,10 @@
   const mark = (id, v) => { const e = document.getElementById(id); if (e) e.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); };
   async function opt(k, v) { const C = B.cfg, done = (ok, err, need) => { uiStatus(); uiStrip(); return { ok, err: ok ? '' : err || B.err || '', need: need || '' }; }; let ok = true;
     if (k === 'head') { C.head = v === true ? 'smooth' : v || 'off'; save(); if (C.head === 'off') { headStop(); B.err = ''; } else ok = await headStart(); return done(ok); }
-    if (k === 'hands') { C.hands = !!v; save(); if (v) ok = await trackerOn('hand'); else { feedHand(null); camMaybeStop(); } return done(ok); }
+    if (k === 'hands') { C.hands = C.hsolo = !!v; save(); if (v) ok = await trackerOn('hand'); else { handOff(); camMaybeStop(); } return done(ok); }
     if (k === 'moves') { C.moves = !!v; save(); if (v) ok = await trackerOn('pose'); else camMaybeStop(); return done(ok); }
     if (k === 'throws') { if (v && !(C.th && C.th.done)) return done(false, 'Do the practice throws first.', 'practice'); C.throws = !!v; save(); if (v) ok = await trackerOn('pose'); else camMaybeStop(); return done(ok); }
-    if (k === 'voice') { C.voice = !!v; save(); if (v) ok = voiceStart(); else { voiceStop(); B.err2 = ''; } return done(ok, B.err2); }
+    if (k === 'voice') { C.voice = C.vsolo = !!v; save(); if (v) ok = voiceStart(); else { voiceStop(); B.err2 = ''; } return done(ok, B.err2); }
     if (k === 'clap') { C.clap = !!v; save(); if (v) { ok = await clapStart(); if (!ok) { C.clap = false; save(); } } else clapStop(); return done(ok, B.err3); }
     if (k === 'hand') { C.hand = v === 'L' ? 'L' : 'R'; save(); return done(true); }
     if (k === 'couch') { setCouch(!!v); return done(true); }
@@ -1091,7 +1141,7 @@
     try { return uc0.apply(this, arguments); } finally { if (cx !== null) S.cursor.x = cx; } };
   /* a voice snap has no click, so the browser will not lock the mouse: skip the lock request then (no "mouse lock isn't available" switch), and let the
      first click of that play take the mouse instead of throwing */
-  const rl0 = requestLock; requestLock = function () { if (B.vSnap) return; return rl0.apply(this, arguments); };
+  const rl0 = requestLock; requestLock = function () { if (B.vSnap || performance.now() - (B.handT || -1e4) < 500) return; return rl0.apply(this, arguments); };
   const sp0 = showPause; showPause = function () { if (AF.open === 'pick' && drillOn() || B.vSnap || (B.vSnapLive && !document.pointerLockElement && (S.state === 'snapping' || S.state === 'live'))) return; return sp0.apply(this, arguments); }; /* and no pause card for the missing lock: the play runs (your head, voice and arm need no mouse) */
   canvas.addEventListener('mousedown', e => { if (e.button !== 0 || !B.vSnapLive || S.state !== 'live' || settings.aim !== 'look' || S.lockFailed || document.pointerLockElement) return;
     e.stopImmediatePropagation(); e.preventDefault(); B.vSnapLive = false; rl0(); }, true);
@@ -1103,8 +1153,8 @@
   /* turn back on what was on last time (the browser asks for the camera or microphone again if it needs to) */
   B.couch = !!B.cfg.couch;
   if (B.cfg.head !== 'off' && !B.couch) setTimeout(headStart, 1500);
-  if (B.cfg.hands && !B.couch) setTimeout(() => trackerOn('hand'), 1700);
+  if (B.cfg.hands && B.cfg.hsolo && !B.couch) setTimeout(() => trackerOn('hand'), 1700);
   if ((B.cfg.moves || B.cfg.throws) && !B.couch) setTimeout(() => trackerOn('pose'), 1900);
   if (B.cfg.clap && !B.couch) setTimeout(clapStart, 2100);
-  if (B.cfg.voice) setTimeout(voiceStart, 1500);
+  if (B.cfg.voice && B.cfg.vsolo) setTimeout(voiceStart, 1500); /* otherwise it comes on with the camera */
 })();
