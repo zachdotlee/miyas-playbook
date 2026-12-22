@@ -94,7 +94,7 @@
   let tsLast = 0;
   function camLoop() {
     if (!running) return; requestAnimationFrame(camLoop);
-    if (!video || video.readyState < 2) return; if (video.currentTime !== lastVT) { lastVT = video.currentTime; JOB.pose = JOB.face = true; frames++; }
+    if (!video || video.readyState < 2) return; if (video.currentTime !== lastVT) { lastVT = video.currentTime; JOB.pose = JOB.face = true; JOB.vt = performance.now(); frames++; } else if (JOB.vt && performance.now() - JOB.vt > 1000) { JOB.vt = performance.now(); try { const q = video.play(); if (q && q.catch) q.catch(() => {}); } catch (e) {} } /* the picture froze: start it again by itself */
     if (!JOB.pose && !JOB.face) return; const w = wants(); let ts = Math.max(performance.now(), tsLast + 1); tsLast = ts;
     const now = performance.now(); if (now - fpsT > 1000) { B.fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; uiStatus(); }
     /* one tracker for each picture the game draws, never two: the body first, the head and hands on the next one (Zach, Dec 22: "no lag or quality dip"). If the
@@ -135,7 +135,7 @@
   const poseNeed = () => B.bodyOn || runner() || runLive() || spikeOK() || thLive() || stepLive() || B.cfg.room && S.state === 'live' && (B.cfg.throws || B.cfg.moves);
   /* one path for the camera and for tests: degrees, + = you turned to your right */
   function feedYaw(deg) {
-    const nowT = performance.now(), dT = B.yT ? cl((nowT - B.yT) / 1000, 0.01, 0.2) : 0.033; B.yT = nowT; if (B.yaw != null) B.yV = (B.yV || 0) + (Math.abs(deg - (B.yR == null ? deg : B.yR)) / dT - (B.yV || 0)) * 0.3; B.yR = deg;
+    const nowT = performance.now(); if (B.yT && nowT - B.yT > 350) { B.soft = nowT + 700; B.yR = deg; B.yV = 0; B.fl = null; } /* your head was lost for a moment: glide to where it is now, never jump */ const dT = B.yT ? cl((nowT - B.yT) / 1000, 0.01, 0.2) : 0.033; B.yT = nowT; if (B.yaw != null) B.yV = (B.yV || 0) + (Math.abs(deg - (B.yR == null ? deg : B.yR)) / dT - (B.yV || 0)) * 0.3; B.yR = deg;
     const a = 1 - Math.exp(-dT * 2 * Math.PI * (0.9 + 0.09 * Math.max(0, (B.yV || 0) - 18))); B.yaw = B.yaw == null ? deg : B.yaw + (deg - B.yaw) * a; /* holding still: smoothed hard, so a small turn can move the view a lot without shaking. Turning: hardly smoothed at all, so it does not lag */
     if (B.need0) { B.c0 = B.yaw; B.need0 = false; }
     if (Math.abs(B.yaw - B.c0) < 3 && (B.yV || 0) < 15) B.c0 += (B.yaw - B.c0) * Math.min(1, dT / 8); /* looking about straight: the middle drifts back to where you look, over several seconds */
@@ -152,6 +152,7 @@
   function active() {
     if (B.couch || B.cfg.head === 'off' || B.yaw == null) return false;
     if (S.state === 'presnap') return S.presnapView === 'eye' && !PB.open && !drawerKind;
+    if (S.state === 'snapping') return true; /* your eyes stay where your head points through the snap */
     return S.state === 'live' && S.phase === 'pre' && !S.paused && !S.scramble && !S.releaseT;
   }
   /* how far a head turn swings the view. One steady speed all the way (Zach, Dec 22, after trying a curve: "the speeding up is weird", "the speed in the middle right now is
@@ -169,10 +170,13 @@
       if (BU.on && Math.abs(performance.now() - BU.on.t0) < 450 || performance.now() - TH.last < 450 && TH.last > 0) want = B.H; /* never longer than half a second, whatever happens */ /* your arm is coming through: the view holds still, because a throw moves your head a little. A pump fake lets go the moment it stops. It never touches where the ball goes */
       if (B.rear) want = B.H; /* a rear-view glance holds the view where it was */
     }
-    const k = 1 - Math.exp(-dt * 11), step = cl((want - B.H) * k, -4 * dt, 4 * dt); /* smooth, and never faster than 4 rad/s (comfort) */
+    const k = 1 - Math.exp(-dt * 11), top = performance.now() < (B.soft || 0) ? 1.3 : 4, step = cl((want - B.H) * k, -top * dt, top * dt); /* smooth, and never faster than 4 rad/s (comfort) */
     B.H += step; if (Math.abs(B.H) < 1e-4 && !want) B.H = 0;
     if (cur) { if (B.Happ) { S.yaw -= B.Happ; B.Happ = 0; } B.lastY = S.yaw; return; } /* cursor aim: the head moves the cursor's target instead (see the wrapper) */
     S.yaw += B.H - B.Happ; B.Happ = B.H; B.lastY = S.yaw;
+    /* the fly-in to the quarterback's eyes and the snap end where your head already points. They used to end dead ahead, and the head angle then landed in one picture
+       (Zach, Dec 22: "it glitches and then snaps into looking forward") */
+    if (S.camT && active() && B.cfg.head !== 'off') S.camT.toQ = eyeQuat(S.yaw, S.pitch);
   }
   /* ---------------- the ball in your view follows your real hand (Zach, Dec 22: "why is that football just floating there") ----------------
      Only what you see: where the ball goes is read from your arm elsewhere. Unseen for a third of a second, it eases back to the usual corner. The depth is squeezed so
@@ -1539,6 +1543,7 @@
   /* ---------------- hooks into the game (wrappers: the game's own code is unchanged) ---------------- */
   const BODY_BASE = (document.currentScript && document.currentScript.src) || location.href;
   window.BODY_BASE = BODY_BASE;
+  const ss0 = startSnap; startSnap = function () { if (B.Happ) { S.yaw -= B.Happ; B.Happ = 0; } return ss0.apply(this, arguments); }; /* a turned head does not make the snap slower */
   const uc0 = updateCamera; updateCamera = function (dt) { let cx = null;
     try { const cur = S.state === 'live' && (settings.aim === 'cursor' || S.lockFailed) && !S.paused; headStep(dt, cur); if (cur && B.H) { cx = S.cursor.x; S.cursor.x = cx - B.H / 0.95; } } catch (e) {}
     try { return uc0.apply(this, arguments); } finally { if (cx !== null) S.cursor.x = cx; } };
