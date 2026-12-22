@@ -45,7 +45,7 @@
     ['missed', 'It missed my move (add the move: missed spin)', 'missed'],
     ['couch', 'Couch mode: back to keys and mouse', 'couch mode'],
     ['bodymode', 'Body mode back on', 'body mode']];
-  const DEF = { head: 'off', hands: true, moves: false, throws: false, hand: 'R', clap: false, gain: 2.5, voice: true, strip: true, words: {} };
+  const DEF = { head: 'off', hands: true, moves: false, throws: false, hand: 'R', clap: false, gain: 2.5, voice: true, signs: false, strip: true, words: {} };
   CMDS.forEach(c => { DEF.words[c[0]] = c[2]; });
   const load = () => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}'); return Object.assign({}, DEF, o, { words: Object.assign({}, DEF.words, o.words || {}) }); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } };
   const B = window.BODY = { cfg: load(), yaw: null, c0: 0, H: 0, Happ: 0, zone: 0, rear: false, call: null, callAt: -1, heard: '', did: '', face: false, fps: 0, st: null };
@@ -60,7 +60,7 @@
   /* ---------------- the camera: one stream, the trackers you have on (face = head, hand = gestures, pose = Body check) ---------------- */
   let video = null, stream = null, V = null, fsr = null, running = false, lastVT = -1, frames = 0, fpsT = 0; const T = {}, TP = {}; B.T = T; /* the trackers (test hook) */
   const MODEL = { face: 'face_landmarker.task', hand: 'hand_landmarker.task', pose: 'pose_landmarker_lite.task' };
-  const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hands });
+  const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands || !!B.cfg.signs, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hands || !!B.cfg.signs });
   async function camStart() {
     if (running) return true; if (!canCam) { B.err = 'This browser page has no camera access.'; return false; }
     try { B.err = 'Starting the camera...'; uiStatus();
@@ -96,6 +96,7 @@
         if (!M) B.face = false; else { B.face = true; const d = M.data || M; /* 4x4, column-major: yaw = atan2(R02, R22) */
           feedYaw(-Math.atan2(d[8], d[10]) / D2R); /* checked on a squeezed test face: a face turned to its own right reads +12 */ } } }
     if (w.hand && HM.on && B.lap && now - B.lap.t < 250 && READER.ready()) { const o = READER.handOf(video, B.lap.L, freeHand(), video.videoWidth || 640, video.videoHeight || 480); if (!B.testHold) feedShape(o); }
+    else if (w.hand && sigLive() && B.lap && now - B.lap.t < 250 && READER.ready()) { const o = READER.handOf(video, B.lap.L, freeHand(), video.videoWidth || 640, video.videoHeight || 480); if (!B.testHold) sigFeed(B.lap.L, o, now); }
     } else {
     const hm = w.hand && T.pose && mouseOK() && (HM.on || HM.up || now - (HM.look || 0) > 110); if (hm) HM.look = now; else if (w.hand && !B.testHold) mouseOK() || handOff(); /* hand down: about 9 looks a second is enough to see it come up */
     if (w.pose && T.pose && (hm || poseNeed() && (B.bodyOn || !phLive()))) { const ph = phLive(); let r = null; const ft = performance.now(); try { r = T.pose.detectForVideo(video, ts + 0.2); } catch (e) {} const L0 = r && r.landmarks && r.landmarks[0] || null, W0 = r && r.worldLandmarks && r.worldLandmarks[0] || null; if (!B.testHold) { B.lap = L0 && W0 ? { L: L0, W: W0, t: ft } : null; if (hm) { feedMouse(L0, ft, video.videoWidth || 640, video.videoHeight || 480); if (S.state === 'presnap' && !PB.open && !drawerKind && !poseNeed() && now - (B.chkT || 0) > 400) { B.chkT = now; partsFeed(L0, now); } } if (!ph && poseNeed()) { useSrc('lap'); feedPose(L0, W0, ft); } } if (B.bodyOn) bodyDraw(r); }
@@ -227,6 +228,16 @@
   setInterval(() => { if (HM.on && (!mouseOK() || performance.now() - HM.t > 600)) handOff(); }, 200);
   B.feedMouse = feedMouse; B.feedShape = feedShape; B.HM = HM;
 
+  /* ---------------- hand signals in the pocket (Zach, Dec 22: "optional gestures too for me that are easy with left hand") ----------------
+     Off until he turns them on. The free hand held up in front, away from the ball: a fist = bullet, open = touch. Held over the head for a second = pause.
+     No signal = his arm decides. A spoken call wins, and nothing is read while he runs or while the arm is on its way. */
+  const SG = { k: '', t: 0, hi: 0 }; const sigLive = () => !!B.cfg.signs && !B.couch && !S.paused && S.state === 'live' && S.phase === 'pre' && !S.crossed && !S.releaseT && !RN.on;
+  function sigFeed(L, o, t) { const F = freeHand(), w = L[F === 'L' ? 15 : 16], sh = L[F === 'L' ? 11 : 12], el = L[F === 'L' ? 13 : 14], w2 = L[F === 'L' ? 16 : 15], sw = Math.max(0.06, Math.hypot((L[11].x - L[12].x) * 4 / 3, L[11].y - L[12].y)); if (!sigLive() || w.visibility != null && w.visibility < 0.5) { SG.k = ''; SG.hi = 0; return; }
+    if (w.y < L[0].y - sw * 0.35 && w2.y > sh.y) { if (!SG.hi) SG.hi = t; if (t - SG.hi > 1000) { SG.hi = 0; holdOn(); } SG.k = ''; return; } SG.hi = 0;
+    const near = Math.hypot((w.x - w2.x) * 4 / 3, w.y - w2.y) < sw * 0.7, up = w.y < el.y - sw * 0.1 && w.y < sh.y + sw * 0.8, k = !up || near || !o || TH.st === 'stroke' ? '' : o.n === 0 ? 'bullet' : o.n >= 4 ? 'touch' : ''; if (!k && up && !near && !o) return; /* one unread picture does not start the count again */
+    if (k !== SG.k) { SG.k = k; SG.t = t; return; } if (!k || t - SG.t < 350 || B.call === k || B.callBy === 'voice' && B.call) return; B.call = k; B.callAt = S.t; B.callBy = 'hand'; flash(k.toUpperCase(), k === 'bullet' ? 'orange' : 'green'); B.did = (k === 'bullet' ? 'Fist: bullet' : 'Open hand: touch') + ', your next throw'; uiStrip(); }
+  B.sigFeed = sigFeed;
+
   /* ---------------- "pause" and "go" by voice (Zach, Dec 22: "stop and go like pause so I can walk up to the laptop") ---------------- */
   let holdEl = null, holdN = 0; const inPlay = () => S.state === 'live' || S.state === 'snapping', pausedUp = () => { const p = document.getElementById('pause'); return !!(p && !p.hidden); };
   function holdShow(big, small) { if (!holdEl) { holdEl = document.createElement('div'); holdEl.id = 'bodyHold'; document.body.appendChild(holdEl); } holdEl.hidden = !big; holdEl.innerHTML = big ? '<b>' + big + '</b>' + (small ? '<span>' + small + '</span>' : '') : ''; }
@@ -344,6 +355,9 @@
   /* what he can use from where he stands: his arm, head, hops and dips need him from the head to the hips; only pocket steps and running in place need his feet */
   function canRead() { const P = partsAll(), up = !!P.ok.body && !!P.ok[B.cfg.hand === 'L' ? 'L' : 'R'], both = up && P.ok.R && P.ok.L, legs = !!P.ok.legs, need = 'Back up a little to add this'; const list = [['head', 'Looking around', !!P.ok.head], ['throws', 'Throws', up], ['pump', 'Pump fake', up], ['jump', 'Jump throw', up], ['moves', 'Juke, spin, duck, dive', both], ['low', 'Slide', both], ['steps', 'Pocket steps', legs && up]].map(([k, name, ok]) => ({ k, name, ok: !!ok, need: ok ? '' : k === 'steps' && up ? need + ' (it needs your feet)' : P.tip })); return { ok: up, tip: up ? '' : P.tip, list, legs }; }
   B.canRead = canRead;
+  /* redo or move on without touching anything: the right hand held over the head for a second = next, the left = redo. Both up, or a throw going by, is neither. Returns a cancel */
+  let CH = null; function chooseFeed(L, R, t) { const top = L[0].y - R.torso * 0.12, up = i => (L[i].visibility == null || L[i].visibility > 0.4) && L[i].y < top, r = up(16), l = up(15), k = r === l ? '' : r ? 'next' : 'redo'; if (k !== CH.k) { CH.k = k; CH.t = t; } if (k && t - CH.t >= 900) { const f = CH.cb; CH = null; lvTell(f, k); } }
+  B.choose = cb => { const me = CH = { cb, k: '', t: 0 }; return () => { if (CH === me) CH = null; }; };
   /* one path for the camera and for tests: 33 pose points (picture) + 33 world points (meters), or nulls */
   function feedPose(L, Wd, at, pos) { /* at = when the picture came in; pos = where you stand, when the phone already worked it out */
     if (B.hold) L = null; /* paused: your body does nothing until "go" */
@@ -354,6 +368,7 @@
     if (M.sh0 == null) M.sh0 = R.shY; else if (M.foot0 - R.feet < 0.015 && t - (M.landT || 0) > 100) M.sh0 = R.shY < M.sh0 ? R.shY : M.sh0 + (R.shY - M.sh0) * 0.01; /* standing height: the highest the shoulders have been lately with the feet down (a jump is not taller) */
     M.hist.push({ t, x: R.hipX, y: R.shY }); while (M.hist.length && t - M.hist[0].t > 400) M.hist.shift();
     const drop = (R.shY - M.sh0) / R.torso; /* how far the shoulders sank, in torso lengths */ M.drop = drop; M.L = L; FIG.at = t;
+    if (CH) chooseFeed(L, R, t);
     try { runFeed(L, Wd, R, t); } catch (e) { console.error(e); }
     try { thFeed(Wd, R, t); } catch (e) { console.error(e); }
     if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24].every(k => inPic(L[k])); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
@@ -578,7 +593,7 @@
   function armCount(s) { const C = TC(), day = new Date().toDateString(), A = B.cfg.arm && B.cfg.arm.day === day ? B.cfg.arm : B.cfg.arm = { day, all: 0, hard: 0 }; if (!isThrow(s, C)) return; A.all++; if (s.peak >= cuts(C)[1]) { A.hard++; if (A.hard >= 30 && (A.hard - 30) % 15 === 0) toastB(A.hard + ' hard throws today. Give your arm a few minutes, and stop if your shoulder or elbow hurts.'); } save(); }
   const afWords = () => { const N = (B.cfg.af || []).slice(-10); return N.length < 3 ? '' : N.filter(x => x.ok).length + ' of your last ' + N.length + ' throws went where you meant.'; }; const armWords = () => { const A = B.cfg.arm && B.cfg.arm.day === new Date().toDateString() ? B.cfg.arm : { all: 0, hard: 0 }; return 'Today: ' + A.all + ' throw' + (A.all === 1 ? '' : 's') + ', ' + A.hard + ' hard.'; };
   B.armWords = armWords;
-  function onStroke(s) { if (RN.arms && !TH.cal && !isThrow(s, TC())) return; /* an arm swing is not a pump fake */ chain(s); TH.lastS = s; armCount(s);
+  function onStroke(s) { if (RN.arms && !TH.cal && !isThrow(s, TC())) return; /* an arm swing is not a pump fake */ chain(s); TH.lastS = s; armCount(s); if (!TH.cal && MT.mode !== 'fast') knowThrow(s);
     if (TH.cal) { calStroke(s); return; }
     if (MT.on) { mtStroke(s); return; }
     const C = B.cfg.th; if (!C || !C.done) return; const now = performance.now(); if (now - TH.last < 700) return;
@@ -901,6 +916,7 @@
   function coachEnd(e) { const A = LV.ask, k = A.k, arm = armKind(k), s = e && e.s || (arm ? MT.w.s : null), read = e ? e.kind : null, ok = read === k, body = MT.w.body, P = partsAll(); let why = '', fix = '', learned = '';
     if (!ok) { if (!body && !e) { why = 'I could not see enough of you.'; fix = /^run/.test(k) ? 'Step back so I can see your feet.' : P.all || !P.tip ? 'Step back so I can see you from your head to your hips.' : /[.!]$/.test(P.tip) ? P.tip : P.tip + '.'; } else if (arm) [why, fix] = coachThrow(k, read, s); else { why = read ? 'I read ' + AN[read] + '.' : A.other ? 'I read ' + AN[A.other.kind] + ', but not ' + AN[k] + '.' : 'I did not read ' + AN[k] + '.'; fix = mtTip(k, e, null); } }
     if (body || e) { (tries[k] = tries[k] || []).push({ d: Date.now(), ok: ok ? 1 : 0, r: read, ms: ok ? e.ms : null, str: Object.fromEntries(Object.entries(MT.str).map(([a, v]) => [a, +v.toFixed(2)])) }); tries[k] = tries[k].slice(-20); saveTries(); learned = arm ? learnThrow(k, read, s) : mtTune(k, s); }
+    if (ok && s && !s.air && THROWS.includes(k) && B.howFar(s)) { const h = B.howFar(s); repAdd(k, h.aim, h.yd); }
     const out = Object.assign({ ask: k, ok, read, name: read ? KN[read] : null, type: e && e.type || null, ms: e ? e.ms : null, why, fix, learned: learned || '', body: !!body, m: numsOf(s), ang: s && B.howFar(s) ? +B.howFar(s).aim.toFixed(1) : null, yd: read && read !== 'pump' ? ydOf(s, e.type) : null, guess: arm && !B.cfg.max && !(B.cfg.th && B.cfg.th.done), rate: rate(k) }, read ? { counts: gameTakes(read, e.type).counts, gameWhy: gameTakes(read, e.type).why } : { counts: false, gameWhy: '' }); lvStop(); lvTell(A.cb, out); }
   /* the reader learns too, only WHICH throw it was. A try that would push touch, normal and bullet into each other is dropped. Sidearm: halfway between his own low and high elbows */
   function learnThrow(k, read, s) { if (!s || k === 'jump') return ''; const real = read && read !== 'pump', P = B.cfg.thS = B.cfg.thS || {};
@@ -912,22 +928,46 @@
   /* live: every read goes out at once; an almost-move waits a third of a second, in case it turns into a real one */
   function feed(cb) { lvStart('feed', cb); LV.pk = { }; return () => { if (LV.cb === cb && MT.mode === 'feed') lvStop(); }; }
   function feedOut(o) { const cb = LV.cb; if (!cb || MT.mode !== 'feed') return; lvTell(cb, Object.assign({ id: ++LV.id, near: false, note: '', type: null, ms: null, m: null, at: Date.now() }, o)); }
-  function feedRead(e) { const arm = armKind(e.kind), g = gameTakes(e.kind, e.type), pump = e.kind === 'pump'; if (arm && LV.armT && e.t - LV.armT < 700 && g.counts) { g.counts = false; g.why = 'Too soon: leave about 0.7 seconds after a throw or a fake.'; } if (arm) LV.armT = e.t; LV.last = e; LV.q = null;
+  function feedRead(e) { const arm = armKind(e.kind), g = gameTakes(e.kind, e.type), pump = e.kind === 'pump'; if (arm && LV.armT && e.t - LV.armT < 700 && g.counts) { g.counts = false; g.why = 'Too soon: leave about 0.7 seconds after a throw or a fake.'; } if (arm) LV.armT = e.t; LV.last = e; LV.q = null; knowTry(e.kind, 1.01);
     feedOut({ kind: e.kind, name: KN[e.kind], type: e.type, ms: e.ms, counts: g.counts, why: g.why, yd: arm && !pump ? ydOf(e.s, e.type) : null, note: pump && !g.why ? 'Your elbow got to ' + Math.round(e.s.ext) + '\u00b0. A real throw needs ' + Math.round(TC().extT) + '\u00b0.' : g.note, ang: arm && B.howFar(e.s) ? +B.howFar(e.s).aim.toFixed(1) : null, m: numsOf(e.s) }); }
-  const near = (kind, t0, t, why, name) => { if (LV.q && LV.q.rank > 0 && !name) return; if (LV.last && LV.last.t > t0 - 500) return; if (LV.nT && t - LV.nT < 900) return; LV.q = { kind, t0, due: t + 330, why, name: name || 'Almost ' + AN[kind].replace('throw', 'throw'), rank: name ? 1 : 0 }; };
+  const near = (kind, t0, t, why, name, f) => { if (LV.q && LV.q.rank > 0 && !name) return; if (LV.last && LV.last.t > t0 - 500) return; if (LV.nT && t - LV.nT < 900) return; LV.q = { f, kind, t0, due: t + 330, why, name: name || 'Almost ' + AN[kind].replace('throw', 'throw'), rank: name ? 1 : 0 }; };
   /* watches for motions that got close and stopped. One look per picture, only while the live list is on */
-  function nearFeed(L, R, t) { const P = LV.pk; if (!P) return; if (LV.q && t >= LV.q.due) { const q = LV.q; LV.q = null; if (!(LV.last && LV.last.t > q.t0 - 100)) { LV.nT = t; feedOut({ near: true, kind: q.kind, name: q.name, counts: false, why: q.why, ms: null }); } }
-    const busy = TH.st === 'stroke' || t - TH.last < 700 && TH.last > 0 || TH.prev && TH.prev.up > 0.05 && TH.prev.ext < 140 && TH.prev.fwd < 0.1, runs = MT.run && MT.run.f.length > 2, sh = Math.abs(R.sh), drop = M.drop || 0, hop = M.foot0 - R.feet;
+  /* ---------------- what it learns about him (Zach, Dec 22: "always learning", one yes or no, "I shouldn't have to tell you myself every single time") ----------------
+     While he practices it keeps how far each move got. When he keeps doing a move the same way, just short of what the game needs, it asks once. Yes = that is his
+     version of the move and it counts from then on. No = never asked again. It only learns which move he made and how hard he can throw, never where a ball goes.
+     Everything stays in this browser (cfg.know), can be taken back one by one, and travels in the My stats file. */
+  const KW = () => B.cfg.know = Object.assign({ tries: {}, hard: [], yes: [], no: {}, rep: {} }, B.cfg.know || {});
+  const KQ = { n: 0, t: -1e9, cur: null }, TK = { jukeL: 'juke', jukeR: 'juke' }, WHAT = { spin: ['You usually turn about ', '\u00b0 on a spin', v => Math.round(v * 90)], juke: ['Your jukes are usually about ', '% of the full hop', v => Math.round(v * 100)], duck: ['You usually dip about ', '% of the full duck', v => Math.round(v * 100)], dive: ['On a dive your arms usually get to ', '\u00b0', v => Math.round(140 + (v - 1) * 40)] };
+  /* f = how far it got, 1 = just enough at the starting size */
+  function knowTry(kind, f) { const k = TK[kind] || kind; if (!WHAT[k] || !(f > 0)) return; const T = KW().tries, a = T[k] = T[k] || []; a.push([+f.toFixed(2), Date.now()]); if (a.length > 20) a.shift(); save(); }
+  function knowThrow(s) { const C = TC(); if (!B.cfg.max || !isThrow(s, C) || s.peak < B.cfg.max.arm * 1.05 || s.peak > B.cfg.max.arm * 1.6 || Math.abs((bodyAim(s) - C.y0) * C.yk) > 15) return; /* wild to the side is not a controlled throw; far too fast is a camera slip */ const H = KW().hard; H.push([+s.peak.toFixed(2), Date.now()]); if (H.length > 6) H.shift(); save(); }
+  /* the one question worth asking now, or null. At most two in one sitting, three minutes apart */
+  function knowAsk() { if (KQ.cur) return KQ.cur; if (KQ.n >= 2 || performance.now() - KQ.t < 18e4) return null; const K = KW(), day = Date.now() - 864e5;
+    for (const k of Object.keys(WHAT)) { if (K.no[k]) continue; const a = (K.tries[k] || []).filter(x => x[1] > day).slice(-8).map(x => x[0]), now = TUNE(k === 'dive' ? 'dive' : k), miss = a.filter(f => f < now && f >= 0.6); if (miss.length < 5 || miss.length < a.length * 0.6) continue; const m = mean(miss), sd = Math.sqrt(mean(miss.map(f => (f - m) ** 2))); if (sd > 0.09) continue;
+      const W = WHAT[k], to = cl(+(Math.min(m - sd, m * 0.96)).toFixed(2), 0.6, now); return KQ.cur = { id: k, kind: k, to, text: W[0] + W[2](m) + W[1] + '. Is that how you do it?', yes: 'Yes, count it', no: 'No, I came up short' }; }
+    { const H = K.hard.filter(x => x[1] > day).slice(-3).map(x => x[0]).sort((a, b) => b - a), mph = v => Math.round(v * 2.237); if (!K.no.hard && H.length >= 2 && H[1] > H[0] * 0.9) return KQ.cur = { id: 'hard', kind: 'hard', to: H[1], text: 'You threw harder than your saved best, twice: ' + mph(H[1]) + ' mph, your best was ' + mph(B.cfg.max.arm) + '. Make it your new hardest?', yes: 'Yes, that\u2019s my max', no: 'No, keep the old one' }; }
+    return null; }
+  function knowSay(yes) { const q = KQ.cur; if (!q) return; KQ.cur = null; KQ.n++; KQ.t = performance.now(); const K = KW(); if (!yes) { K.no[q.id] = Date.now(); if (q.id === 'hard') { K.hard = []; delete K.no.hard; } save(); return; } const e = { id: q.id, t: Date.now(), to: q.to, from: null };
+    if (q.id === 'hard') { e.from = B.cfg.max.arm; B.cfg.max = Object.assign({}, B.cfg.max, { arm: q.to }); K.hard = []; e.text = 'Your hardest throw is ' + Math.round(q.to * 2.237) + ' mph'; } else { const t = B.cfg.tune = B.cfg.tune || {}; e.from = t[q.id] || 1; t[q.id] = q.to; K.tries[q.id] = []; e.text = { spin: 'Your spin turns about ' + Math.round(q.to * 90) + '\u00b0', juke: 'Your juke is a short, quick hop', duck: 'Your duck is a shallow dip', dive: 'Your arms stay a little bent on a dive' }[q.id]; }
+    K.yes = K.yes.filter(x => x.id !== q.id).concat(e); save(); }
+  function knowDrop(id) { const K = KW(), e = K.yes.find(x => x.id === id); if (!e) return; if (id === 'hard') { if (B.cfg.max) B.cfg.max = Object.assign({}, B.cfg.max, { arm: e.from }); } else (B.cfg.tune = B.cfg.tune || {})[id] = e.from; K.yes = K.yes.filter(x => x !== e); save(); }
+  /* how alike his asked-for throws are: spread to the side in degrees and in yards, for each type. Only throws asked for straight ahead count */
+  function repAdd(type, aim, yd) { if (aim == null || yd == null) return; const r = KW().rep, a = r[type] = r[type] || []; a.push([+aim.toFixed(1), Math.round(yd)]); if (a.length > 12) a.shift(); save(); }
+  function repAll() { const o = {}, r = KW().rep; Object.keys(r).forEach(k => { const a = r[k]; if (a.length < 4) return; const s = i => { const m = mean(a.map(x => x[i])); return +Math.sqrt(mean(a.map(x => (x[i] - m) ** 2))).toFixed(1); }; o[k] = { n: a.length, side: s(0), yards: s(1), mid: +mean(a.map(x => x[0])).toFixed(1) }; }); return o; }
+  B.know = { ask: knowAsk, answer: knowSay, list: () => KW().yes.map(e => ({ id: e.id, text: e.text, t: e.t })), remove: knowDrop, repeat: repAll };
+  try { if (camWant() && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} /* ask the browser not to clear his numbers when it needs room */
+  function nearFeed(L, R, t) { const P = LV.pk; if (!P) return; if (LV.q && t >= LV.q.due) { const q = LV.q; LV.q = null; if (!(LV.last && LV.last.t > q.t0 - 100)) { LV.nT = t; if (q.f) knowTry(q.kind, q.f); feedOut({ near: true, kind: q.kind, name: q.name, counts: false, why: q.why, ms: null }); } }
+    const busy = TH.st === 'stroke' || t - TH.last < 700 && TH.last > 0 || TH.prev && TH.prev.up > 0.05 && TH.prev.ext < 140 && TH.prev.fwd < 0.1, runs = RN.on || RN.arms || RN.G.f.length > 2, sh = Math.abs(R.sh), drop = M.drop || 0, hop = M.foot0 - R.feet;
     /* in the air: a spin that did not get around, or a hurdle that was too low */
     if (hop > 0.02) { if (!P.air) P.air = { t, sh: 0, hop: 0, x: R.hipX, dx: 0 }; P.air.sh = Math.max(P.air.sh, sh); P.air.hop = Math.max(P.air.hop, hop); P.air.dx = Math.max(P.air.dx, Math.abs(R.hipX - P.air.x)); }
-    else if (P.air) { const a = P.air, need = Math.min(115, 90 * TUNE('spin')); P.air = null; if (!busy && !runs) { if (a.sh >= need * 0.55) near('spin', a.t, t, a.sh < need ? 'Whip your shoulders farther: they turned ' + Math.round(a.sh) + '\u00b0, it needs ' + Math.round(need) + '\u00b0.' : 'Jump higher while you turn: both feet have to leave the floor.'); else if (a.dx < 0.05 && a.hop <= 0.056 && t - a.t > 120) near('hurdle', a.t, t, 'Jump higher, straight up.'); } }
+    else if (P.air) { const a = P.air, need = Math.min(115, 90 * TUNE('spin')); P.air = null; if (!busy && !runs) { if (a.sh >= need * 0.55) near('spin', a.t, t, a.sh < need ? 'Whip your shoulders farther: they turned ' + Math.round(a.sh) + '\u00b0, it needs ' + Math.round(need) + '\u00b0.' : 'Jump higher while you turn: both feet have to leave the floor.', '', a.sh < need ? a.sh / 90 : 0); else if (a.dx < 0.05 && a.hop <= 0.056 && t - a.t > 120) near('hurdle', a.t, t, 'Jump higher, straight up.'); } }
     if (!P.air && !busy && sh > 100) { P.flat = P.flat || t; P.flatN = (P.flatN || 0) + 1; } else if (P.flat && sh < 60) { if (P.flatN > 2 && !busy) near('spin', P.flat, t, 'Get both feet off the floor when you whip around.'); P.flat = 0; P.flatN = 0; }
     /* a quick step sideways that was too short */
-    if (hop < 0.055 && !busy && !runs && M.hist.length > 2) { const dx = R.hipX - M.hist[0].x, a = Math.abs(dx), need = 0.1 * TUNE('juke'); if (a > need * 0.55 && (!P.jk || a > P.jk.a)) P.jk = { a, dir: dx < 0 ? 1 : -1, t: P.jk ? P.jk.t : M.hist[0].t, n: need }; else if (P.jk && a < P.jk.a * 0.5) { const j = P.jk; P.jk = null; near(j.dir > 0 ? 'jukeR' : 'jukeL', j.t, t, 'Hop farther and faster: your hips moved ' + Math.round(100 * j.a / j.n) + '% of what it needs.'); } } else P.jk = null;
+    if (hop < 0.055 && !busy && !runs && M.hist.length > 2) { const dx = R.hipX - M.hist[0].x, a = Math.abs(dx), need = 0.1 * TUNE('juke'); if (a > need * 0.55 && (!P.jk || a > P.jk.a)) P.jk = { a, dir: dx < 0 ? 1 : -1, t: P.jk ? P.jk.t : M.hist[0].t, n: need }; else if (P.jk && a < P.jk.a * 0.5) { const j = P.jk; P.jk = null; near(j.dir > 0 ? 'jukeR' : 'jukeL', j.t, t, 'Hop farther and faster: your hips moved ' + Math.round(100 * j.a / j.n) + '% of what it needs.', '', j.a / 0.1); } } else P.jk = null;
     /* a dip that was too shallow, or too slow for a duck and too high for a slide */
-    const nd = 0.25 * TUNE('duck'), ns = 0.55 * TUNE('slide'); if (hop < 0.02 && !busy && !runs && drop > nd * 0.6 && t - (M.landT || 0) > 500) { P.dip = P.dip || { t, m: 0 }; P.dip.m = Math.max(P.dip.m, drop); } else if (P.dip && drop < nd * 0.4) { const d = P.dip; P.dip = null; if (!busy && !runs) near('duck', d.t, t, d.m < nd ? 'Dip deeper: you got ' + Math.round(100 * d.m / nd) + '% of the way.' : d.m < ns ? 'Pop back up faster for a duck, or sit all the way down for a slide.' : 'Stay down a little longer for a slide, or pop up faster for a duck.'); }
+    const nd = 0.25 * TUNE('duck'), ns = 0.55 * TUNE('slide'); if (hop < 0.02 && !busy && !runs && drop > nd * 0.6 && t - (M.landT || 0) > 500) { P.dip = P.dip || { t, m: 0 }; P.dip.m = Math.max(P.dip.m, drop); } else if (P.dip && drop < nd * 0.4) { const d = P.dip; P.dip = null; if (!busy && !runs) near('duck', d.t, t, d.m < nd ? 'Dip deeper: you got ' + Math.round(100 * d.m / nd) + '% of the way.' : d.m < ns ? 'Pop back up faster for a duck, or sit all the way down for a slide.' : 'Stay down a little longer for a slide, or pop up faster for a duck.', '', d.m < nd ? d.m / 0.25 : 0); }
     /* both arms out, but not all the way or with the head still up */
-    const both = Math.min(R.armR, R.armL), nv = 140 + (TUNE('dive') - 1) * 40; if (!runs && both > nv - 22 && R.wristY < R.shY + 0.05) { P.dv = P.dv || { t, m: 0, hd: false }; P.dv.m = Math.max(P.dv.m, both); P.dv.hd = P.dv.hd || R.noseY > R.shY - R.torso * 0.25; } else if (P.dv && (both < nv - 30 || R.wristY > R.shY + R.torso * 0.4)) { const d = P.dv; P.dv = null; near('dive', d.t, t, d.m < nv ? 'Straighten both arms: your elbows got to ' + Math.round(d.m) + '\u00b0, it needs ' + Math.round(nv) + '\u00b0.' : 'Drop your head down between your arms.'); } }
+    const both = Math.min(R.armR, R.armL), nv = 140 + (TUNE('dive') - 1) * 40; if (!runs && both > nv - 22 && R.wristY < R.shY + 0.05) { P.dv = P.dv || { t, m: 0, hd: false }; P.dv.m = Math.max(P.dv.m, both); P.dv.hd = P.dv.hd || R.noseY > R.shY - R.torso * 0.25; } else if (P.dv && (both < nv - 30 || R.wristY > R.shY + R.torso * 0.4)) { const d = P.dv; P.dv = null; near('dive', d.t, t, d.m < nv ? 'Straighten both arms: your elbows got to ' + Math.round(d.m) + '\u00b0, it needs ' + Math.round(nv) + '\u00b0.' : 'Drop your head down between your arms.', '', d.m < nv && d.hd ? 1 + (d.m - 140) / 40 : 0); } }
   /* a second juke the other way, sooner than the game allows */
   function jukeSoon(dir, t) { if (MT.mode === 'feed' && M.lastK === 'juke' && dir !== LV.dir && t - M.last > 250 && !LV.soon) { LV.soon = true; feedOut({ near: true, kind: dir > 0 ? 'jukeR' : 'jukeL', name: 'Second juke, too soon', counts: false, why: 'Leave about 0.8 seconds between two jukes.' }); } }
   function nearStroke(s, soon) { if (MT.mode !== 'feed') return; const t = performance.now(); if (LV.nT && t - LV.nT < 500) return; LV.nT = t; feedOut({ near: true, kind: 'throw', name: soon ? 'Throw, too soon' : 'Almost a throw', counts: false, why: soon ? 'Leave about half a second after the last thing you did.' : 'Your hand only came ' + cm(s.reach) + ' cm forward. Drive it straight at the screen until your arm is straight.', m: numsOf(s) }); }
@@ -1015,6 +1055,7 @@
   /* one phrase can carry several commands ("motion slot ... hut"): each fires once per result. Play names wait for the final words. */
   const fired = {};
   function hear(text, final, idx) {
+    if (!B.couch && window.SETUP && SETUP.heard && SETUP.heard(text)) return; /* a word printed on a button of the setup window presses that button */
     idx = idx == null ? 'x' + Math.random() : idx; const t = norm(text), f = fired[idx] || (fired[idx] = new Set());
     B.heard = text.trim(); let any = false;
     const hits = [];
@@ -1056,7 +1097,7 @@
     if (k === 'bullet' || k === 'touch' || k === 'normal') {
       const ok = (S.state === 'snapping' || (S.state === 'live' && S.phase === 'pre' && !S.releaseT));
       if (!ok) { toastB(S.state === 'presnap' ? 'Call the throw after the snap.' : 'Too late: the ball is gone.'); return; }
-      B.call = k === 'normal' ? null : k; B.callAt = S.t; flash(k === 'normal' ? 'NORMAL' : k.toUpperCase(), k === 'bullet' ? 'orange' : k === 'touch' ? 'green' : 'gold'); B.did = (k === 'normal' ? 'Normal' : k[0].toUpperCase() + k.slice(1)) + ' called: your next throw'; return; }
+      B.call = k === 'normal' ? null : k; B.callBy = 'voice'; B.callAt = S.t; flash(k === 'normal' ? 'NORMAL' : k.toUpperCase(), k === 'bullet' ? 'orange' : k === 'touch' ? 'green' : 'gold'); B.did = (k === 'normal' ? 'Normal' : k[0].toUpperCase() + k.slice(1)) + ' called: your next throw'; return; }
     if (!pre() || (PB.open && k !== 'hot')) { if (k !== 'snap') toastB('That call works at the line, before the snap.'); return; }
     if (S.hotSeq) { const n = (doCmd.w || 0); if (n < 80) { if (!n) { B.did = 'Waiting for the players to set...'; uiStrip(); } doCmd.w = n + 1; setTimeout(() => doCmd(k, rest), 100); } else { doCmd.w = 0; toastB('Players are still moving: say it again.'); } return; } doCmd.w = 0; /* wait out a shift or motion */
     if (k === 'hot') { hotVoice(rest); return; }
@@ -1154,6 +1195,7 @@
     if (k === 'throws') { if (v && !(C.th && C.th.done)) return done(false, 'Do the practice throws first.', 'practice'); C.throws = !!v; save(); if (v) ok = await trackerOn('pose'); else camMaybeStop(); return done(ok); }
     if (k === 'voice') { C.voice = C.vsolo = !!v; save(); if (v) ok = voiceStart(); else { voiceStop(); B.err2 = ''; } return done(ok, B.err2); }
     if (k === 'clap') { C.clap = !!v; save(); if (v) { ok = await clapStart(); if (!ok) { C.clap = false; save(); } } else clapStop(); return done(ok, B.err3); }
+    if (k === 'signs') { C.signs = !!v; save(); if (v) ok = await trackerOn('hand'); return done(ok); }
     if (k === 'hand') { C.hand = v === 'L' ? 'L' : 'R'; save(); return done(true); }
     if (k === 'couch') { setCouch(!!v); return done(true); }
     if (k === 'strip' || k === 'gain') { C[k] = k === 'gain' ? cl(+v || 2.5, 1.5, 7) : !!v; save(); return done(true); }
