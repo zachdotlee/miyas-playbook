@@ -12,7 +12,7 @@
       strip at the bottom of the screen. At the line: snap, hard count, motion (+ which man), flip, kill, or a play's name (an audible; in the
       play screen it calls that play). After the snap: bullet or touch (nothing = normal). The call counts from the snap to the release, the
       latest call wins, and the click (or your arm later) still sets aim and power.
-   3. THROW WITH YOUR ARM (Prompt 87, Zach OK Dec 21). Body tracking follows your throwing arm. A practice round first learns your throws (normal, left,
+   3. THROW WITH YOUR ARM (Prompt 87). Body tracking follows your throwing arm. A practice round first learns your throws (normal, left,
       right, short, deep, bullet, touch, pump fakes). Then in a play: an arm motion that reaches full extension is a throw, one that stops short is a pump fake.
       Your shoulders and the arm's path aim it (the head only looks: a no-look is natural), where the arm points at the release sets the distance, and the
       arm speed sets the type (a voice call of bullet or touch wins). No target lock. Feet off the ground = a jump throw (short, a little less accurate).
@@ -64,7 +64,7 @@
   let video = null, stream = null, V = null, fsr = null, running = false, lastVT = -1, frames = 0, fpsT = 0; const T = {}, TP = {}; B.T = T; /* the trackers (test hook) */
   const MODEL = { face: 'face_landmarker.task', hand: 'hand_landmarker.task', pose: 'pose_landmarker_lite.task' };
   const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands || !!B.cfg.signs, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hands || !!B.cfg.signs });
-  /* the whole wide picture (Zach, Dec 22, sitting close: "both arms red"): asking for 640 x 480 makes a Mac camera cut off both sides, right where your arms are */
+  /* the whole wide picture: asking for 640 x 480 makes a Mac camera cut off both sides, right where your arms are */
   const CAMV = { width: { ideal: 960 }, height: { ideal: 540 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 60 }, facingMode: 'user' }; /* 60 pictures a second where the camera has it: shorter pictures, less blur */
   /* everything that reads your body was built on a 4:3 picture. A wider one keeps the same middle, so its points are put on that same scale: 0 to 1 is the old
      picture and your hand out to the side simply goes past it. xk = how much wider this camera sees */
@@ -85,7 +85,7 @@
   function camBack() { const n = performance.now(); if (camBack.t && n - camBack.t < 4000) return; camBack.t = n; const on = running; camStop(); if (on && (camWant() || B.bodyOn)) camTry(0); }
   function camTry(n) { setTimeout(async () => { if (running || B.couch || !(camWant() || B.bodyOn)) return; const ok = await camStart(); if (!ok && n < 24 && !/NotAllowed/.test(B.err || '')) camTry(n + 1); }, n ? 5000 : 600); } /* another app still has it: keep asking for two minutes */
   function camStop() { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (video) video.srcObject = null; }
-  function camMaybeStop() { if (B.couch ? !wants().pose : !B.bodyOn && !camWant()) { camStop(); handOff(); if (listening && B.couch) voiceStop(); } } /* closing the camera window leaves voice on (Zach, Dec 22: "it should be turned on since I need voice commands") */
+  function camMaybeStop() { if (B.couch ? !wants().pose : !B.bodyOn && !camWant()) { camStop(); handOff(); if (listening && B.couch) voiceStop(); } } /* closing the camera window leaves voice on */
   function ensure(k) { if (T[k]) return Promise.resolve(T[k]); if (TP[k]) return TP[k];
     const C = k === 'face' ? V.FaceLandmarker : k === 'hand' ? V.HandLandmarker : V.PoseLandmarker;
     const opt = gpu => ({ baseOptions: { modelAssetPath: new URL('./models/' + MODEL[k], BODY_BASE).href, delegate: gpu ? 'GPU' : 'CPU' }, runningMode: 'VIDEO', numFaces: 1, numHands: 1, numPoses: 1, outputFacialTransformationMatrixes: true });
@@ -96,7 +96,7 @@
   function headStop() { B.yaw = null; B.face = false; camMaybeStop(); }
   let tsLast = 0;
   /* ---------------- the body reader on its own thread (posew.js) ----------------
-     Zach, Dec 22: "it says so but when I play it's ass". In a play the body was read once for every picture the game drew, taking turns with the head: 8 to 20 looks a second, against 44
+     In a play the body was read once for every picture the game drew, taking turns with the head: 8 to 20 looks a second, against 44
      while he recorded. Now the camera's pictures go straight to a second thread and each answer comes back the moment it is ready. T.pose stays what everything else talks to. If the thread
      does not start or stops answering, the old way takes over by itself */
   const PW = { on: false, w: null, busy: 0, out: 0, ft: 0, vt: -1, main: null, n: 0, ms: 0 }; B.PW = PW;
@@ -106,7 +106,7 @@
     w.postMessage({ k: 'start', bundle: u('./vision_bundle.mjs'), wasm: u('./wasm'), model: u('./models/' + MODEL.pose) }); }
   function pwStop(why) { PW.dead = why || 'stopped'; PW.on = false; PW.busy = 0; try { PW.w.terminate(); } catch (e) {} PW.w = null; if (PW.main) { T.pose = PW.main; PW.main = null; } }
   function pwNeed(w, now) { return w.pose && (clapNeed() || poseNeed() || w.hand && mouseOK() && (HM.on || HM.up || now - (HM.look || 0) > 110)) || (w.pose || w.face) && ['presnap', 'live', 'snapping'].includes(S.state) && !PB.open && !drawerKind && now - (B.chkT || 0) > (w.face && !B.face ? 110 : 400); }
-  /* spend the looks where they count (Zach, Dec 22: "my arms are lowered, it shouldn't be snapping so many images unless you need to be reading things"). In a play with the throwing hand hanging down and
+  /* spend the looks where they count. In a play with the throwing hand hanging down and
      still, the body is read about 15 times a second and the head gets the time. The first sign of the hand coming up brings back every picture, and the last few that were skipped are read too */
   PW.keep = []; function pwCalm(now) { if (B.cfg.calm === false || !thLive() || RN.on || RN.arms || BU.rdy || BU.on || BU.pp || LOCK.on || now - BU.last < 500) return false; const G = BU.ring, g = G[G.length - 1]; if (!g || now - g.t > 200 || g.pu == null || !g.seen || g.pu > -0.3 || (g.v2 || 0) > 0.6) return false; for (let i = G.length - 2; i >= 0 && g.t - G[i].t < 220; i--) if (g.pu - G[i].pu > 0.05) return false; return true; }
   function pwSend() { if (!PW.on || !running || !video || video.readyState < 2) return; const now = performance.now(); if (PW.busy && now - PW.busy > (PW.n ? 2500 : 12000)) return pwStop('no answer'); if (PW.out > 1 || PW.out && !thLive()) return; /* one being read, one waiting: the thread never sits idle in a play */ if (video.currentTime === PW.vt || !pwNeed(wants(), now)) return; const calm = pwCalm(now), w = PW.w; if (calm && now - (PW.sent || 0) < 62) { PW.vt = video.currentTime; createImageBitmap(video).then(pic => { PW.keep.push([pic, now]); while (PW.keep.length > 3) PW.keep.shift()[0].close(); }, () => {}); return; } if (!calm) while (PW.keep.length) { const [pic, ft] = PW.keep.shift(); if (now - ft > 220 || ft <= PW.sent) { pic.close(); continue; } PW.out++; PW.busy = PW.busy || now; w.postMessage({ k: 'pic', pic, ft, ts: PW.ts = Math.max(ft, (PW.ts || 0) + 1) }, [pic]); } PW.sent = now; PW.vt = video.currentTime; PW.busy = PW.busy || now; PW.out++; createImageBitmap(video).then(pic => { if (PW.w === w) w.postMessage({ k: 'pic', pic, ft: now, ts: PW.ts = Math.max(now, (PW.ts || 0) + 1) }, [pic]); else pic.close(); }, () => { PW.out = Math.max(0, PW.out - 1); if (!PW.out) PW.busy = 0; }); }
@@ -121,7 +121,7 @@
     if (!video || video.readyState < 2) return; if (video.currentTime !== lastVT) { lastVT = video.currentTime; JOB.pose = JOB.face = true; JOB.vt = performance.now(); JOB.fz = 0; frames++; } else if (JOB.vt && performance.now() - JOB.vt > 1000) { JOB.vt = performance.now(); JOB.fz = (JOB.fz || 0) + 1; if (JOB.fz > 4) { JOB.fz = 0; camBack(); return; } try { const q = video.play(); if (q && q.catch) q.catch(() => {}); } catch (e) {} } /* the picture froze: start it again by itself */
     if (!JOB.pose && !JOB.face) return; const w = wants(); let ts = Math.max(performance.now(), tsLast + 1); tsLast = ts;
     const now = performance.now(); if (now - fpsT > 1000) { B.fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; uiStatus(); }
-    /* one tracker for each picture the game draws, never two: the body first, the head and hands on the next one (Zach, Dec 22: "no lag or quality dip"). If the
+    /* one tracker for each picture the game draws, never two: the body first, the head and hands on the next one. If the
        computer is behind, the head waits at most 90 ms, but never goes twice in a row while the body is waiting: on a slow stretch that shut the body out completely and no throw was
        read. While your throwing hand is up the body goes first and the head waits longer */
     if (!PW.w && !PW.dead && T.pose && B.cfg.worker !== false) pwStart();
@@ -141,7 +141,7 @@
       poseStep(w, now, ts);
     }
     const took = performance.now() - now; JOB.ms += (took - JOB.ms) * 0.1; JOB.owed += took; }
-  /* the head reader only finds a face that fills a good part of the picture. From across the room a face is far too small (Zach, Dec 22: "idk why head tracking works sometimes and not"). The
+  /* the head reader only finds a face that fills a good part of the picture. From across the room a face is far too small. The
      body reader always knows where his head is, so the head reader gets a close-up cut out around it. The cut-out stays put until the head nears its edge, so the reading does not shake */
   const HP = { cv: null, x: 0, y: 0, s: 0, t: 0, f: null, n: 0, lum: null, bg: null, lt: 0, looks: [] }; B.HP = HP;
   function headPic(now) { const L = B.lap && now - B.lap.t < 1500 ? B.lap.L : null, W = video.videoWidth || 640, H = video.videoHeight || 480; let nx, ny, s = 0;
@@ -167,14 +167,14 @@
     ltb.push(B.lap && now - B.lap.t < 700 ? 1 : 0); if (ltb.length > 5) ltb.shift(); LT.body = ltb.reduce((p, q) => p + q, 0) / ltb.length; const Q = HP.looks; LT.face = Q.length > 5 ? Q.reduce((p, q) => p + q[1], 0) / Q.length : null;
     const dim = LT.me < (LT.dark ? 70 : 60), miss = dim && LT.face != null && LT.face < (LT.dark === 'dark' ? 0.6 : 0.35); if (!miss) ltw = 0; else if (!ltw) ltw = now; LT.dark = miss && (LT.dark === 'dark' || now - ltw > 1800) ? 'dark' : dim ? 'dim' : ''; }
   /* when even the close-up shows no face (an arm across it, dark), the nose between the ears from the body reader keeps the head going. While both can see him it learns how the two compare */
-  /* looking up a little sends the ball a little higher (Zach, Dec 22: "I should be able to look upwards too, if I wanted to throw higher a little bit"). Up is measured from how he usually holds his
+  /* looking up a little sends the ball a little higher. Up is measured from how he usually holds his
      head for this Mac, wherever it stands; the first few degrees are ordinary head movement and do nothing, and looking down never lowers a throw */
   const UP = { base: null, v: null, t: 0, n: 0 }; B.UP = UP;
   function feedUp(p, now) { if (!isFinite(p)) return; const dt = cl((now - UP.t) / 1000, 0, 0.5); if (UP.base == null || now - UP.t > 60000) { UP.base = p; UP.v = p; UP.n = 0; } UP.t = now; UP.n++; UP.v += (p - UP.v) * (1 - Math.exp(-dt / 0.08)); if (LOCK.on || BU.on) return; const d = p - UP.base; UP.base += d * (1 - Math.exp(-dt / (UP.n < 40 ? 0.7 : d > 6 ? 45 : 6))); }
   B.feedUp = feedUp;
   function lookUp(t) { const Q = (B.hv || []).filter(q => q.up != null && q.t <= t - 40 && q.t > t - 400).map(q => q.up).sort((a, b) => a - b); return Q.length > 2 ? cl((Q[Q.length >> 1] - 6) / 14, 0, 1) : 0; }
   const BY = { k: -28, o: 0, n: 0, last: -1e9, y: null, w: null, hit: 0, src: '', res: 0, ot: 0, Q: [], qs: null, qt: 0, m: null }; B.BY = BY;
-  /* one smooth head out of two readers (Zach, Dec 22: "I'm looking ever so slightly to the side and the game will tweak out, start snapping"). His face is the good reading; the nose between the
+  /* one smooth head out of two readers. His face is the good reading; the nose between the
      ears only carries on from it. Whenever one hands over to the other, or he comes back after being lost, the view stays exactly where it is and the small difference fades out over about a
      second. A single wild reading is dropped, and one or two faces in a bad stretch do not take over: before, every such face pulled the view over and let it go again */
   function noseIn() { const N = B.lap; if (!N || N.t === BY.qt || !N.L) return; const L = N.L; if (!L[0] || !L[7] || !L[8] || !L[11] || !L[12]) return; const w = Math.hypot(L[7].x - L[8].x, (L[7].y - L[8].y) * 0.56), sw = Math.abs(L[11].x - L[12].x); if (!(w > 0.004)) return; const q = cl((L[0].x - (L[7].x + L[8].x) / 2) / Math.max(w, sw * 0.18), -1.2, 1.2), gap = N.t - BY.qt;
@@ -193,7 +193,7 @@
   B.took = () => { const v = JOB.owed; JOB.owed = 0; return thLive() ? 0 : v; }; /* except while you can throw: then a smooth, quick reading matters more than the sharpest picture */
   B.perf = () => ({ camera: B.fps, tracking: +JOB.ms.toFixed(1), game: FPSG.v, body: picRate() }); /* pictures a second from the camera, ms each tracker takes, pictures a second the game draws */
   const FPSG = { n: 0, t: 0, v: 0 }; (function tick(t) { FPSG.n++; if (t - FPSG.t > 1000) { FPSG.v = Math.round(FPSG.n * 1000 / (t - FPSG.t)); FPSG.n = 0; FPSG.t = t; } requestAnimationFrame(tick); })(performance.now());
-  /* the throw practice field: you stand still and throw. No running, no steps, no hand mouse unless you are pointing at the grass, and only the laptop reads you (Zach, Dec 22: pumping read as a run, walked him off the spot and past the line, where a throw no longer counts) */
+  /* the throw practice field: you stand still and throw. No running, no steps, no hand mouse unless you are pointing at the grass, and only the laptop reads you */
   const fieldOn = () => !!(B.RG && B.RG.on) && !B.fieldRun; /* fieldRun: the field's Run side (setup.js) */
   const poseNeed = () => B.bodyOn || runner() || runLive() || spikeOK() || thLive() || stepLive() || B.cfg.room && S.state === 'live' && (B.cfg.throws || B.cfg.moves);
   /* one path for the camera and for tests: degrees, + = you turned to your right */
@@ -218,8 +218,7 @@
     if (S.state === 'snapping') return true; /* your eyes stay where your head points through the snap */
     return S.state === 'live' && S.phase === 'pre' && !S.paused && !S.scramble && !S.releaseT;
   }
-  /* how far a head turn swings the view. One steady speed all the way (Zach, Dec 22, after trying a curve: "the speeding up is weird", "the speed in the middle right now is
-     pretty good"): the middle 3 degrees do nothing, then half his comfortable turn (headR, from setup) looks about 12 degrees over, and it keeps going at that rate up to the
+  /* how far a head turn swings the view. One steady speed all the way: the middle 3 degrees do nothing, then half his comfortable turn (headR, from setup) looks about 12 degrees over, and it keeps going at that rate up to the
      sideline (63 degrees). cfg.gain is the sensitivity on top: 2.5 is normal */
   const FULL = 1.1; function headCurve(r) { const H = B.cfg.headR || { l: 16, r: 16 }, lim = Math.max(9, r > 0 ? H.r : H.l), k = 24 / (lim - 3) * cl((B.cfg.gain || 2.5) / 2.5, 0.5, 2); return Math.sign(r) * Math.min(FULL, Math.max(0, Math.abs(r) - 3) * k * D2R); }
   B.headCurve = headCurve; B.headRange = (l, r) => { B.cfg.headR = { l: cl(Math.abs(+l) || 14, 7, 20), r: cl(Math.abs(+r) || 14, 7, 20) }; save(); return B.cfg.headR; };
@@ -245,13 +244,12 @@
     if (!active() || S.state !== 'presnap') B.mouseBack = false; else { if (S.lookBack) { S.lookBack = false; B.mouseBack = true; }
       if (B.mouseBack && !S.dragging) { const q = 1 - Math.exp(-dt * 5), m = S.yaw - B.Happ, pt = S.pitch + 0.04, end = Math.abs(m) < 0.003 && Math.abs(pt) < 0.003; S.yaw = B.Happ + (end ? 0 : m * (1 - q)); S.pitch = end ? -0.04 : S.pitch - pt * q; if (end) B.mouseBack = false; } }
     /* the fly-in to the quarterback's eyes and the snap end where your head already points. They used to end dead ahead, and the head angle then landed in one picture
-       (Zach, Dec 22: "it glitches and then snaps into looking forward") */
+       */
     if (S.camT && active() && B.cfg.head !== 'off') S.camT.toQ = eyeQuat(S.yaw, S.pitch);
   }
-  /* ---------------- the ball in your view follows your real hand (Zach, Dec 22: "why is that football just floating there") ----------------
+  /* ---------------- the ball in your view follows your real hand ----------------
      Only what you see: where the ball goes is read from your arm elsewhere. It is as true as a real pair of eyes: hand down or wide out = out of sight, cocked by the
-     ear = beside the helmet and out of sight or at the very edge, and a pump fake shows it coming forward and going back (Zach, Dec 22: "the ball needs to move where
-     my arm is, so out of view if it's out of view or to my head when I'm about to throw"). Your body lost for a moment: it holds, then sinks out of sight. It never
+     ear = beside the helmet and out of sight or at the very edge, and a pump fake shows it coming forward and going back. Your body lost for a moment: it holds, then sinks out of sight. It never
      jumps to the usual corner while the camera reads you. The arm is the game's own dive arm, sleeve and glove, bent at your elbow. */
   const BH = { at: 0, wr: null, el: null, m: 1, k: 0, p: null, e: null, arm: null, bg: false }; B.BH = BH;
   const bhMap = v => { let x = v[0], y = v[1] - 0.2, z = -v[2] - 0.03; const d = Math.hypot(x, y, z); if (d < 0.36) { const k = 0.36 / Math.max(0.05, d); x *= k; y *= k; z *= k; } return [x, y, z]; }; /* from between your shoulders to between your eyes; never closer than your facemask */
@@ -286,12 +284,11 @@
     Object.assign(rearEl.style, { left: x + 'px', bottom: (y + h + 2) + 'px', width: w + 'px' });
   }
 
-  /* ---------------- your free hand is the mouse (Zach, Dec 22: "I should be able to use my left hand and clench to click", "holding my arm down or up ... makes it scroll") ----------------
+  /* ---------------- your free hand is the mouse ----------------
      The hand you don't throw with, on every screen that is not a live play. Your raised hand moves the pointer: a box about 40 cm wide in front of that shoulder is
      the whole screen, measured in shoulder widths so it feels the same near and far. Closing an open hand clicks what the pointer was on just before the hand
      started to close. The hand held past the top or bottom edge scrolls the panel under it, faster the longer and farther it is held.
-     It comes up by itself where there is something to pick; a double squeeze of that hand, held out at the screen, turns it over by hand (Zach, Dec 22: "it's showing up with my left hand as I'm
-     throwing"). HM.on = the hand is up and followed; HM.pw = the mouse is switched on. One squeeze clicks once it is clear a second one isn't coming.
+     It comes up by itself where there is something to pick; a double squeeze of that hand, held out at the screen, turns it over by hand. HM.on = the hand is up and followed; HM.pw = the mouse is switched on. One squeeze clicks once it is clear a second one isn't coming.
      It never clicks while you throw or move: the throwing arm has to be quiet, the hands apart, and the open hand steady first. */
   const freeHand = () => B.cfg.hand === 'L' ? 'R' : 'L';
   const camWant = () => B.cfg.head !== 'off' || !!B.cfg.moves || !!B.cfg.throws || !!B.cfg.hsolo; /* what turns the camera on by itself: the hand mouse joins in, it never starts the camera for a visitor */
@@ -300,7 +297,7 @@
   /* what is on the screen right now. pick = something to choose, pre = the view over the field, eye = in the quarterback's eyes, play = the ball is moving, throw = throwing practice */
   const DLG = '#gameDlg,#leaveDlg,#recap,#hotEd', dlgUp = () => [...document.querySelectorAll(DLG)].some(e => !e.hidden && e.getClientRects().length > 0);
   function mouseNow() { if (window.SETUP && window.SETUP.on && !RG.on) return 'setup'; /* camera setup has him moving and holding the ball at his chest: a stray squeeze there pressed Back. The mouse waits for his double squeeze */ if (PB.open || drawerKind || S.paused || AF.open === 'pick' || RG.on && RG.pick || S.state === 'result' || S.state === 'replay' || dlgUp()) return 'pick'; if (RG.on || TH.cal || MT.on) return 'throw'; if (S.state === 'live' || S.state === 'snapping') return 'play'; return S.state !== 'presnap' ? 'pick' : S.presnapView === 'eye' ? 'eye' : 'pre'; }
-  /* the hand mouse comes and goes by itself (Zach, Dec 22: "when I snap the ball it should automatically disappear and then reappear, so I don't have to constantly turn it on and off"): on when
+  /* the hand mouse comes and goes by itself: on when
      there is something to pick, away in the quarterback's eyes and in the play. His double squeeze still turns it over by hand, until the next change of screen. The normal arrow hides too while
      he plays by camera, and is back the moment the real mouse moves */
   const MP = { t: -1e9, x: 0, d: 0, at: 0 }; addEventListener('mousemove', e => { if (!e.isTrusted) return; const n = performance.now(); if (n - MP.at > 400) MP.d = 0; MP.at = n; MP.d += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); if (MP.d > 6) { MP.t = n; root.classList.remove('bhplay'); } }, { passive: true, capture: true });
@@ -373,7 +370,7 @@
   setInterval(() => { if (HM.on && (!mouseOK() || performance.now() - HM.t > 1400)) handOff(); mouseAuto(); }, 200);
   B.feedMouse = feedMouse; B.feedShape = feedShape; B.HM = HM;
 
-  /* ---------------- hand signals in the pocket (Zach, Dec 22: "optional gestures too for me that are easy with left hand") ----------------
+  /* ---------------- hand signals in the pocket ----------------
      Off until he turns them on. The free hand held up in front, away from the ball: a fist = bullet, open = touch. Held over the head for a second = pause.
      No signal = his arm decides. A spoken call wins, and nothing is read while he runs or while the arm is on its way. */
   const SG = { k: '', t: 0, hi: 0 }; const sigLive = () => !!B.cfg.signs && !B.couch && !S.paused && S.state === 'live' && S.phase === 'pre' && !S.crossed && !S.releaseT && !RN.on;
@@ -383,7 +380,7 @@
     if (k !== SG.k) { SG.k = k; SG.t = t; return; } if (!k || t - SG.t < 350 || B.call === k || B.callBy === 'voice' && B.call) return; B.call = k; B.callAt = S.t; B.callBy = 'hand'; flash(k.toUpperCase(), k === 'bullet' ? 'orange' : 'green'); B.did = (k === 'bullet' ? 'Fist: bullet' : 'Open hand: touch') + ', your next throw'; uiStrip(); }
   B.sigFeed = sigFeed;
 
-  /* ---------------- "pause" and "go" by voice (Zach, Dec 22: "stop and go like pause so I can walk up to the laptop") ---------------- */
+  /* ---------------- "pause" and "go" by voice ---------------- */
   let holdEl = null, holdN = 0; const inPlay = () => S.state === 'live' || S.state === 'snapping', pausedUp = () => { const p = document.getElementById('pause'); return !!(p && !p.hidden); };
   function holdShow(big, small) { if (!holdEl) { holdEl = document.createElement('div'); holdEl.id = 'bodyHold'; document.body.appendChild(holdEl); } holdEl.hidden = !big; holdEl.innerHTML = big ? '<b>' + big + '</b>' + (small ? '<span>' + small + '</span>' : '') : ''; }
   const word1 = k => esc((B.cfg.words[k] || k).split(',')[0].trim());
@@ -406,7 +403,7 @@
   function elbow(a, b, c) { const v1 = { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }, v2 = { x: c.x - b.x, y: c.y - b.y, z: c.z - b.z }; const d = (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z) / (Math.hypot(v1.x, v1.y, v1.z) * Math.hypot(v2.x, v2.y, v2.z) || 1); return Math.acos(cl(d, -1, 1)) / D2R; }
   function reads(L, Wd) { const hips = turnOf(Wd[24], Wd[23]), sh = turnOf(Wd[12], Wd[11]); return { hips, sh, armR: elbow(Wd[12], Wd[14], Wd[16]), armL: elbow(Wd[11], Wd[13], Wd[15]),
       feet: Math.max(L[27].y, L[28].y), hipX: (L[23].x + L[24].x) / 2, shY: (L[11].y + L[12].y) / 2, noseY: L[0].y, wristY: Math.max(L[15].y, L[16].y), torso: Math.abs((L[23].y + L[24].y) / 2 - (L[11].y + L[12].y) / 2) || 0.25 }; }
-  /* ---------------- how well you are set up (Zach, Dec 21): a check or an X for each part of you, and one line on top that says if you are ready and what to do ---------------- */
+  /* ---------------- how well you are set up: a check or an X for each part of you, and one line on top that says if you are ready and what to do ---------------- */
   B.pt = {}; const partsFeed = (L, now) => READER.parts(B.pt, L, now, { hand: B.cfg.hand, seated: B.cfg.seated });
   /* the laptop's own view, plus whatever the phone sees better */
   function partsAll() { const a = B.pt, p = null /* only what the laptop sees is read, so only that can say you're ready */, ok = {}, need = a.need || ['head', 'body', 'R', 'L', 'legs']; ['head', 'body', 'R', 'L', 'hips', 'legs'].forEach(k => { ok[k] = !!(a.ok && a.ok[k] || p && k !== 'head' && p.ok[k]); }); const all = need.every(k => ok[k]); return { ok, need, all, seen: !!(a.seen || p && p.seen), tip: all ? '' : a.tip || p && p.tip || 'Step into the picture' }; }
@@ -427,7 +424,7 @@
     if (out) out.innerHTML = '<b>Hips</b> (where you run): ' + turn(R.hips) + '<br><b>Shoulders</b> (where you face): ' + turn(R.sh) + '<br><b>Head</b> (where you look): ' + (head == null ? READER.ready() ? 'not seen' : 'loading...' : Math.abs(head) < 8 ? 'straight ahead' : 'turned ' + READER.headWords(head)) + '<br><b>Hands</b>: right ' + handW('R') + ', left ' + handW('L') +
       '<br><b>Throwing arm</b> (' + (B.cfg.hand === 'L' ? 'left' : 'right') + '): ' + ((B.cfg.hand === 'L' ? R.armL : R.armR) > 160 ? 'fully extended' : Math.round(B.cfg.hand === 'L' ? R.armL : R.armR) + ' degrees at the elbow') + '<br><b>Feet</b>: ' + (M.air ? 'off the ground' : 'on the ground');
   }
-  /* ---------------- the QB copies you (Zach, Dec 21: "read my movements and put it right into the game") ----------------
+  /* ---------------- the QB copies you ----------------
      The game's own QB model in a small view of its own, posed straight from the pose tracker's world points: every limb points where yours does, hips and
      shoulders turn with yours, he gets as low as you do and leaves the floor when you do. Seen from behind, so his left is your left. Nothing is triggered here. */
   const FIG = { on: false, c: null }; let figP = null;
@@ -460,7 +457,7 @@
   function bodyClose() { mtStop(); phTab(false); RM.set = null; B.ghost = null; roomClear(); B.bodyOn = !!VIEW.cv; if (TH.cal) TH.cal = null; if (bodyEl) bodyEl.hidden = true; camMaybeStop(); }
   B.bodyOpen = bodyOpen;
 
-  /* ---------------- body moves (Zach, Dec 19): only when you are the runner past the line, so dropback turns and throws never fire one ----------------
+  /* ---------------- body moves: only when you are the runner past the line, so dropback turns and throws never fire one ----------------
      spin = a hop with the shoulders whipped around (90 degrees or more off square during the hop: the camera loses you past about 120, so a full 180 cannot be
      measured); dive = both arms straight out at shoulder height or higher, head dropped to the shoulders; juke = a quick hop sideways (the hips move a tenth of
      the picture in under a quarter second). Each one calls the same move the keys do (qbSpin, qbDive, qbJuke with A or D held). 0.8 s between moves. */
@@ -481,11 +478,11 @@
     B.did = 'Body move: ' + kind + (kind === 'juke' ? (dir > 0 ? ' right' : ' left') : '') + ' (say "wrong" if it was not)'; uiStrip(); }
   /* spike: only in the 2-minute drill with the clock running, at the line or on the result card (where B does it) */
   const spikeOK = () => !!B.cfg.moves && !B.cfg.seated && !B.couch && S.mode === 'drive' && S.tm && !S.tm.over && S.tm.run && (S.state === 'presnap' || S.state === 'result') && !drawerKind && !(PB.open && PB.ctx !== 'call');
-  /* ball security (Zach, Dec 19): as the runner, both hands tight to your chest = fewer fumbles; one hand out away from your body = more */
+  /* ball security: as the runner, both hands tight to your chest = fewer fumbles; one hand out away from your body = more */
   function secureRead(L) { const shW = Math.abs(L[11].x - L[12].x) || 0.1, cx = (L[11].x + L[12].x) / 2, shY = (L[11].y + L[12].y) / 2, hipY = (L[23].y + L[24].y) / 2;
     const near = w => Math.abs(w.x - cx) < shW * 0.75 && w.y > shY - 0.02 && w.y < hipY; const out = w => Math.abs(w.x - cx) > shW * 1.3 || w.y > hipY + 0.05;
     const a = L[15], b = L[16]; return near(a) && near(b) && Math.hypot(a.x - b.x, a.y - b.y) < shW * 0.9 ? 'tight' : out(a) || out(b) ? 'loose' : 'ok'; }
-  /* any distance (Zach, Dec 22: "it should just work in general with however far I am from the camera"). Two things happen before anything is read:
+  /* any distance. Two things happen before anything is read:
      1. sideways and up-and-down motion is measured against the size of your own body in the picture, so a hop is the same hop up close and across the room;
      2. when your feet are out of the picture, jumping is read from your shoulders and hips rising together over where they usually are, instead of your feet. */
   /* 3. when your hips are out of the picture too (sitting close at a desk), your size comes from your shoulders, and only your head, hands and throwing arm are read:
@@ -555,7 +552,7 @@
   function learn(k, way) { const tu = B.cfg.tune = B.cfg.tune || {}; tu[k] = cl((tu[k] || 1) * (way > 0 ? 1.12 : 0.9), 0.6, 1.5); save();
     toastB('Got it: ' + k + ' now needs ' + (way > 0 ? 'a bigger' : 'a smaller') + ' motion (' + Math.round(tu[k] * 100) + '% of the start).'); }
   B.learn = learn;
-  /* couch mode (Zach, Dec 19): one switch back to plain keys and mouse, any time, even mid-game; your settings are kept for when you come back */
+  /* couch mode: one switch back to plain keys and mouse, any time, even mid-game; your settings are kept for when you come back */
   async function setCouch(on) { B.couch = !!on; B.cfg.couch = B.couch; save();
     if (B.couch) { camStop(); clapStop(); voiceStop(); handOff(); B.hold = false; holdShow(''); if (!window.SETUP) toastB('Camera off: keys and mouse only. Press ` to turn it back on.'); }
     else { if (!window.SETUP) toastB('Camera on.'); if (B.cfg.head !== 'off') await headStart(); if (B.cfg.hsolo && B.cfg.hands) await trackerOn('hand'); if (B.cfg.moves || B.cfg.throws) await trackerOn('pose'); if (B.cfg.clap) await clapStart(); }
@@ -563,7 +560,7 @@
   B.setCouch = setCouch;
   B.feedPose = feedPose; B.M = M;
 
-  /* ---------------- running (Zach, Dec 22): pump both arms, or the free arm alone ----------------
+  /* ---------------- running: pump both arms, or the free arm alone ----------------
      Only a clear, repeated pump starts a run: both arms swinging in turn, or the free arm alone while the other hand holds the ball still. The throwing arm alone,
      one swing, a windup, a pump fake or your feet never start one, and a throw wipes the count. They stay low by the ribs, so from the hips up is enough. Once you
      run, the free arm alone keeps it going, and so do both hands together at the chest: that is "about to throw", you keep rolling at the same speed. Stop
@@ -607,23 +604,23 @@
     /* your throwing arm is pumping, so its swings are not throws. With that arm holding still the throw reader stays as it always is */
     RN.arms = RN.on && RN.fw ? (RN.src === 'arms' || RN.src === 'arm') && age(left ? RN.qL : RN.qR) < 800 : Math.min(age(RN.R), age(RN.L)) < 500 && age(thr) < 700 && (RN.on ? RN.src === 'arms' || RN.src === 'arm' : !fld && swings(RN.R, 1400, t) + swings(RN.L, 1400, t) >= 3 && turns < -0.4);
     const h = Math.abs(RN.hip) < 8 ? 0 : Math.sign(RN.hip) * Math.min(80, (Math.abs(RN.hip) - 8) * 3); RN.a += (h - RN.a) * (1 - Math.exp(-dt / 0.1)); if (MT.on) runTell(R, t); }
-  /* ---------------- leaning back (Zach, Dec 22: "a lean back and stepback in place should be a backpedal") ----------------
-     Only the camera at your side sees it: from the front a lean is a few pixels. Measured from your own upright stance, in degrees. Leaning back with the ball hand down = he backs up, still
-     facing downfield, for as long as you lean. Straight again, or the hand coming up = he stops. And the lean before a throw tells how deep it is meant: people lean back to throw far */
-  const LN = { s: null, b: null, t: 0, h: [], on: false, t0: 0, k: 0.6 }; B.LN = LN; const LEAN = { start: 15, stop: 9, a: 4, b: 16 };
+  /* ---------------- leaning back ----------------
+     Only the camera at your side sees it: from the front a lean is a few pixels. Measured from your own upright stance, in degrees. Leaning back = he backs up, still facing
+     downfield, for as long as you lean, ball up or down, and you can throw from there. Loading a deep throw also leans back, but only for a moment, so with the ball already up the lean has to last. And the lean before a throw tells how deep it is meant: people lean back to throw far */
+  const LN = { s: null, b: null, t: 0, h: [], on: false, t0: 0, k: 0.6 }; B.LN = LN; const LEAN = { start: 15, stop: 9, a: 0, b: 20 }, BENT = { hi: 135, lo: 120 }; /* an arm halfway between a right angle and straight is a throw; kept low, a third of the way */
   function leanFeed(t) { const Q = TC2.q, q = Q[Q.length - 1]; if (!q || t - q.t > 350 || !(TC2.n > 8)) { LN.on = false; LN.t0 = 0; if (t - LN.t > 1500) { LN.s = null; LN.h.length = 0; } return; } if (q.t === LN.t || [11, 12, 23, 24].some(i => q.v[i] < 0.5)) return;
     const m = k => (q.W[11][k] + q.W[12][k] - q.W[23][k] - q.W[24][k]) / 2, a = Math.atan2(-m('x') * Math.sin(TC2.th) + m('z') * Math.cos(TC2.th), -m('y')) / D2R, dt = cl(q.t - LN.t, 1, 200); LN.t = q.t; LN.s = LN.s == null ? a : LN.s + (a - LN.s) * (1 - Math.exp(-dt / 90)); if (LN.b == null) LN.b = cl(LN.s, -8, 4);
     const d = LN.s - LN.b; if (Math.abs(d) < 8) LN.b += d * (1 - Math.exp(-dt / 15000)); LN.h.push([q.t, d]); while (q.t - LN.h[0][0] > 1300) LN.h.shift();
-    const r = B.cfg.hand !== 'L', hand = TH.prev && Math.max(TH.prev.up, TH.prev.pu == null ? -9 : TH.prev.pu) > -0.05 || q.W[r ? 12 : 11].y - q.W[r ? 16 : 15].y > -0.05, no = hand || RN.on || performance.now() - TH.last < 1000 || t - BU.last < 1000;
-    if (no) { LN.on = false; LN.t0 = 0; } else if (LN.on) { if (d < LEAN.stop) { LN.on = false; LN.t0 = 0; } } else if (d > LEAN.start) { LN.t0 = LN.t0 || q.t; if (q.t - LN.t0 >= 180) LN.on = true; } else LN.t0 = 0; LN.k = cl(0.45 + (d - LEAN.stop) / 25, 0.45, 0.9); }
-  const leanMax = t => { const V = LN.h.filter(q => q[0] <= t + 20 && q[0] > t - 900); return V.length > 3 ? Math.max(...V.map(q => q[1])) : null; };
+    const r = B.cfg.hand !== 'L', hand = TH.prev && Math.max(TH.prev.up, TH.prev.pu == null ? -9 : TH.prev.pu) > -0.05 || q.W[r ? 12 : 11].y - q.W[r ? 16 : 15].y > -0.05, no = RN.on || TH.call !== 'pump' /* a pump fake on the way back is fine */ && performance.now() - TH.last < 1000 || t - BU.last < 1000;
+    if (no) { LN.on = false; LN.t0 = 0; } else if (LN.on) { if (d < LEAN.stop) { LN.on = false; LN.t0 = 0; } } else if (d > LEAN.start) { LN.t0 = LN.t0 || q.t; if (q.t - LN.t0 >= (hand ? 450 : 180)) LN.on = true; } else LN.t0 = 0; if (LN.on) LN.was = q.t; LN.k = cl(0.45 + (d - LEAN.stop) / 30, 0.45, 0.75); }
+  const leanMax = t => { if (LN.was && t - LN.was < 900) return null; /* thrown on the way back: that lean was the backpedal, so it says nothing about how far. The rest of the body does */ const V = LN.h.filter(q => q[0] <= t + 20 && q[0] > t - 900); return V.length > 3 ? Math.max(...V.map(q => q[1])) : null; };
   /* the setup window and the move test: name it once when it starts and again when you turn */
   function runTell(R, t) { MT.w.flips = Math.max(MT.w.flips, RN.R.f.length, RN.G.f.length); if (Math.abs(RN.hip) > Math.abs(MT.w.hip) && MT.w.flips > 1) MT.w.hip = RN.hip; if (!RN.on) { RN.k0 = null; return; }
     const k = RN.hip > 15 ? 'runL' : RN.hip < -15 ? 'runR' : 'run'; if (k === RN.k0) return; if (!RN.k0 && k === 'run' && t - RN.t0 < 1500 && (MT.ask && /^run[LR]/.test(MT.ask.k) || LV.ask && /^run[LR]/.test(LV.ask.k))) return; /* give the hips a moment to turn */ RN.k0 = k; mtRead(k, RN.t0); }
   const runLive = () => (!!B.cfg.moves || fieldOn()) && !B.cfg.seated && !B.couch && B.cfg.run !== false && S.state === 'live' && !S.paused && !S.planning && !S.rbCarry && (S.phase === 'pre' || S.carrier === qbP);
   B.runK = () => LN.dt === S.t ? LN.k : RN.dt === S.t ? RN.k * (fieldOn() ? 0.6 : 1) : 1; /* the Throw side has only a few yards behind the line, so there he jogs */ /* share of his top speed, only while your body is what moves him */
 
-  /* ---------------- where you stand in the room (Zach, Dec 21): the safety line and small steps in the pocket ----------------
+  /* ---------------- where you stand in the room: the safety line and small steps in the pocket ----------------
      The size of your whole skeleton in the picture gives your distance (crouching or turning does not change it), your hips give left and right. x = meters to
      your left of the camera's middle, z = meters from the camera. Only changes matter, so a camera with a different lens still works. */
   const RM = { x: null, z: null, vx: 0, vz: 0, t: 0, warn: '', set: null };
@@ -657,7 +654,7 @@
     const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), dx = qbP.x - W.x, dz = qbP.z - W.z; W.f -= dx * fx + dz * fz; W.s -= -dx * fz + dz * fx; W.x = qbP.x; W.z = qbP.z; /* what he has covered since the last look comes off what you asked for */
     const vf = qbP.vx * fx + qbP.vz * fz, vs = -qbP.vx * fz + qbP.vz * fx, go = (w, v) => { const r = w - v * 0.16; return Math.abs(r) > 0.22 ? Math.sign(r) : 0; }; let f = go(W.f, vf), s = go(W.s, vs); if (f > 0 && qbP.z > S.los - 1) f = 0; if (!f && !s && Math.hypot(qbP.vx, qbP.vz) < 0.3) RM.want = null; return { f, s }; };
   B.RM = RM; B.STEP = STEP; B.roomFeed = roomFeed; B.edge = edge;
-  /* ---------------- saved spots (Zach, Dec 21: "locations saved like on bed or desk") ----------------
+  /* ---------------- saved spots ----------------
      A spot keeps what depends on where the camera is: your space, how your body turns map to the field, which moves are on, sitting or standing, and where you
      stood in the picture. Your own numbers (fastest throw, arm speeds, how big your moves are) are shared by every spot. Changes save to the spot you are in. */
   const AIMK = ['y0', 'yk', 'ax0', 'l0', 'l1', 't0', 't1', 'far', 'v2', 'aw', 'dist'], FRK = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
@@ -673,7 +670,7 @@
   function ghostFeed(g, W, H, L) { const G0 = B.ghost; if (!G0) return; READER.ghost(g, W, H, G0.f, true);
     if (!L) return; const t = performance.now(), tip = ghostTip(G0.f, L, G0.seated); if (tip !== G0.tip) { G0.tip = tip; G0.ok = t; mtFlash(tip || 'Hold it there', B.cfg.spot || '', tip ? 'go' : 'ok'); } if (!tip && t - G0.ok > 1000) { B.ghost = null; mtFlash('\u2713 Lined up', (B.cfg.spot || '') + ' is ready', 'ok'); } }
   B.spotSave = spotSave; B.spotPick = spotPick; B.ghostTip = ghostTip; B.spotNow = spotNow;
-  /* ---------------- the phone as a second camera (Zach, Dec 21) ----------------
+  /* ---------------- the phone as a second camera ----------------
      The laptop is the main camera and always works alone. Linked, the phone stands to your side and sends 33 body points a picture; the laptop keeps reading
      your head and hands. "Squaring up" once (face the laptop, stand still) tells how far around you the phone is; every point is then turned by that much, so
      the rest of the code sees you from the front whichever camera is watching. If the phone loses you for 0.7 s the laptop takes over, and back. */
@@ -688,7 +685,7 @@
     if (now - (PH.fT || 0) > 1000) { PH.fps = Math.round(PH.n * 1000 / (now - (PH.fT || now - 1000))); PH.n = 0; PH.fT = now; phLine(); } PH.L = o.L; PH.pt = READER.parts(PH.pt || {}, o.L, now, { hand: B.cfg.hand, side: true, phone: true, seated: B.cfg.seated }); if (!o.L) return; if (B.cfg.phoneOn !== false) twoKeep(o, at); if ([11, 12, 23, 24].some(k => o.L[k].visibility < 0.4)) return; if (PH.sqr) phSquare(o, now); if (!PH.sq || B.cfg.phoneOn === false) return; const f = phFront(o); if (!f) return; PH.seen = now; PH.out = f;
     if (!PH.good || now - PH.goodT > 1500) PH.good = now; PH.goodT = now; PH.use = true; }
   /* The laptop reads you the whole time, phone or no phone. The phone used to take over the body and give it back, each time with another throw map and a fresh start, and every short gap
-     swapped them (Zach, Dec 22: "it was kinda making it tweak"). Now both watch all the time and the throwing arm is a mix of the two (his pick over fixed jobs):
+     swapped them. Now both watch all the time and the throwing arm is a mix of the two (his pick over fixed jobs):
        - each joint counts by how clearly each camera sees it right now, and the shares move over about a quarter of a second, never at once
        - a camera is good across its picture and poor at depth, so each one mostly answers for the directions it sees well: the phone at your side knows how far out and how straight, the laptop how far sideways
        - a phone that drops out fades: its last correction shrinks away, and eases in again when it is back
@@ -758,7 +755,7 @@
     const x = document.getElementById('rmX'); if (x) x.onclick = () => { delete B.cfg.room; save(); roomClear(); roomUI(); }; document.getElementById('rmSteps').onchange = e => { B.cfg.steps = e.target.checked; save(); }; spotBind(el); figHost(); }
   function roomLive() { const e = document.getElementById('rmPos'); if (!e || RM.x == null) return; const R = B.cfg.room, d = R && !RM.set ? edge(R, RM.x, RM.z) : null; e.innerHTML = '<b>You:</b> about ' + RM.z.toFixed(1) + ' m from the camera' + (d == null ? '' : d < 0 ? ', outside your line' : ', ' + d.toFixed(1) + ' m from the edge'); }
 
-  /* ---------------- throw with your arm (Prompt 87, Zach OK Dec 21; self-hosted copy only) ----------------
+  /* ---------------- throw with your arm (Prompt 87; self-hosted copy only) ----------------
      The pose tracker's world points (meters, centred on the hips, z toward the camera is smaller) for the throwing arm. A throw: the wrist is cocked at or
      behind the shoulder with the elbow bent, then drives toward the screen; the stroke ends when the wrist stops moving forward. Full extension (elbow
      nearly straight and the hand well in front of the shoulder) = the ball comes out; stopping short = a pump fake. The release is the frame the hand is
@@ -768,7 +765,7 @@
   const TH = { st: 'idle', fr: [], prev: null, cock: null, pend: false, why: '', cal: null, last: 0 };
   const thOn = () => !!B.cfg.throws && !B.couch && !!(B.cfg.th && B.cfg.th.done);
   const thLive = () => thOn() && S.state === 'live' && !S.crossed && !S.paused && !S.rbCarry;
-  /* Zach, Dec 22: "sometimes my left hand will block my right hand" and "my hand leaves the top of the screen, but you should be able to tell by elbow". When the
+  /* When the
      camera can't see the throwing hand its guess jumps around, which read as pump fakes or nothing. So while the hand is hidden it is placed from the elbow and
      shoulder: over the top of the picture it is loaded above the elbow, and comes straight as the elbow drives forward; anywhere else (two hands on the ball) it
      stays where it was last seen on the forearm. Nothing resets, and the real hand takes over the moment it shows. */
@@ -780,18 +777,18 @@
       const kk = Math.max(k, 0.3), e = [E.x - S0.x, E.y - S0.y, E.z - S0.z], s0 = [q0[2], q0[3], -e0], end = e.map((v, i) => 2 * (s0[i] + (v - s0[i]) / kk)), a = [q0[2] + 0.07 * sd, q0[3] - 0.24, -e0 + 0.05], b = [S0.x + end[0], S0.y + end[1], S0.z + end[2]]; if (!HH.best || k < 0.12 || t - HH.best.t > 700 || k > HH.best.k) HH.best = { k, t, dir: Math.atan2(end[0] - a[0], -end[2] + a[2]) / D2R }; a[0] += S0.x; a[1] += S0.y; a[2] += S0.z; /* where the elbow is heading is where the hand ends up */ w = a.map((v, i) => v + (b[i] - v) * k); }
     else if (HH.off) w = [E.x + HH.off[0], E.y + HH.off[1], E.z + HH.off[2]]; else return Wd;
     const o = Wd.slice(); o[iW] = { x: w[0], y: w[1], z: w[2], visibility: W.visibility }; return o; }
-  /* a throw it did not take says why, and the last ones are kept as text he can copy (Zach: "like 10 in a row, it won't read, I don't know why") */
+  /* a throw it did not take says why, and the last ones are kept as text he can copy */
   const MS = { log: [], cb: null, ef: null, read: 0, pics: [] }; B.onMiss = cb => { MS.cb = cb; return () => { if (MS.cb === cb) MS.cb = null; }; };
   function missNote(why, fix, x) { const t = performance.now(); if (MS.last && t - MS.last < 500) return; MS.last = t; const e = { t: Date.now(), why, fix, x: Object.assign({ fps: picRate(), cam: B.fps, game: FPSG.v, hips: NB.hips, hid: HH.hid || '', st: S.state, run: RN.arms ? 1 : 0, src: PH.src, win: VIEW.cv ? 1 : 0 }, x) }; MS.log.push(e); if (MS.log.length > 12) MS.log.shift(); if (MS.cb) try { MS.cb({ why, fix, t: e.t }); } catch (q) { console.error(q); } if (!VIEW.cv && S.state === 'live' && t - (MS.said || 0) > 3500) { MS.said = t; toastB(why + ' ' + fix); } }
   const picRate = () => { const a = MS.pics; return a.length > 3 ? Math.round((a.length - 1) / (a[a.length - 1] - a[0]) * 1000) : 0; };
   B.misses = () => MS.log.slice(); B.missText = () => { const C = B.cfg.th || {}; return 'Missed throws, ' + new Date().toLocaleString() + '. Needs: arm ' + Math.round(C.extT || 145) + ' deg, reach ' + (C.reachT || 0.25).toFixed(2) + ', hand ' + B.cfg.hand + (B.vid ? ', camera ' + B.vid.videoWidth + 'x' + B.vid.videoHeight : '') + '\n' + (MS.log.map((e, i) => (i + 1) + '. ' + new Date(e.t).toLocaleTimeString() + ' ' + e.why + ' [' + Object.keys(e.x).map(k => k + ' ' + (typeof e.x[k] === 'number' ? +e.x[k].toFixed(2) : e.x[k])).join(', ') + ']').join('\n') || 'None yet.') + '\nEvery fast swing (' + SWG.length + '):\n' + (SWG.map((e, i) => (i + 1) + '. ' + new Date(e.t).toLocaleTimeString() + ' ' + e.what + ' [' + Object.keys(e.x).map(k => k + ' ' + e.x[k]).join(', ') + ']').join('\n') || 'None seen.'); };
   /* the arm clearly swung forward: if half a second later nobody has read it as anything, that is a miss */
-  function effort(f, t) { if (t - BU.last < 1800 || BU.pp || BU.on) { MS.ef = null; return; } /* the arm coming down after a throw that counted is not a miss */ const G = (TH.ring || []).filter(q => t - q.t < 420); if (!MS.ef) { if (G.length < 2 || f.vf < 1.1) return; let lo = G[0]; G.forEach(q => { if (q.fwd < lo.fwd) lo = q; }); if (f.fwd - lo.fwd > 0.24 && f.up > -0.22 && !RN.arms) MS.ef = { t, lo, hi: f, n: G.length }; return; } const e = MS.ef; if (f.fwd > e.hi.fwd) e.hi = f; e.v = Math.max(e.v || 0, f.v2 || 0); if (t - e.t > 240 && thLive() && MS.read < e.t - 450 && BU.rdy && !BU.spent && e.v > 1.6 && e.hi.ext > 112 && e.hi.up > -0.12 && e.hi.fwd - e.lo.fwd > 0.24) { MS.ef = null; const s0 = e.hi; throwOut(s0, { a: e.lo, usual: 1 }, BU.ring, t, 'arm went out, not sure how hard'); return; } /* Zach, Dec 22: "there should never be a time where I'm throwing my arms out and nothing registers" */ if (t - e.t < 520) return; MS.ef = null; if (MS.read > e.t - 450) return;
+  function effort(f, t) { if (t - BU.last < 1800 || BU.pp || BU.on) { MS.ef = null; return; } /* the arm coming down after a throw that counted is not a miss */ const G = (TH.ring || []).filter(q => t - q.t < 420); if (!MS.ef) { if (G.length < 2 || f.vf < 1.1) return; let lo = G[0]; G.forEach(q => { if (q.fwd < lo.fwd) lo = q; }); if (f.fwd - lo.fwd > 0.24 && f.up > -0.22 && !RN.arms) MS.ef = { t, lo, hi: f, n: G.length }; return; } const e = MS.ef; if (f.fwd > e.hi.fwd) e.hi = f; e.v = Math.max(e.v || 0, f.v2 || 0); if (t - e.t > 240 && thLive() && MS.read < e.t - 450 && BU.rdy && !BU.spent && e.v > 1.6 && e.hi.ext > 112 && e.hi.up > -0.12 && e.hi.fwd - e.lo.fwd > 0.24) { MS.ef = null; const s0 = e.hi; throwOut(s0, { a: e.lo, usual: 1 }, BU.ring, t, 'arm went out, not sure how hard'); return; } /* */ if (t - e.t < 520) return; MS.ef = null; if (MS.read > e.t - 450) return;
     const n = picRate(); if (n && n < 13) { const dark = B.fps && B.fps < 20; missNote(dark ? 'Your camera only gave ' + B.fps + ' pictures a second, too few to see a throw.' : 'I could only read your body ' + n + ' times a second, too few to see a throw.', dark ? 'Add light in front of you.' : 'Close other tabs and apps, or turn graphics down.', {}); } else if (e.lo.ext >= 140) missNote('I missed that swing.', 'It is saved, so I can learn from it.', { load: e.lo.ext }); else if (e.lo.up < -0.1) missNote('I missed that swing.', 'It is saved, so I can learn from it.', { up: e.lo.up }); else missNote('I missed that swing.', 'It is saved, so I can learn from it.', { fwd: e.lo.fwd, up: e.lo.up, load: e.lo.ext, n: e.n }); }
   /* a full arm swing while nothing is waiting for one: say what is in the way */
   function idleThrow(s) { const th = B.cfg.th && B.cfg.th.done, C = TC(); if (!isThrow(s, C)) return; const type = th ? typeFor(s) : classify(s), ev = { kind: type, name: KN[type] || type, yd: th ? Math.round(pitchFor(s, 0)) : null }; if (VIEW.cv) { if (window.SETUP && SETUP.threw) { let r = false; try { r = SETUP.threw(ev); } catch (e) { console.error(e); } if (r) return; } missNote('That was a good throw, but this screen was not waiting for one.', 'Say next or redo first.', { kind: type }); return; }
     if (S.state !== 'live' || S.crossed || S.rbCarry || S.phase !== 'pre') { if (S.phase === 'air' && RG.on) missNote('The last ball was still in the air.', 'Throw again when it lands.', {}); return; } if (B.hold || S.paused) missNote('The game is paused.', 'Say go first.', {}); else if (!th) missNote('I don\u2019t know your arm yet.', 'Open Camera and do the practice throws.', {}); else if (!B.cfg.throws) missNote('Throwing with your arm is switched off.', 'Turn it on in Camera.', {}); }
-  /* ---- Camera height and laptop angle (Zach, Dec 22: "you should calibrate based on camera height and laptop angle too"). The body points come in the camera's own axes, so a low
+  /* ---- Camera height and laptop angle. The body points come in the camera's own axes, so a low
      laptop looking up at him turns part of "forward" into "up". While he stands calm, the line from his hips to his shoulders says how far off level the camera sees him;
      every arm read is turned back by that much, so a throw is the same throw from any height ---- */
   const LV0 = { q: [], p: 0, src: '', t: 0, told: 0 }; B.LEVEL = LV0;
@@ -799,7 +796,7 @@
     const z = (W[11].z + W[12].z - W[23].z - W[24].z) / 2, y = -(W[11].y + W[12].y - W[23].y - W[24].y) / 2; if (!(y > 0.15)) return; const see = [23, 24].every(i => inPic(L[i])); LV0.q.push([t, Math.atan2(z, y) / D2R * (see ? 1 : 0.6)]); while (LV0.q.length > 50 || t - LV0.q[0][0] > 6000) LV0.q.shift(); if (LV0.q.length < 8) return;
     const v = LV0.q.map(q => q[1]).sort((a, b) => a - b), m = cl(v[v.length >> 1], -45, 45), d = m - LV0.p; LV0.p += Math.abs(d) > 6 ? d * 0.35 : d * 0.06; if (t - LV0.t > 3000 && LV0.q.length > 30) { LV0.t = t; const o = (B.cfg.lvl = B.cfg.lvl || {}), was = o[PH.src]; if (was == null || Math.abs(was - LV0.p) > 1.5) { o[PH.src] = +LV0.p.toFixed(1); save(); }
       const C = B.cfg.th; if (C && C.done && C.lvl != null && Math.abs(C.lvl - LV0.p) > 9 && Math.abs(LV0.told - LV0.p) > 9) { LV0.told = LV0.p; toastB('Your camera is at a different height or angle than before. I adjusted for it.'); } } }
-  /* ---- How high the camera sits off the floor (Zach, Dec 22: "you should be able to tell how high you are off the floor"). As you step nearer and farther, your shoulders and hips slide
+  /* ---- How high the camera sits off the floor. As you step nearer and farther, your shoulders and hips slide
      up or down the picture. For each tilt the camera could have, every place you stood gives a camera height, and only at the right tilt do they all agree. So it needs no
      lean, no feet and no set distance, only that you have stood both nearer and farther. An ordinary adult
      height unless he gives his own (BODY.tall(meters)), which stays on this computer. Until it is sure it says nothing, and the arm is leveled by your body alone ---- */
@@ -813,7 +810,7 @@
     if (best.h < -0.15 || best.h > 2.4 || Math.abs(best.g) > 43) { B.place = null; return; } PL.fit = { th: best.g * D2R, h: best.h }; B.place = { floor: Math.max(0, best.h), away: at(best.g * D2R, y, y2)[1], tilt: best.g, sure: far > 1.3 && P.length > 3 && best.e < 0.004 ? 1 : 0 }; }
   B.tall = m => { if (m != null) { B.cfg.tall = m > 1.2 && m < 2.3 ? m : undefined; save(); } return B.cfg.tall || null; };
   function levelOut(W) { const a = LV0.p * D2R; if (Math.abs(LV0.p) < 1) return W; const c = Math.cos(a), n = Math.sin(a); return W.map(q => q && { x: q.x, y: q.y * c - q.z * n, z: q.z * c + q.y * n, visibility: q.visibility }); }
-  /* ---- Ready, then any fast swing (Zach, Dec 22: "it should be looking for a throw when I'm raising my hand up instead of holding the ball down"). The hand up near his shoulder or
+  /* ---- Ready, then any fast swing. The hand up near his shoulder or
      higher = a throw is coming; for a sidearm, the hand out to the side. Judged in the picture against his own shoulders, so depth and camera height can't break it. It stays
      ready while the hand is hidden or out of the picture, and ends only when the hand is clearly down. From ready, any fast swing of that arm is a throw: elbow and hand, in
      the picture or in depth, whichever saw it better ---- */
@@ -821,7 +818,7 @@
   function swingLog(b, what) { const r = v => +(+v || 0).toFixed(2); SWG.push({ t: Date.now(), what, x: { peak: r(b.pk), wpeak: r(b.wk), fwd: r(b.dF), ext0: Math.round(b.a.ext), ext: Math.round(b.xe), up0: r(b.a.pu), up1: r(b.e.pu), lvl: Math.round(LV0.p), fps: picRate(), hid: HH.hid || '', st: TH.st, src: PH.src } }); if (SWG.length > 25) SWG.shift(); }
   B.swings = () => SWG.slice(); B.ready = () => BU.rdy;
   function readyShow() { const on = BU.rdy && !B.couch && (RG.on && !B.fieldRun || !!TH.cal || VIEW.cv && MT.on), k = on ? 1 : 0; if (k === BU.sh) return; BU.sh = k; let e = document.getElementById('bodyReady'); if (!e) { e = document.createElement('div'); e.id = 'bodyReady'; e.setAttribute('aria-hidden', 'true'); e.textContent = 'READY'; e.style.cssText = 'position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);z-index:99999;pointer-events:none;padding:6px 26px 8px;border-radius:12px;background:rgba(18,92,48,.92);color:#fff;font:800 clamp(30px,5vw,64px)/1.05 system-ui,sans-serif;letter-spacing:.06em'; document.body.appendChild(e); } e.style.display = on ? 'block' : 'none'; }
-  /* the aim is where he looked before he wound up (Zach, Dec 22: "I'm aiming, try to throw and it switches where I'm aiming"). Winding up turns the shoulders and takes the head along, and the arm
+  /* the aim is where he looked before he wound up. Winding up turns the shoulders and takes the head along, and the arm
      can cross his face. So the moment the shoulders load, the view goes back to the last look before that and stays until the ball is gone. Holding the ball up and looking around never
      locks it. A load that stops lets go by itself after a moment, gently */
   const back = (a, b) => ((((a - b) % 360) + 540) % 360 - 180) * (B.cfg.hand !== 'L' ? 1 : -1); /* degrees b was turned further back than a */
@@ -844,15 +841,15 @@
     if (!LOCK.on) { if (!(r > 70 && d > 8 && !BU.spent && t - BU.last > 500)) LOCK.c = 0; else { LOCK.c = LOCK.c || t; if (t - LOCK.c > 45 || d > 16) /* one shaky look is not a windup */ { LOCK.on = true; LOCK.t = LOCK.m = t; LOCK.s = loadStart(G, t); LOCK.h = lookFrom(LOCK.s, G, t); LOCK.c = 0; } } return; }
     if (!BU.on) LOCK.h = lookFrom(LOCK.s, G, t);
     if (r > 70 || BU.on || BU.rdy && r < -70) LOCK.m = t; if (t - LOCK.m > (BU.rdy ? 450 : 250) || t - LOCK.t > 1500 || BU.spent && t - BU.last > 450) { LOCK.on = false; B.soft = performance.now() + 600; } }
-  /* throw, or not yet? Everything he does counts together and nothing alone can stop a throw (Zach, Dec 22: "you need to look at all the joints together, everything's situational"): how straight the arm is, how much it has
+  /* throw, or not yet? Everything he does counts together and nothing alone can stop a throw: how straight the arm is, how much it has
      opened from its most bent, how high or how far out the hand has gone, and how fast. Each one slides instead of being a line to cross, so a very high, fast hand makes up for a bent elbow. About 4.5 is an ordinary
      throw, 3.5 one with the elbow still bent, a pump fake stops at 2 to 3, holding the ball or walking around stays under 2. A hand the camera can't see is unknown, so the rest speaks for it */
   function throwScore(f, c, v, t) { const straight = cl((f.ext - 105) / 30, -0.6, 1.2), opened = cl((f.ext - c.mn - 10) / 30, -0.5, 1.2) * (t - c.mt < 1000 ? 1 : 0.5), went = cl(Math.max(f.pu / 0.3, f.fwd / 0.45, f.fwd > c.a.fwd + 0.1 ? Math.abs(f.pl) / 0.4 : 0), -0.5, 1.3), quick = cl((v - 1) / 1.5, -0.5, 1.3), fell = f.seen && v < 6.5 ? cl((Math.max(...BU.ring.filter(g => g.seen && f.t - g.t < 300).map(g => g.pu), f.pu) - f.pu - 0.08) / 0.2, 0, 1.6) + 0.9 * cl((-0.08 - f.pu) / 0.12, 0, 1) * (1 - cl(Math.abs(f.pl) / 0.4, 0, 1)) : 0, low = fell * cl((0.32 - f.fwd) / 0.14, 0, 1); /* the arm also goes straight on its way down to his side. Going down, or hanging low, and not out speaks against a throw */ return f.seen ? straight + opened + went + quick - low - (BU.up === false ? 1.6 : 0) : (straight * 0.5 + opened * 0.5 + went + quick) * 4 / 3 - (BU.up === false && f.up < -0.15 ? 1.6 : 0); }
   /* with both cameras on the arm: how straight it got since t0. A throw goes nearly straight, a pump fake stays bent; with the hand kept low (sidearm) a throw stays more bent too. null = one camera can't tell */
-  function armBoth(G, t0) { const V = G.filter(g => g.t >= t0 && g.ea != null); if (V.length < 2) return null; const h = Math.max(...G.filter(g => g.t >= t0).map(g => g.pu)); return Math.max(...V.map(g => g.ea)) - (h > 0.28 ? 138 : 126); }
+  function armBoth(G, t0) { const V = G.filter(g => g.t >= t0 && g.ea != null); if (V.length < 2) return null; const h = Math.max(...G.filter(g => g.t >= t0).map(g => g.pu)); return Math.max(...V.map(g => g.ea)) - (h > 0.28 ? BENT.hi : BENT.lo); }
   function burstFeed(f, Wd, L, t) { f.ea = TC2.ea; const r = B.cfg.hand !== 'L', q = L[r ? 12 : 11], e = L[r ? 14 : 13], w = L[r ? 16 : 15], sc = Math.max(0.03, NB.sw || 0.1) / 0.36, X = 4 / 3; /* picture lengths in meters, from his own shoulder width */
     const seen = !!w && HH.hid === false; f.pu = seen ? (q.y - w.y) / sc : f.up; f.pl = seen ? (w.x - q.x) * X / sc : f.lat; f.eu = (q.y - e.y) / sc; f.el = (e.x - q.x) * X / sc; f.ef = Wd[r ? 12 : 11].z - Wd[r ? 14 : 13].z; f.seen = seen; const G = BU.ring; f.v1 = G.length ? G[G.length - 1].v2 || 0 : 0; if (G.length && t - G[G.length - 1].t > 400) { G.length = 0; BU.on = null; }
-    /* the arm is a blur when it really whips, and the body reader then draws it hanging by his waist from one picture to the next (Zach, Dec 22, a clip: "this went straight to the floor").
+    /* the arm is a blur when it really whips, and the body reader then draws it hanging by his waist from one picture to the next.
        No arm moves that fast. Those pictures are left out: if it was coming through, the ball went where the arm was last really seen; if he was only holding it up, nothing happened */
     { const g = G[G.length - 1]; if (g && !f.lost && g.pu > 0.15 && f.pu < g.pu - 0.35 && (f.pu - g.pu) / Math.max(0.001, (t - g.t) / 1000) < -6.5 && t - g.t < 260) { BU.lt = BU.lt || t; const v = Math.max(0, ...G.filter(q => t - q.t < 300).map(q => q.v2 || 0)), lo = Math.min(...G.filter(q => t - q.t < 900).map(q => q.ext)); if (BU.rdy && !BU.spent && v > 1.5 && (g.ext > lo + 15 || g.pu > 0.35)) { const c = BU.cy || { a: G[0] }; throwOut(g, { a: c.a, t0: g.t, lost: 1 }, G, t, 'read before the blur'); BU.lt = 0; } else if (t - BU.lt > 250) { BU.lt = 0; G.length = 0; G.push(f); } return; } BU.lt = 0; }
     G.push(f); while (t - G[0].t > 1600) G.shift();
@@ -861,7 +858,7 @@
     { const up = f.pu > -0.13 || f.up > -0.08, side = Math.abs(f.pl) > 0.33 && f.pu > -0.38 && f.fwd < 0.12, down = f.pu < -0.26 && f.up < -0.2 && !side; { const dn = f.pu < -0.15 && f.up < -0.05 || t - BU.last > 700 && f.ext < 118 && f.v1 < 1.8 && f.fwd < 0.42; if (!dn) BU.bk = 0; else BU.bk = BU.bk || t; } const lo1 = t - BU.last > 450 && f.pu < -0.2 && G.length > 1 && G[G.length - 2].pu < 0.25; /* back at the chest and on its way down in the look before too: one look is enough, a slow camera may never give a second */ if (BU.spent && t - BU.last > 250 && BU.bk && (t - BU.bk > 70 || lo1)) { BU.spent = false; BU.cy = null; } /* one swing, one throw: the arm has to come back to the chest, or be held bent again, before the next. Bringing it down is never another one */ if (!BU.spent && (up || side || HH.hid === 'top' || !seen && e.y < 0.9 && w.y < 0.9)) { BU.dn = 0; if (!BU.rdy) { BU.rdy = true; BU.rt = t; } BU.sd = side && !up; } else if (BU.rdy && !BU.on && t - BU.last > 300) { if (HH.hid !== false && !BU.dn) BU.dn = t + 1200; else if (down) { BU.dn = BU.dn || t; if (t - BU.dn > 220) { BU.rdy = false; BU.cy = null; } } } readyShow(); }
     lockFeed(f, G, t);
     let p = null; for (let i = G.length - 2; i >= 0; i--) if (t - G[i].t >= 50) { p = G[i]; break; } if (!p) return; const dt = (t - p.t) / 1000, ok = seen && p.seen; f.w3 = Math.hypot(f.fwd - p.fwd, f.up - p.up, f.lat - p.lat) / dt; const pv = ok ? Math.hypot(f.pu - p.pu, f.pl - p.pl) / dt : Math.hypot(f.eu - p.eu, f.el - p.el) / dt * 1.6; f.v2 = Math.max(f.w3, pv);
-    /* hand and elbow both out of the picture: the shoulders and chest carry it (Zach, Dec 22: "I shouldn't be penalized if I leave the screen, other joints can help") */ const gone = !seen && !e.ph && (e.visibility != null && e.visibility < 0.4 || e.y < 0 || Math.abs(e.x - 0.5) > 0.5 * xk), opn = (((f.sh - p.sh) % 360 + 540) % 360 - 180) * (r ? 1 : -1) / dt; f.gone = gone; if (gone) f.v2 = Math.max(0, opn) * D2R * 0.62;
+    /* hand and elbow both out of the picture: the shoulders and chest carry it */ const gone = !seen && !e.ph && (e.visibility != null && e.visibility < 0.4 || e.y < 0 || Math.abs(e.x - 0.5) > 0.5 * xk), opn = (((f.sh - p.sh) % 360 + 540) % 360 - 180) * (r ? 1 : -1) / dt; f.gone = gone; if (gone) f.v2 = Math.max(0, opn) * D2R * 0.62;
     /* going up, or back, with the elbow staying bent is loading the arm, not throwing it */
     const dF = (f.fwd - p.fwd) / dt, dX = (f.ext - p.ext) / dt, dU = (f.pu - p.pu) / dt, load = dX < 120 && (dU > 0.5 && dF < 1 || dF < -0.6), go = gone ? opn > 150 : !load && (dF > 0.8 || dX > 150 || dU < -1 || (f.ef - p.ef) / dt > 0.7);
     if (BU.spent) { BU.on = null; BU.pp = null; return; }
@@ -874,18 +871,18 @@
     else { const b = BU.on; b.e = f; b.n++; if (!seen) b.hn++; b.eg = Math.max(b.eg || 0, f.ef - (b.a.ef == null ? f.ef : b.a.ef)); b.tw = Math.abs(((f.sh - b.a.sh) % 360 + 540) % 360 - 180); if (gone) b.gone = 1; if (f.v2 > b.pk) b.pk = f.v2; b.wk = Math.max(b.wk, f.w3); b.xe = Math.max(b.xe, f.ext); if (f.fwd >= b.top) b.hp = f.pu; b.top = Math.max(b.top, f.fwd); b.tp = Math.max(b.tp, f.pu); b.dF = b.top - b.a.fwd; if (!BU.sf && b.pk > 1.6 && b.tp > 0.05 && (b.dF > 0.08 || b.xe > b.a.ext + 12)) { BU.sf = 1; fakeShow(); }
       if (!(f.v2 > Math.max(0.9, b.pk * 0.45) && t - b.t0 < 450)) { BU.on = null; const blind = b.hn > b.n / 2, thr = b.gone ? Math.max(...G.filter(g => t - g.t < 700).map(g => (((f.sh - g.sh) % 360 + 540) % 360 - 180) * (r ? 1 : -1))) > 30 && b.hn > 1 : b.pk > 1.6 && (b.dF > 0.28 && b.xe > 98 || blind && b.eg > 0.1 || b.xe > 115 && b.pk > 3 && b.dF > 0.12 && b.a.pu > -0.05), fake = b.pk > 1.6 && b.tp > 0.05 && t - (BU.fk || -1e9) > 350 && t - BU.last > 900 && BU.up !== false /* the arm coming down after a throw is no fake, nor is just lowering the ball */ && !(b.hp < b.a.pu - 0.3) && (b.dF > 0.08 || b.tw > 25); b.x = f;
         if (thr && b.gone) { throwOut(f, { a: b.a, gone: 1, pk: b.pk }, G, t, 'read from your shoulders'); return; } if (thr || fake || askF && b.pk > 1.4) { if (!BU.pp || !BU.pp.thr || thr) BU.pp = { b, thr, t, top: b.top, tp: b.tp, x: f }; } else swingLog(b, b.pk < 1.6 ? 'too slow' : 'barely moved'); } }
-    /* the arm swung but never went straight. Coming back = a pump fake (Zach, Dec 22: "my pump fakes my arm doesn't extend out"); on down and through, or staying out there = a throw */
+    /* the arm swung but never went straight. Coming back = a pump fake; on down and through, or staying out there = a throw */
     const P = BU.pp; if (P) { if (P.up == null || f.pu > P.up + 0.005) { P.up = f.pu; P.ut = t; } if (P.xm == null || f.ext > P.xm + 1) { P.xm = f.ext; P.xt = t; } P.top = Math.max(P.top, f.fwd); P.tp = Math.max(P.tp, f.pu); const fell = P.tp - f.pu, back = (P.top - f.fwd) / Math.max(0.12, P.b.dF), blind = P.b.hn > P.b.n / 2; let k = null;
       const S = P.b.gone ? 9 : Math.max(...G.filter(g => g.t >= P.b.t0 - 60).map(g => g.sc || 0)); if (P.thr) k = blind ? t - P.t > 120 ? 'throw' : null : back > 0.4 && fell > -0.05 && fell < 0.16 ? 'fake' : fell > 0.2 && back < 0.6 || t - P.t > 200 ? 'throw' : back > 0.6 ? 'fake' : null; else k = (fell > 0.14 || back > 0.5 && fell > 0.05) && f.ext < 125 && !go ? 'fake' : t - P.t > (f.v2 < 0.6 ? 130 : askF ? 250 : 450) /* stopped and held there: no need to wait for it to come back */ ? askF || P.b.dF > 0.08 && P.tp > 0.05 ? 'fake' : 'none' : null;
       const both = P.b.gone || blind ? null : armBoth(G, P.b.t0 - 60); if (k === 'throw' && both != null && both < 0) k = t - P.ut < 100 ? null : 'fake'; else if (k === 'fake' && both != null && both > 8 && P.tp > 0.28 && !askF) k = 'throw';
       const thru = !blind && !askF && fell > 0.32 && back < 0.25 && P.b.dF > 0.32 && P.tp > 0.15 && S > 2.6 && t - P.t < 320 && (P.b.xe > 112 || (() => { const Z = G.filter(g => g.seen && g.t >= P.b.t0 - 40); return Z.some((g, i) => i && g.t - Z[i - 1].t > 110); })()) /* only when the arm was nearly straight or pictures are really missing: an arm seen bent all the way is a fake, even when the hand drops */; /* a long swing whose straight part was lost in the blur: the hand went on down and through, still out in front. A fake is pulled back */ if (thru && !(both != null && both < 0)) k = 'throw'; if (k === 'fake' && (t - P.ut < 100 || t - P.xt < 60 && f.ext > 110) && t - P.t < 600) k = null; /* the hand is still going up, or the elbow is still opening: a slow or deep throw looks like a fake at that point, so it is not called until his arm is done */ if (k !== 'fake') P.fk = 0; else { P.fk = P.fk || t; if (t - P.fk < 80) k = null; } /* one shaky picture is not a hand coming back */ const bar = thru ? 0 : 2.6 + 0.8 * cl((TC().extT - 112) / 18, 0, 1); /* someone whose own practice throws leave with a bent elbow needs less of an arm to call it a throw than someone who throws with a straight one */ if (k === 'throw' && !blind && !P.b.gone && S < bar) k = BU.up === false ? 'none' : 'fake'; else if (k === 'fake' && !(both != null && both < 0) && S > Math.max(3.2, bar) && (P.tp > 0.32 || P.top > 0.5) && !askF) k = 'throw'; /* all the way up or out and everything together said throw: pulling the hand back after doesn't undo it */ if (k === 'throw') throwOut(blind ? P.x : G.filter(g => g.t >= P.b.t0 - 60 && g.t <= P.x.t).reduce((a, g) => (g.sc || 0) > (a.sc || 0) ? g : a, P.x) /* measured where the arm was furthest into the throw, like every other throw */, { a: P.b.a, pk: P.b.pk }, G, t, 'read, arm bent'); else if (k) { BU.pp = null; if (k === 'fake') { swingLog(P.b, 'pump fake'); BU.fk = t; /* a real throw may follow right after a fake */ const s = swingStroke(P.x, { a: P.b.a }, G); s.fake = true; s.ext = P.b.xe; s.top = P.tp; LOCK.on = false; B.soft = 0; /* the fake is over: his head is free at once, and the next throw takes a fresh look */ onStroke(s); } else swingLog(P.b, 'stopped, arm bent'); } } }
-  /* live, in steps (Zach, Dec 22: "his arm's up, okay, get ready for a pump fake ... my arm extends out further than the pump fake, then yeah, that's a release"). Hand up = ready. The arm starts forward =
+  /* live, in steps. Hand up = ready. The arm starts forward =
      the fake is already showing. It goes on out = the same motion becomes the throw. It comes back = it was the fake, and the defense reacts to it */
   function fakeShow() { if (!thLive() || S.phase !== 'pre' || S.pending || isOff('pump')) return; S.pumpT = S.t; BU.ft = S.t; const e = document.getElementById('crosshair'); if (e) { e.classList.remove('pump'); void e.offsetWidth; e.classList.add('pump'); } }
   function throwOut(x, c, G, t, what) { if (BU.ft != null) { if (S.pumpT === BU.ft) S.pumpT = -9; BU.ft = null; } const s = swingStroke(x, c, G); if (c.usual) s.usual = 1; s.vt = c.t0 || x.t; { const t1 = loadStart(G, x.t), old = LOCK.on && t1 < LOCK.s + 200, t0 = old ? LOCK.t : t1; s.look = lookFrom(old ? LOCK.s : t1, G, x.t); s.lookUp = lookUp(t0); } { let p = -9, e = -9; G.forEach(g => { if (g.t >= x.t - 350 && g.t <= x.t + 1) { if (g.pu > p) p = g.pu; if (g.eu > e) e = g.eu; } }); if (e > -9 && t - (HH.tt || -1e9) < 350) p = Math.max(p, e + 0.28); /* the hand left the top of the picture, so it was at least a forearm over the elbow */ if (p > -9 && e > -9) { s.pt = p; s.et = e; } } /* the highest your hand and elbow got */ swingLog({ pk: s.spd, wk: s.peak, dF: x.fwd - c.a.fwd, a: c.a, xe: x.ext, e: x }, what); BU.last = c.gone || c.lost ? t + 300 : t; BU.rdy = false; BU.spent = true; BU.up = false; BU.lo = BU.lf = 9; BU.on = BU.pp = BU.cy = null; TH.st = 'idle'; TH.fr = []; readyShow(); onStroke(s); }
   /* the numbers of a throw, all taken where the arm goes straight. Speed: the fastest eighth of a second of the hand, picture and depth together, so one shaky picture hardly counts. Direction: how far out to the
      side of his shoulder the straight arm points, over an arm's length, so it stays calm when depth is poor. Height: how high the hand let go */
-  /* the whole arm says how far (Zach, Dec 22: "how fast did he throw, his hand moved really fast, where was his elbow, shoulders, all that"): how fast the upper arm swings round, the elbow, the
+  /* the whole arm says how far: how fast the upper arm swings round, the elbow, the
      hand and the forearm move, how fast the shoulders open and how far they were wound up. No single one decides. What was lost in a blur hardly counts, and the shoulders carry it */
   function armCues(G, t1) { const F = G.filter(g => g.e3 && g.t <= t1 + 1 && g.t >= t1 - 1000), o = {}; if (F.length < 4) return null; const hyp = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), dir = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, d180 = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
     const se = [0], sh = [0]; for (let i = 1; i < F.length; i++) { const a = F[i - 1], b = F[i], dt = (b.t - a.t) / 1000; se.push(se[i - 1] + (Math.hypot(b.el - a.el, b.eu - a.eu) > 0.1 + 4 * dt ? 1 : 0)); sh.push(sh[i - 1] + (a.seen !== b.seen || Math.hypot(b.pl - a.pl, b.pu - a.pu) > 0.16 + 6 * dt ? 1 : 0)); } /* faster than any arm = lost in the blur */
@@ -927,8 +924,7 @@
     TH.fr.push(f);
     TH.pv = Math.max(TH.pv, f.vf); if (f.vf < Math.max(0.3, TH.pv * 0.35) || t - TH.t0 > 650) /* the hand has slowed to a third: the ball is out, read it now */ { const s = strokeOf(TH.fr); TH.st = 'idle'; TH.fr = []; if (s) onStroke(s); }
   }
-  /* the moment he lets go: where the hand moves fastest toward the target, not where it ends up. Height there, and which way the hand was heading (Zach, Dec 22: "a high
-     throw can happen even if I bring my hand down further than usual") */
+  /* the moment he lets go: where the hand moves fastest toward the target, not where it ends up. Height there, and which way the hand was heading */
   function relAt(fr) { let k = 1, v = -1; for (let i = 1; i < fr.length; i++) if ((fr[i].vf || 0) > v) { v = fr[i].vf || 0; k = i; } const a = fr[Math.max(0, k - 1)], b = fr[Math.min(fr.length - 1, k + 1)], df = Math.max(0.03, b.fwd - a.fwd); return { hu: fr[k].up, he: fr[k].eUp, la: cl(Math.atan2(b.up - a.up, df) / D2R, -70, 70) }; }
   /* how high: each clue says how far this throw is from his usual one, in the same degrees his map was made with, and the middle of the votes wins, so one odd clue (a hand
      that finishes low) can't flatten a throw the others call high. Before four throws there is no usual yet, and it goes by the arm as before */
@@ -958,7 +954,7 @@
   const bodyAim = s => { const C = TC(); return C.v2 && s.sh2 != null ? aimW(s, C.aw == null ? 0.5 : C.aw) : 0.5 * s.sh + 0.5 * s.arm; };
   /* how much of his direction to read from the shoulders and how much from the arm: the mix that puts his own straight throws, soft, hard, short and deep, closest together compared with how far apart his left and right ones are. Half and half unless his throws clearly say otherwise */
   function aimMix(st, l, r) { let best = 0.5, bv = 1e9; if (st.length < 5 || l.length < 2 || r.length < 2) return 0.5; for (let w = 0; w < 1.01; w += 0.1) { const v = st.map(s => aimW(s, w)), m = mean(v), sd = Math.sqrt(mean(v.map(x => (x - m) ** 2))), gap = Math.abs(mean(l.map(s => aimW(s, w))) - mean(r.map(s => aimW(s, w)))); if (gap < 4) continue; const q = (sd + 0.5) / gap * (1 + 0.4 * Math.abs(w - 0.5)); if (q < bv) { bv = q; best = +w.toFixed(1); } } return best; }
-  /* arm care (Zach OK'd Dec 21): counts today's throws; a hard one is bullet speed. A reminder at 30 hard ones and every 15 after that */
+  /* arm care: counts today's throws; a hard one is bullet speed. A reminder at 30 hard ones and every 15 after that */
   function armCount(s) { const C = TC(), day = new Date().toDateString(), A = B.cfg.arm && B.cfg.arm.day === day ? B.cfg.arm : B.cfg.arm = { day, all: 0, hard: 0 }; if (!isThrow(s, C)) return; A.all++; if (s.peak >= cuts(C)[1]) { A.hard++; if (A.hard >= 30 && (A.hard - 30) % 15 === 0) toastB(A.hard + ' hard throws today. Give your arm a few minutes, and stop if your shoulder or elbow hurts.'); } save(); }
   const afWords = () => { const N = (B.cfg.af || []).slice(-10); return N.length < 3 ? '' : N.filter(x => x.ok && !x.me).length + ' of your last ' + N.length + ' throws went where you meant.'; }; const armWords = () => { const A = B.cfg.arm && B.cfg.arm.day === new Date().toDateString() ? B.cfg.arm : { all: 0, hard: 0 }; return 'Today: ' + A.all + ' throw' + (A.all === 1 ? '' : 's') + ', ' + A.hard + ' hard.'; };
   B.armWords = armWords;
@@ -966,7 +962,7 @@
     if (TH.cal) { calStroke(s); return; }
     if (MT.on) { mtStroke(s); return; }
     if (!thLive() && !B.testTh) { idleThrow(s); return; } const C = B.cfg.th; if (!C || !C.done) return; const now = performance.now(); if (now - TH.last < (TH.call === 'pump' ? s.fake ? 350 : 0 : 450)) return; if (RG.on && S.phase === 'air' && S.ball && S.drill === 'open' && !s.fake) rgLand(); if (S.phase !== 'pre' && !B.testTh) return;
-    /* a bent elbow alone never makes it a pump fake: an arm coming at the camera looks bent, and a hidden hand is only a guess (Zach's real throw read 102 degrees). On the
+    /* a bent elbow alone never makes it a pump fake: an arm coming at the camera looks bent, and a hidden hand is only a guess. On the
        practice field any real swing counts and teaches where HIS arm finishes. In a play, an unclear one waits up to a quarter second: the hand that comes back is a fake,
        the hand that goes on down and through is a throw */
     if (B.RG && B.RG.on && !B.fieldRun && !s.fake /* a pump fake is a fake here too */ && (isThrow(s, C) || s.peak > 1.8 && (s.ext > 95 || s.peak > 3) /* bringing the ball down to your chest is not a throw */ && s.reach >= Math.min(0.12, C.reachT * 0.5))) { finLearn(s, C); TH.last = now; TH.call = 'throw'; bodyThrow(s); return; }
@@ -979,26 +975,26 @@
     if (thr) { TH.last = now; bodyThrow(s); }
     else if (s.sw || s.reach >= Math.min(0.08, C.reachT * 0.5)) { if (s.peak > 1.5 && !s.sw) missNote('I read that as a pump fake: ' + 'your arm went part of the way and came back.', 'Let your arm go all the way through.', { ext: s.ext, reach: s.reach, est: s.est ? 1 : 0 }); if (isOff('pump')) return; TH.last = now; const n = S.pumps, sf = BU.ft; if (sf != null) S.pumpT = -9; pumpFake(); if (sf != null) { S.pumpT = sf; BU.ft = null; } /* it has been showing since the arm started forward */ if (S.pumps > n) { B.did = 'Pump fake (your arm)'; uiStrip(); } } }
     /* before a practice round the move test starts from typical numbers and learns yours */
-  /* round numbers for any arm, until the practice throws or his answers on the field say better: an easy toss moves the hand about 2.4 m/s and lands short, 3.5 m/s with a full turn of the shoulders goes deep, and harder than that reaches the longest ball his quarterback has */
-  const DISTC = () => ({ spd: { a: 2.4, b: 3.3, w: 0.2 }, wd: { a: 40, b: 85, w: 0.4 }, so: { a: 120, b: 300, w: 0.4 }, ln: { a: LEAN.a, b: LEAN.b, w: 0.5 }, tl: { a: 0, b: 1, w: 0 }, loft: { a: 0, b: 1, w: 0 }, off: 0, r: 0.91 });
+  /* plain numbers for anyone, not measured on anybody: hand 2 to 4 m/s, shoulders turned 30 to 90 degrees, opening at a quarter to a whole turn a second, leaning back up to 20 degrees. Each counts the same */
+  const DISTC = () => ({ spd: { a: 2, b: 4, w: 0.25 }, wd: { a: 30, b: 90, w: 0.25 }, so: { a: 90, b: 360, w: 0.25 }, ln: { a: LEAN.a, b: LEAN.b, w: 0.25 }, tl: { a: 0, b: 1, w: 0 }, loft: { a: 0, b: 1, w: 0 }, off: 0, r: 0.91 });
   const DEFC = () => ({ extT: 126, reachT: 0.12, y0: 0, yk: 1.3, ax0: 0, l0: -12, l1: 20, pk: 3.3, side: -0.12, v2: true, v3: 1, aw: 0.5, dist: DISTC(), cent: { normal: [3.3, 0] } });
   /* maps made before the new throw reader were measured at the wrong moment of the throw (the turn, not the release), so they send the ball anywhere: start clean from the round numbers */
   { const C = B.cfg; if (!C.v3) { C.v3 = 1; if (C.th) { const on = C.th.done && !C.th.starter; ['th', 'thD', 'thPrev', 'thS', 'max', 'aims', 'us', 'af', 'afT', 'afHold', 'preOff'].forEach(k => delete C[k]); Object.values(C.spots || {}).forEach(p => { p.aim = p.aimPh = null; }); if (on) { C.th = Object.assign(DEFC(), { done: true, typical: 1, t: Date.now() }); setTimeout(() => { try { toastB('New throw reader. Do the practice throws once in Camera, so your distances are yours.'); } catch (e) {} }, 6000); } } else delete C.thD; save(); }
-    if (C.th && C.th.typical && C.th.dist) { const o = C.th.dist.off || 0; C.th.dist = Object.assign(DISTC(), { off: o }); } /* no practice round yet: always the newest typical distances */ }
+    if (C.th && C.th.typical && C.th.dist && !(C.th.dist.so && C.th.dist.ln)) { const o = C.th.dist.off || 0; C.th.dist = Object.assign(DISTC(), { off: o }); } /* a map without the shoulders and the lean is from an older reader: the plain one takes its place. Any other stays as this computer saved it */ }
   B.DEFC = DEFC;
   const TC = own => B.cfg.th && B.cfg.th.done ? B.cfg.th : B.cfg.thD || (own ? (B.cfg.thD = DEFC()) : DEFC());
   /* how far: 0 = your short throw, 1 = your deep one, from the arm's height or (once you save it in Throw spots) from the front shoulder's tilt */
-  /* how far, from his short and deep practice throws (Zach, Dec 22: "I thought the arm speed helps determine the throw"). Three things can carry it: how fast the
+  /* how far, from his short and deep practice throws. Three things can carry it: how fast the
      hand went, how far back the shoulders tilt, how high the arm points. Each counts by how clearly it told his own short throws from his deep ones, with speed
      first in line, so one release at every distance works: then only speed differs, and only speed decides. Hips and shoulders count through the speed they add */
   const DK = [['ln', 1, 2], ['spd', 1, 0.09], ['wd', 1, 6], ['so', 1, 25], ['tl', 0.6, 4], ['loft', 0.3, 5]];
   function distFit(sh, dp, bu) { if (sh.length < 2 || dp.length < 2) return null; const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); }, P = {}; let sum = 0;
     DK.forEach(([k, pr, fl]) => { const a = sh.map(s => s[k]), b = dp.map(s => s[k]), d = mean(b) - mean(a), n = Math.max((sd(a) + sd(b)) / 2 * 1.4, k === 'spd' ? fl * mean(b) : fl), z = d / n; const w = z >= 1.5 ? pr * Math.min(z, 6) ** 2 : 0; P[k] = { a: mean(a), b: mean(b), w }; sum += w; }); if (!sum) return null; DK.forEach(([k]) => { P[k].w = +(P[k].w / sum).toFixed(3); }); if (sh.concat(dp).some(s => s.ln == null)) delete P.ln; /* practised without the phone: the ordinary lean counts once it is there */ P.off = 0;
-    /* hips (Zach, Dec 22: "less hips in medium and short throws and more hips in long throws"): how fast the body turned, when his own deep throws clearly turn faster than his short ones. A clue, never a rule: it moves the read by 3 yards at most, so a deep ball without the hips still goes deep. bh = learned from the hips or, up close, the shoulders */
+    /* hips: how fast the body turned, when his own deep throws clearly turn faster than his short ones. A clue, never a rule: it moves the read by 3 yards at most, so a deep ball without the hips still goes deep. bh = learned from the hips or, up close, the shoulders */
     { const a = sh.map(s => s.hipV || 0), b = dp.map(s => s.hipV || 0), d = mean(b) - mean(a), z = d / Math.max((sd(a) + sd(b)) / 2 * 1.4, 45); if (z >= 1.5) P.turn = { a: Math.round(mean(a)), b: Math.round(mean(b)), w: +(0.25 * Math.min(z, 4) / 4).toFixed(3), bh: NB.hips !== false ? 1 : 0 }; }
     P.r = +mean((bu.length ? bu : dp).map(s => s.spd / Math.max(0.1, s.peak))).toFixed(3); if (bu.length) P.bu = { tl: mean(bu.map(s => s.tl)), loft: mean(bu.map(s => s.loft)) }; return P; }
   B.distFit = distFit;
-  const distFr = (s, P, noSpeed) => { let v = 0, w = 0, wf = null, sf = null, of = null; if (s.ln != null && !P.ln) P = Object.assign({ ln: { a: LEAN.a, b: LEAN.b, w: 0.5 } }, P); DK.forEach(([k]) => { const q = P[k]; if (!q || !q.w || s[k] == null || noSpeed && k === 'spd') return; let f = (s[k] - q.a) / (q.b - q.a); if (k === 'spd' && f > 1 && B.cfg.max && P.r) { const top = B.cfg.max.arm * P.r; f = 1 + 0.4 * (s.spd - q.b) / Math.max(0.12 * top, 0.95 * top - q.b); } else if (k === 'spd' && f > 1 && !B.cfg.max) f = Math.min(f, 2.2); /* harder than his deep throw: his hardest is the far end */ if (k === 'wd') wf = f; if (k === 'spd') sf = f; if (k === 'so') of = f; v += q.w * cl(f, -0.4, 2.2); w += q.w; }); let q = w ? v / w : 0.3; if (P.spd && P.spd.w && !noSpeed && s.spd != null) q = Math.max(q, 0.55 * cl((s.spd - P.spd.a) / (P.spd.b - P.spd.a), 0, 1.25)); if (q > 1 && wf != null && sf != null) { const z = [wf, sf, of == null ? Math.min(wf, sf) : of].sort((a, b) => b - a)[1]; q = 1 + (q - 1) * cl((z - 0.5) / 0.3, 0, 1); } /* past 35 yards takes both a big windup and a fast arm, so his full effort reaches the longest ball his quarterback has and an easy one never does */ /* body language adds distance; a fast arm alone still goes deep, only less far (Zach, Dec 22: "just arms goes less far than arms + hips") */ if (P.turn && s.hipV != null && P.turn.bh === (NB.hips !== false ? 1 : 0)) q += cl((cl((s.hipV - P.turn.a) / (P.turn.b - P.turn.a), -0.4, 1.6) - q) * P.turn.w, -0.11, 0.11); return cl(q * (P.gn || 1) + (P.off || 0) / 27, -0.3, 2); };
+  const distFr = (s, P, noSpeed) => { let v = 0, w = 0, wf = null, sf = null, of = null; if (s.ln != null && !P.ln) P = Object.assign({ ln: DISTC().ln }, P); DK.forEach(([k]) => { const q = P[k]; if (!q || !q.w || s[k] == null || noSpeed && k === 'spd') return; let f = (s[k] - q.a) / (q.b - q.a); if (k === 'spd' && f > 1 && B.cfg.max && P.r) { const top = B.cfg.max.arm * P.r; f = 1 + 0.4 * (s.spd - q.b) / Math.max(0.12 * top, 0.95 * top - q.b); } else if (k === 'spd' && f > 1 && !B.cfg.max) f = Math.min(f, 2.2); /* harder than his deep throw: his hardest is the far end */ if (k === 'wd') wf = f; if (k === 'spd') sf = f; if (k === 'so') of = f; v += q.w * cl(f, -0.4, 2.2); w += q.w; }); let q = w ? v / w : 0.3; if (P.spd && P.spd.w && !noSpeed && s.spd != null) q = Math.max(q, 0.55 * cl((s.spd - P.spd.a) / (P.spd.b - P.spd.a), 0, 1.25)); if (q > 1 && wf != null && sf != null) { const z = [wf, sf, of == null ? Math.min(wf, sf) : of].sort((a, b) => b - a)[1]; q = 1 + (q - 1) * cl((z - 0.5) / 0.3, 0, 1); } /* past 35 yards takes both a big windup and a fast arm, so his full effort reaches the longest ball his quarterback has and an easy one never does */ /* body language adds distance; a fast arm alone still goes deep, only less far */ if (P.turn && s.hipV != null && P.turn.bh === (NB.hips !== false ? 1 : 0)) q += cl((cl((s.hipV - P.turn.a) / (P.turn.b - P.turn.a), -0.4, 1.6) - q) * P.turn.w, -0.11, 0.11); return cl(q * (P.gn || 1) + (P.off || 0) / 27, -0.3, 2); };
   /* a hard throw is a rope or a deep ball: whichever his arm's angle was closer to in practice. When he throws both the same way it can't be told, so it is a deep ball, and a bullet has to be called */
   const ropeOf = (s, P) => { if (!P.bu) return false; let r = 0, d = 0, n = 0; [['tl', 4], ['loft', 5]].forEach(([k, fl]) => { if (Math.abs(P[k].b - P.bu[k]) < fl * 1.5) return; n++; r += Math.abs(s[k] - P.bu[k]) / fl; d += Math.abs(s[k] - P[k].b) / fl; }); return n > 0 && r < d; };
   const softTop = q => q <= 1 ? q : 1 + 0.7 * (1 - Math.exp((1 - q) / 0.7)); /* harder than his practice deep ball still goes farther, but each bit more adds less, so a shaky read can't send one 30 yards past it */
@@ -1006,8 +1002,7 @@
   function classify(s, all) { const C = TC(), c = C.cent || {}; let best = 'normal', bd = 1e9;
     Object.keys(c).forEach(k => { if (!c[k] || (!all && k !== 'normal' && isOff(k))) return; const d = Math.hypot((s.peak - c[k][0]) / (C.pk || 3), 0); /* how hard = arm speed only */ if (d < bd) { bd = d; best = k; } }); return best; }
   /* yards from your motion. Short to deep is your practice round's low and high throws (8 to 35). Higher than your deep one keeps climbing: at an easy arm to
-     51, and with your hardest arm to the longest ball this quarterback has on the keyboard (Zach: "my longest on the keyboard should be as long as my longest
-     on the 360"). Harder than your saved hardest counts as the full distance, no more */
+     51, and with your hardest arm to the longest ball this quarterback has on the keyboard. Harder than your saved hardest counts as the full distance, no more */
   let lkTry = 0;
   const farYds = (fr, pk) => { if (fr <= 1) return cl(8 + 27 * fr, 4, 35); const C = TC(), m = B.cfg.max ? B.cfg.max.arm : (C.cent && C.cent.bullet || [C.pk * 1.4])[0], n = (C.cent && C.cent.normal || [C.pk])[0], e = C.dist && (C.dist.so || C.dist.spd.w >= 0.5) ? 1 : cl(((pk || 0) - n) / Math.max(0.3, m * 0.93 - n), 0, 1); const u = Math.max(0, fr - 1); return 35 + 25 * Math.min(u, 0.6) + cl((u - 0.6) / 0.3, 0, 1) * Math.max(0, (qbMax() - 50) * e); }; /* one more notch of effort is always about the same few yards, and only everything he has reaches the longest ball */
   function qbMax() { const now = performance.now(); if (qbMax.t && now - qbMax.t < 400) return qbMax.v; let v = 55; try { v = aimUp('normal', S.yaw || 0, 200).d; } catch (e) {} qbMax.t = now; return qbMax.v = v; }
@@ -1016,7 +1011,7 @@
   /* how high to throw it so it really comes down that far away. The ball drops on its way (a mouse throw makes you aim higher for distance; an arm can't show
      that to a camera), so this tries heights with the game's own ball flight and takes the one that gets there: chest high for a man, on the ground for a
      target board. Past what that throw can reach, it goes as far as it can. No wind and no miss in here: those still move the ball. It knows only the
-     distance your body asked for, never where a receiver is (Zach, Dec 22: "accurate, not like I'm getting aim assist") */
+     distance your body asked for, never where a receiver is */
   function aimUp(type, yaw, d) { const l0 = lkTry; lkTry = 1; try { return aimUp0(type, yaw, d); } finally { lkTry = l0; } }
   function aimUp0(type, yaw, d) { const w0 = S.wind, a0 = handPos.arm, hgt = drillOn() && !(S.arc && S.drill === 'arcade' && S.arc.moving) ? 0.3 : 1.35; let best = null; const go = deg => { const p = deg * D2R, v = launchVel({ x: Math.sin(yaw) * Math.cos(p), y: Math.sin(p), z: Math.cos(yaw) * Math.cos(p) }, type, false, null), h = handPos(), b = { x: h.x, y: h.y, z: h.z, vx: v.vx, vy: v.vy, vz: v.vz }; for (let k = 0; k < 400 && !(b.vy < 0 && b.y <= hgt); k++) ballStep(b, 1 / 60); const r = Math.hypot(b.x - qbP.x, b.z - qbP.z), e = Math.abs(r - d); if (!best || e < best.e - 0.01) best = { e, deg, r }; return r; };
     try { S.wind = { ax: 0, az: 0 }; if (type === 'side') handPos.arm = sideArmPick(); let last = -1; for (let a = -24; a <= 34; a += 2) { const r = go(a); if (r > d + 6 && a > -20 || r < last - 0.5) break; last = r; } const c = best.deg; for (let a = c - 1.75; a < c + 1.8; a += 0.25) go(a); } catch (e) { console.error(e); } finally { S.wind = w0; handPos.arm = a0; }
@@ -1024,16 +1019,16 @@
   function typeFor(s) { const C = B.cfg.th; let type = B.callType() || (s.eUp < (C.side != null ? C.side : -0.1) ? 'side' : classify(s)); if (type === 'side' && S.crossed) type = 'normal'; if (C.dist) { if (type === 'bullet' && B.callType() !== 'bullet' && !ropeOf(s, C.dist)) type = 'normal'; s.rope = type === 'bullet'; } return type; }
   /* what the game would do with this throw, without throwing it: type, yards, and degrees off straight ahead (+ = left) */
   B.howFar = s => { const C = B.cfg.th; if (!s || !C || !C.done) return null; const type = typeFor(s); return { type, yd: pitchFor(s, s.air ? 15 : 0), aim: (bodyAim(s) - C.y0) * C.yk }; };
-  /* how high the ball goes, on top of how far (Zach, Dec 22: "adding arc is a little hard"). It comes from how you let it go: your hand and elbow higher than usual, or a slow,
+  /* how high the ball goes, on top of how far. It comes from how you let it go: your hand and elbow higher than usual, or a slow,
      easy arm. The range is small on purpose, a few centimetres go a long way, so nobody has to strain. 0 = the flattest ball that gets there, 1 = 16 degrees steeper and
      softer. It still comes down as far away as you threw it: height never adds or takes yards, and it knows nothing about receivers */
   function liftOf(s) { if (s.vt == null || s.pt == null) return 0; const m = B.cfg.th && B.cfg.th.lh || [0.5, 0.22] /* a hand about half a metre over the shoulder is an ordinary overhand throw; the practice round learns yours */, z = cl(((s.pt - m[0]) / 0.06 + (s.et - m[1]) / 0.04) / 2, -2, 2.5), soft = cl((3 - s.spd) / 1, 0, 1); return cl(0.3 + 0.28 * z + 0.4 * soft, 0, 1); }
   B.liftOf = liftOf;
-  const LK = new WeakMap(); const camOn = () => !B.couch && (!!stream && running || !!B.testHold); const lv0 = launchVel; launchVel = function (dir) { const cam = !lkTry && camOn(); let A = arguments; if (cam && dir && dir.y < 0 && !LK.has(dir) /* an arm throw is already worked out, tilt and all */) { const h = Math.hypot(dir.x, dir.z) || 1; A = [{ x: dir.x / h, y: 0, z: dir.z / h }].concat([].slice.call(arguments, 1)); } const v = lv0.apply(this, A), own = dir && LK.get(dir), k = lkTry || own || 0; if (cam && v) { const h = Math.hypot(v.vx, v.vz); if (v.vy < h * 0.035) v.vy = h * 0.035; } /* while the camera is on no ball ever leaves going down, whoever throws it: arm, hand mouse, voice, click or jump pass (Zach, Dec 22: "I was looking forward and upwards. How's it going straight down?") */ if (k && v) { v.vx *= k; v.vy *= k; v.vz *= k; if (own && v.vy < 0) v.vy = 0; /* an arm throw never leaves your hand going down */ } return v; };
+  const LK = new WeakMap(); const camOn = () => !B.couch && (!!stream && running || !!B.testHold); const lv0 = launchVel; launchVel = function (dir) { const cam = !lkTry && camOn(); let A = arguments; if (cam && dir && dir.y < 0 && !LK.has(dir) /* an arm throw is already worked out, tilt and all */) { const h = Math.hypot(dir.x, dir.z) || 1; A = [{ x: dir.x / h, y: 0, z: dir.z / h }].concat([].slice.call(arguments, 1)); } const v = lv0.apply(this, A), own = dir && LK.get(dir), k = lkTry || own || 0; if (cam && v) { const h = Math.hypot(v.vx, v.vz); if (v.vy < h * 0.035) v.vy = h * 0.035; } /* while the camera is on no ball ever leaves going down, whoever throws it: arm, hand mouse, voice, click or jump pass */ if (k && v) { v.vx *= k; v.vy *= k; v.vz *= k; if (own && v.vy < 0) v.vy = 0; /* an arm throw never leaves your hand going down */ } return v; };
   const LOFT0 = { normal: 10, bullet: 2, touch: 19, side: 7 }; /* the game's own tilt for each throw */
   function rangeAt(type, yaw, deg, k) { const w0 = S.wind, a0 = handPos.arm, hgt = drillOn() && !(S.arc && S.drill === 'arcade' && S.arc.moving) ? 0.3 : 1.35; try { S.wind = { ax: 0, az: 0 }; if (type === 'side') handPos.arm = sideArmPick(); lkTry = k; const p = deg * D2R, v = launchVel({ x: Math.sin(yaw) * Math.cos(p), y: Math.sin(p), z: Math.cos(yaw) * Math.cos(p) }, type, false, null), h = handPos(), b = { x: h.x, y: h.y, z: h.z, vx: v.vx, vy: v.vy, vz: v.vz }; for (let i = 0; i < 400 && !(b.vy < 0 && b.y <= hgt); i++) ballStep(b, 1 / 60); return Math.hypot(b.x - qbP.x, b.z - qbP.z); } finally { lkTry = 0; S.wind = w0; handPos.arm = a0; } }
   /* the same distance on a higher path: steeper and slower. Never faster than the arm really throws, so the longest balls have less room to go higher */
-  function loftUp(type, yaw, pf, lift) { const b = pf.p / D2R, own = LOFT0[type] || 0, low = 4 - own; /* the ball always leaves at least 4 degrees up, never at the ground (Zach, Dec 22: "it should never throw at the ground") */
+  function loftUp(type, yaw, pf, lift) { const b = pf.p / D2R, own = LOFT0[type] || 0, low = 4 - own; /* the ball always leaves at least 4 degrees up, never at the ground */
     const solve = deg => { if (rangeAt(type, yaw, deg, 1) < pf.d - 0.3) return null; let lo = 0.2, hi = 1; for (let i = 0; i < 13; i++) { const m = (lo + hi) / 2; if (rangeAt(type, yaw, deg, m) < pf.d) lo = m; else hi = m; } return { p: deg * D2R, d: pf.d, k: hi }; };
     const room = type === 'normal' || type === 'touch' ? 16 * lift * cl(pf.d / 15, 0.5, 1) * cl((50 - pf.d) / 20, 0, 1) : 0; /* the deepest balls are high already */
     for (let up = room; up > 0.5; up *= 0.7) { const r = solve(Math.max(low, Math.min(b + up, Math.max(b, 34)))); if (r) return r; }
@@ -1042,14 +1037,12 @@
   const lookAim = () => B.cfg.head !== 'off' && B.yaw != null; B.lookAim = lookAim;
   function viewAt(t) { const Q = B.hv || []; let v = Q[0]; for (const q of Q) { if (q.t > t) break; v = q; } return v || { h: 0, rel: 0 }; }
   function bodyThrow(s) { const C = B.cfg.th, why = [];
-    /* straight at the screen goes to the middle of what you see, head turn included (Zach, Dec 22: "trying to
-       throw straight, at where I'm looking"). It is the view from just before the arm came through, so a head that moves during the throw never pulls the ball. On the
+    /* straight at the screen goes to the middle of what you see, head turn included. It is the view from just before the arm came through, so a head that moves during the throw never pulls the ball. On the
        practice field straight ahead is always the same spot, even while the view is still coming back from the last ball */
     const V = s.look != null ? { h: s.look } : viewAt(performance.now()), hNow = B.curHead ? B.H : (B.Happ || 0), base = (RG.on ? RG.y0 : S.yaw - hNow) + V.h;
     let type = typeFor(s);
     let yawD = (bodyAim(s) - C.y0) * C.yk; const ax = s.arm - s.sh - C.ax0;
-    /* with the head on, left and right come only from where you look, no matter where your arm or shoulders point (Zach, Dec 22: "where I'm looking should be where the throw goes",
-       "no matter where my release or shoulders are"). The arm decides if it is a throw, how far and how high. It knows nothing about receivers. Head off: the arm aims, as before */
+    /* with the head on, left and right come only from where you look, no matter where your arm or shoulders point. The arm decides if it is a throw, how far and how high. It knows nothing about receivers. Head off: the arm aims, as before */
     const raw = yawD, look = lookAim(); if (look) yawD = 0;
     if (!look && Math.abs(ax) > 28) { const pull = (Math.abs(ax) - 28) * 0.2 * Math.sign(ax); yawD -= pull * Math.sign(C.yk); why.push('Across your body: your arm went ' + Math.round(Math.abs(ax)) + ' degrees away from where your shoulders faced, so the ball pulled about ' + Math.abs(pull).toFixed(1) + ' degrees. Turn your shoulders to the target.'); }
     const want = pitchFor(s, s.air ? 15 : 0); if (type === 'bullet' && want > 38 && B.callType() !== 'bullet') type = 'normal'; /* hard and high is a deep ball, not a rope: a bullet can't go that far */
@@ -1061,7 +1054,7 @@
       const was = S.pending; throwNow(type); if (S.pending && S.pending !== was) { if (pf.k) LK.set(S.pending.dir, pf.k); S.pending.at = Math.max(S.t + 0.02, S.plantLock || 0); /* your own arm already did the windup: the ball leaves now, not after the game's */ S.pending.hot = null; /* your arm decides: the game's own help on quick throws to a man near your aim stays off */ TH.pend = true; TH.why = why.join(' '); TH.info = { type, yaw: +(yawD).toFixed(1), d: Math.round(pf.d), air: s.air }; afThrow(s, base, yawD, pf.d); if (AF.cur) AF.cur.aim += (yawD - raw) / C.yk; B.did = 'Arm throw: ' + type + ', ' + Math.round(pf.d) + ' yd'; if (RG.on && AF.cur) rgThrow(s, AF.cur); uiStrip(); } }
     finally { camera.quaternion.copy(q0); S.yaw = y0; S.pitch = p0; } }
   B.bodyThrow = bodyThrow;
-  /* ---------------- "that's where I meant it" (Zach, Dec 21) ----------------
+  /* ---------------- "that's where I meant it" ----------------
      After an arm throw the play's end asks if the ball was read the way you meant it: on the laptop (Y or N) and on the phone. If not, you tap where you meant.
      Your answers never change anything by themselves. When enough of them lean the same way it offers a corrected throw map, and only Save uses it. Coming up
      short or late still counts as a miss: this fixes the camera's reading, not your throw. */
@@ -1072,7 +1065,7 @@
   setInterval(() => { const c = AF.cur; if (!c) { if (AF.open && ['snapping', 'live'].includes(S.state) && !drillOn()) afClose(); return; } if (c.st === 'wait') { if (S.phase === 'air') c.st = 'air'; else if (S.state !== 'live') AF.cur = null; } if (c.st === 'air') { c.q.rec = (S.recA || []).filter(r => !r.block).map(r => [afName(r), +r.x.toFixed(1), +r.z.toFixed(1)]); if (S.phase !== 'air' || S.state !== 'live') c.st = 'land'; }
     if (AF.open === 'ask' && S.state === 'presnap') { AF.open = ''; afBox().hidden = true; } /* the next play is up: the laptop's buttons step aside, the phone's stay until the snap */
     if (c.st === 'land' && (S.state === 'result' || drillOn())) { c.st = 'ask'; afAsk(); if (drillOn() && TH.why) { const w = TH.why; TH.why = ''; try { toast(w); } catch (e) {} } } else if ((c.st === 'ask' || AF.open) && !['result', 'replay', 'presnap'].includes(S.state) && !drillOn()) afClose(); }, 60);
-  /* Open Field and Target Range (his warm-up, Zach Dec 22): the ball lands and you just throw again, there is no result card. So it asks as soon as the ball lands, and your next throw puts the question away */
+  /* Open Field and Target Range (his warm-up): the ball lands and you just throw again, there is no result card. So it asks as soon as the ball lands, and your next throw puts the question away */
   const drillOn = () => S.mode === 'training' && (S.drill === 'open' || S.drill === 'arcade') && S.state === 'live';
   const relock = () => { if (drillOn() && settings.aim === 'look' && !S.lockFailed && !document.pointerLockElement) { try { requestLock(); } catch (e) {} } };
   const afBox = () => { let e = document.getElementById('afBox'); if (!e) { e = document.createElement('div'); e.id = 'afBox'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Was that where you meant it?'); document.body.appendChild(e); } return e; };
@@ -1139,7 +1132,7 @@
       '<div class="row" style="margin-top:6px"><button type="button" class="bs-more" id="bcRedo">Redo this step</button><button type="button" class="bs-more" id="bcStop">Stop</button></div>';
     el.querySelector('#bcRedo').onclick = () => { delete C.got[st[0]]; calUI(); }; el.querySelector('#bcStop').onclick = () => { TH.cal = null; el.innerHTML = 'Practice round stopped: nothing saved.'; }; }
 
-  /* ---------------- the move test (Zach, Dec 21: "if you can't read and tell me out of game it won't work in game") ----------------
+  /* ---------------- the move test ----------------
      The same reader the game uses, with every move live at once. Spam: do anything, it names each move as it reads it. Call: it calls a move, scores the
      read, gives one tip after a miss, and tunes that move's threshold to your saved tries. Throw spots: nine called spots, and where each ball goes.
      Only WHICH move it was is tuned here on its own. Where a throw goes changes only when you press Save this map; nothing pulls toward a receiver. */
@@ -1201,7 +1194,7 @@
     if (pf.length >= 2 && thr.length >= 3) { C.extT = cut(0, 110, 165); C.reachT = cut(1, 0.12, 0.5); }
     C.cent = C.cent || {}; ['normal', 'bullet', 'touch'].forEach(k => { const a = P[k] || []; if (a.length >= 2) C.cent[k] = [mean(a.map(s => s[2])), mean(a.map(s => s[3]))]; }); if (C.cent.normal) C.pk = C.cent.normal[0]; }
 
-  /* ---- Throw spots (Zach, Dec 21): each part of the body controls one thing. How far = your front shoulder's tilt (or your arm's height, whichever reads
+  /* ---- Throw spots: each part of the body controls one thing. How far = your front shoulder's tilt (or your arm's height, whichever reads
      better for you); how hard = your arm speed, measured against your own fastest throw; where = your chest and your arm's path. Where a throw goes only
      changes when you press Save. ---- */
   const SPOT = [['short', 8], ['medium', 18], ['deep', 35]].flatMap(([d, y]) => [['left', 25], ['middle', 0], ['right', -25]].map(([s, a]) => ({ n: d + ' ' + s, d: y, a })));
@@ -1240,7 +1233,7 @@
   function trail(g, W, H, L) { if (!MT.on || !TH.prev || !L) return; const w = L[B.cfg.hand === 'L' ? 15 : 16], t = performance.now(), T = MT.tr = MT.tr || []; T.push({ t, x: (1 - w.x) * W, y: w.y * H, v: TH.prev.sp || 0, on: TH.st === 'stroke' || t - TH.last < 250 && TH.last > 0 }); while (T.length && t - T[0].t > 1100) T.shift();
     g.save(); g.lineCap = 'round'; for (let i = 1; i < T.length; i++) { if (!T[i].on) continue; g.globalAlpha = 1 - (t - T[i].t) / 1100; g.strokeStyle = heat(Math.max(T[i].v, T[i - 1].v)); g.lineWidth = W / 64; g.beginPath(); g.moveTo(T[i - 1].x, T[i - 1].y); g.lineTo(T[i].x, T[i].y); g.stroke(); } g.restore(); }
 
-  /* ---- the dodge drill (Zach picked it Dec 21, before any of this goes into plays) ----
+  /* ---- the dodge drill (before any of this goes into plays) ----
      One rusher at a time, seen from behind the QB that copies you. One arm up and wide = he is reaching for your head: get under it. Both arms low and straight
      at you = his body is coming: ducking does nothing, step out of his way. Judged on where you were in the picture at the moment he arrived, so the camera's
      work time never counts against you. He comes a little quicker each time you win, slower when you lose. */
@@ -1292,8 +1285,7 @@
     el.querySelectorAll('[data-only]').forEach(b => { b.onclick = () => { MT.only = b.dataset.only; mtStart('call'); }; }); el.querySelectorAll('[data-off]').forEach(b => { b.onchange = () => { (B.cfg.off = B.cfg.off || {})[b.dataset.off] = !b.checked; save(); mtUI(); }; }); }
   B.MT = MT; B.mtStart = mtStart; B.mtStop = mtStop; B.mtTries = () => tries; B.mapSave = mapSave; B.mapFit = mapFit; B.rate = rate;
 
-  /* ---------------- throw coaching and free practice for the setup window (Zach, Dec 22: "throw a sidearm throw, and like do all these", then "just
-     spamming different types of moves ... oh, he did this, oh, he did this") ----------------
+  /* ---------------- throw coaching and free practice for the setup window ----------------
      setup.js draws the screens; everything it knows comes from here. BODY.coach asks for one throw or move and says what was read, why, and the one thing to
      change. BODY.feed names every throw and move live, the almost ones too, and whether the game would take it as he has it set up right now. Same reader as
      the game and the move test. One of coach, feed, practice, fastest at a time, and none of them ever plays anything in the game. */
@@ -1350,7 +1342,7 @@
     feedOut({ kind: e.kind, name: KN[e.kind], type: e.type, ms: e.ms, counts: g.counts, why: g.why, yd: arm && !pump ? ydOf(e.s, e.type) : null, note: pump && !g.why ? 'Your elbow got to ' + Math.round(e.s.ext) + '\u00b0. A real throw needs ' + Math.round(TC().extT) + '\u00b0.' : g.note, ang: arm && B.howFar(e.s) ? +B.howFar(e.s).aim.toFixed(1) : null, m: numsOf(e.s) }); }
   const near = (kind, t0, t, why, name, f) => { if (LV.q && LV.q.rank > 0 && !name) return; if (LV.last && LV.last.t > t0 - 500) return; if (LV.nT && t - LV.nT < 900) return; LV.q = { f, kind, t0, due: t + 330, why, name: name || 'Almost ' + AN[kind].replace('throw', 'throw'), rank: name ? 1 : 0 }; };
   /* watches for motions that got close and stopped. One look per picture, only while the live list is on */
-  /* ---------------- what it learns about him (Zach, Dec 22: "always learning", one yes or no, "I shouldn't have to tell you myself every single time") ----------------
+  /* ---------------- what it learns about him ----------------
      While he practices it keeps how far each move got. When he keeps doing a move the same way, just short of what the game needs, it asks once. Yes = that is his
      version of the move and it counts from then on. No = never asked again. It only learns which move he made and how hard he can throw, never where a ball goes.
      Everything stays in this browser (cfg.know), can be taken back one by one, and travels in the My stats file. */
@@ -1421,7 +1413,7 @@
     const lab = (ROUTE_TREE.find(([k]) => k === key) || [key, key])[1], who = posName(rs.find(x => x.role === role)) || role; flash('HOT ' + String(who).toUpperCase(), 'gold'); B.did = 'Hot route: ' + who + ' ' + lab; uiStrip(); }
   B.hotVoice = hotVoice;
 
-  /* ---------------- the hands-free Space (Zach, Dec 22): a clap the camera sees, or the word "go" ---------------- */
+  /* ---------------- the hands-free Space: a clap the camera sees, or the word "go" ---------------- */
   const winUp = () => { const W = document.getElementById('csWin'); return !!W && !W.hidden && W.getClientRects().length > 0; };
   const spaceOK = () => !B.hold && !S.paused && !drawerKind && !winUp() && (PB.open ? PB.ctx === 'call' : ['presnap', 'result', 'replay', 'dead'].includes(S.state));
   /* what Space does right now. "go" passes noSnap: it never snaps the ball */
@@ -1481,7 +1473,7 @@
   const words = k => String(B.cfg.words[k] || '').split(',').map(norm).filter(w => w.trim());
   const ALIAS = { why: 'y', wise: 'y', ex: 'x', eggs: 'x', zee: 'z', zed: 'z', tee: 't', tea: 't', be: 'b', bee: 'b', for: '4', four: '4', two: '2', to: '2', too: '2', one: '1', won: '1', three: '3', five: '5', six: '6', seven: '7', eight: '8', nine: '9' };
   const deal = s => norm(s).trim().split(' ').map(w => ALIAS[w] || w).join(' ');
-  /* Zach, Dec 22: "verbal doesn't work". Chrome ends the listener after every silence, about once a minute anyway, and sometimes for no reason. So each time it
+  /* Chrome ends the listener after every silence, about once a minute anyway, and sometimes for no reason. So each time it
      ends a new one starts, with its own list of what was already done (Chrome counts phrases from 0 again), and a check every second brings back one that died.
      The microphone is asked for by name first: that shows Chrome's question, says plainly when it is blocked or missing, and gives the level bar. */
   const VC = { sid: 0, up: false, st: 'off', err: '', lvl: 0, got: 0, loud: 0, t0: 0, wait: 0, bad: 0, next: 0, asking: null, mic: null };
@@ -1511,7 +1503,7 @@
     else if (rec && VC.up && VC.loud > VC.got + 9000 && VC.loud > t - 1500 && t - VC.wait > 9000) recNew(); /* he has been talking for a while and not one word came back: that listener is dead */ }, 1000);
   function voiceStop() { listening = false; VC.asking = null; VC.st = 'off'; recDrop(); micClose(); }
   /* for the camera window: is it listening, how loud is he, what did it hear and what came of it */
-  /* ---------------- the practice field (Zach, Dec 22: "I'm not actually able to see where the ball's going and actually aiming anywhere") ----------------
+  /* ---------------- the practice field ----------------
      Open Field with your arm on, before any calibration too: it starts from typical numbers. Every throw is told to the screen (what it was, how far, where it
      landed next to the target). It learns from two answers only: "that's where I meant it" and "I meant here". Both teach how YOUR motion maps to the field, by
      fitting all of today's answers at once with the map you came in with, so one odd throw can't swing it and undo is exact. A target never pulls a ball: a throw
@@ -1533,7 +1525,7 @@
   const rgOff = (q, x, z, T) => { const tx = T.x - q[0], tz = T.z - q[1], l = Math.hypot(tx, tz) || 1, dx = x - q[0], dz = z - q[1]; return [(dx * tx + dz * tz) / l - l, (dx * tz - dz * tx) / l]; };
   const paceOf = s => { const f = farFr(s, B.cfg.th); return f > 0.75 ? 'hard' : f < 0.2 ? 'soft' : ''; }; /* one plain line for each throw: how far, how high, how hard */
   function rgThrow(s, c) { const type = TH.info.type, why = TH.why; TH.why = ''; RG.pick = false; if (RG.dot) RG.dot.visible = false; RG.cur = { id: c.id, base: c.base, qb: c.q.qb, a: c.a, d: c.d, s: { aim: c.aim, cu: s.cu, spd: s.spd, tl: s.tl, loft: s.loft, peak: s.peak, hipV: s.hipV, rope: !!s.rope, air: !!s.air }, st: 'air', ev: { id: c.id, type, name: s.air ? 'Jump throw' : KN[type] || type, yd: Math.round(c.d), side: +(Math.sin(c.a * D2R) * c.d).toFixed(1), ang: +c.a.toFixed(1), mph: mph(s.peak), height: B.heightWord(s), pace: paceOf(s), why: why || '', target: rgT() } }; AF.cur = null; rgTell(Object.assign({ state: 'air' }, RG.cur.ev)); }
-  /* throw after throw (Zach, Dec 22: "maybe I'm spamming all these movements, it's like live reading it"): a new throw never waits for the last ball. That one is flown to the ground at once, with the
+  /* throw after throw: a new throw never waits for the last ball. That one is flown to the ground at once, with the
      game's own flight, so its landing spot and yards are the real ones */
   function rgLand() { const b = S.ball; for (let k = 0; k < 900 && b.y > 0.1 && Math.abs(b.x) <= 60 && b.z <= 140; k++) { ballStep(b, 1 / 60); b.apex = Math.max(b.apex || 0, b.y); } openLanding(); }
   const ol0 = openLanding; openLanding = function () { const b = S.ball, at = b && [b.x, b.z, Math.hypot(b.x - b.sx, b.z - b.sz)]; const r = ol0.apply(this, arguments); const c = RG.on && RG.cur; if (c && c.st === 'air' && at) { c.st = 'land'; RG.back = performance.now(); const T = c.ev.target, o = T ? rgOff(c.qb, at[0], at[1], T) : null; Object.assign(c.ev, { land: [+at[0].toFixed(1), +at[1].toFixed(1)], yd: Math.round(at[2]), offYd: o ? +o[0].toFixed(1) : null, offSide: o ? +o[1].toFixed(1) : null }); rgTell(Object.assign({ state: 'landed' }, c.ev)); } return r; };
@@ -1564,11 +1556,11 @@
     get active() { return RG.on; } };
   if (B.cfg.th && B.cfg.th.starter) typicalMap(); /* the page was closed on the practice field before it had learned enough */
 
-  /* start the calibration over (Zach, Dec 22): everything it learned about his arm, his moves, his head and both cameras. His habits (know), words and switches stay */
+  /* start the calibration over: everything it learned about his arm, his moves, his head and both cameras. His habits (know), words and switches stay */
   B.resetCal = () => { if (RG.on) rgStop(); const C = B.cfg; ['th', 'thD', 'thPrev', 'thS', 'max', 'aims', 'headR', 'us', 'tune', 'af', 'afT', 'afHold', 'preOff'].forEach(k => delete C[k]); C.gain = 2.5; C.throws = false; Object.values(C.spots || {}).forEach(p => { p.aim = p.aimPh = null; }); TH.cal = null; TH.st = 'idle'; TH.fr.length = 0; B.pt = {}; Object.assign(NB, { k: 0, legs: null, hips: null, sw: 0, st: null, up: [] }); M.foot0 = M.sh0 = null; AF.cur = null; AF.open = ''; save(); uiStatus(); uiStrip(); return true; };
   B.voice = () => { const t = performance.now(), q = VC.st === 'on' && VC.mic && VC.lvl >= 0 && VC.lvl < 0.02 && t - Math.max(VC.any || 0, VC.t0, VC.got) > 6000, st = !B.cfg.voice || B.couch ? 'off' : q ? 'nosound' : VC.st; return { state: st, level: +Math.max(0, VC.lvl).toFixed(2), heard: B.heard || '', did: B.heard ? /^Waiting/.test(B.vdid) ? B.did : B.vdid || '' : '', ago: B.heardT ? Math.round(t - B.heardT) : null,
     say: { off: B.cfg.voice && !B.couch ? 'Voice comes on with your camera.' : 'Voice is off.', asking: 'Chrome is asking for the microphone. Press Allow.', on: 'Listening.', nosound: 'Your microphone is silent. Check that it is not muted and that your Mac\u2019s Sound settings use the right one.' }[st] || VC.err }; };
-  /* the TV behind him was giving commands (Zach, Dec 22). A word counts only when it is all that was said, and it has to be clearly louder than the room has been, or
+  /* the TV behind him was giving commands. A word counts only when it is all that was said, and it has to be clearly louder than the room has been, or
      his own mouth was moving (from the same face points the head uses, when they are there). Words that change his throw map or start things over need all of it. */
   const VG = { db: [], lip: [], q: {}, last: '', lastT: 0 }; B.VG = VG;
   function vgLevel(db, t) { t = t || performance.now(); VG.db.push([t, db]); while (VG.db.length && t - VG.db[0][0] > 40000) VG.db.shift(); }
