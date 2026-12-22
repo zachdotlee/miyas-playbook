@@ -997,7 +997,7 @@
      51, and with your hardest arm to the longest ball this quarterback has on the keyboard (Zach: "my longest on the keyboard should be as long as my longest
      on the 360"). Harder than your saved hardest counts as the full distance, no more */
   let lkTry = 0;
-  const farYds = (fr, pk) => { if (fr <= 1) return cl(8 + 27 * fr, 4, 35); const C = TC(), m = B.cfg.max ? B.cfg.max.arm : (C.cent && C.cent.bullet || [C.pk * 1.4])[0], n = (C.cent && C.cent.normal || [C.pk])[0], e = C.dist && (C.dist.so || C.dist.spd.w >= 0.5) ? 1 : cl(((pk || 0) - n) / Math.max(0.3, m * 0.93 - n), 0, 1); return 35 + cl((fr - 1) / 0.85, 0, 1) * (16 + Math.max(0, qbMax() - 51) * e); };
+  const farYds = (fr, pk) => { if (fr <= 1) return cl(8 + 27 * fr, 4, 35); const C = TC(), m = B.cfg.max ? B.cfg.max.arm : (C.cent && C.cent.bullet || [C.pk * 1.4])[0], n = (C.cent && C.cent.normal || [C.pk])[0], e = C.dist && (C.dist.so || C.dist.spd.w >= 0.5) ? 1 : cl(((pk || 0) - n) / Math.max(0.3, m * 0.93 - n), 0, 1); const u = Math.max(0, fr - 1); return 35 + 25 * Math.min(u, 0.6) + cl((u - 0.6) / 0.3, 0, 1) * Math.max(0, (qbMax() - 50) * e); }; /* one more notch of effort is always about the same few yards, and only everything he has reaches the longest ball */
   function qbMax() { const now = performance.now(); if (qbMax.t && now - qbMax.t < 400) return qbMax.v; let v = 55; try { v = aimUp('normal', S.yaw || 0, 200).d; } catch (e) {} qbMax.t = now; return qbMax.v = v; }
   B.qbMax = qbMax;
   function pitchFor(s, cap) { const d = farYds(farFr(s, B.cfg.th), s.peak); return d >= 0 ? Math.max(10, cap ? Math.min(d, cap) : d) /* the shortest real throw: over the line and catchable all the way */ : 15; /* a reading that makes no sense is an ordinary throw where you look */ }
