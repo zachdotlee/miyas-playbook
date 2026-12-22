@@ -45,6 +45,7 @@
   CMDS.forEach(c => { DEF.words[c[0]] = c[2]; });
   const load = () => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}'); return Object.assign({}, DEF, o, { words: Object.assign({}, DEF.words, o.words || {}) }); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } };
   const B = window.BODY = { cfg: load(), yaw: null, c0: 0, H: 0, Happ: 0, zone: 0, rear: false, call: null, callAt: -1, heard: '', did: '', face: false, fps: 0, st: null };
+  if (!B.cfg.flight) { B.cfg.flight = 1; B.cfg.afT = Date.now(); } /* Dec 22: throws now come down where they were read. Answers from before that don't count toward a corrected map */
   const save = () => { try { spotSync(); localStorage.setItem(LS, JSON.stringify(B.cfg)); } catch (e) {} };
   const D2R = Math.PI / 180, cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const canCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
@@ -53,7 +54,7 @@
   /* ---------------- the camera: one stream, the trackers you have on (face = head, hand = gestures, pose = Body check) ---------------- */
   let video = null, stream = null, V = null, fsr = null, running = false, lastVT = -1, frames = 0, fpsT = 0; const T = {}, TP = {}; B.T = T; /* the trackers (test hook) */
   const MODEL = { face: 'face_landmarker.task', hand: 'hand_landmarker.task', pose: 'pose_landmarker_lite.task' };
-  const wants = () => B.couch ? { face: false, hand: false, pose: false } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws });
+  const wants = () => B.couch ? { face: false, hand: false, pose: !!(VIEW && VIEW.cv) } : ({ face: B.cfg.head !== 'off', hand: !!B.cfg.hands, pose: !!B.bodyOn || !!B.cfg.moves || !!B.cfg.throws });
   async function camStart() {
     if (running) return true; if (!canCam) { B.err = 'This browser page has no camera access.'; return false; }
     try { B.err = 'Starting the camera...'; uiStatus();
@@ -184,7 +185,7 @@
   B.feedHand = feedHand; B.G = G;
 
   /* ---------------- Body check (groundwork for 87): your stick figure, and the hips, shoulders and head read live ---------------- */
-  let bodyEl = null, bodyCv = null;
+  let bodyEl = null, bodyCv = null; const VIEW = { cv: null }; /* VIEW.cv = the setup window's own canvas */
   const turnOf = (a, b) => Math.atan2(b.z - a.z, b.x - a.x) / D2R; /* world points, left to right side: 0 = square to the camera */
   function elbow(a, b, c) { const v1 = { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }, v2 = { x: c.x - b.x, y: c.y - b.y, z: c.z - b.z }; const d = (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z) / (Math.hypot(v1.x, v1.y, v1.z) * Math.hypot(v2.x, v2.y, v2.z) || 1); return Math.acos(cl(d, -1, 1)) / D2R; }
   function reads(L, Wd) { const hips = turnOf(Wd[24], Wd[23]), sh = turnOf(Wd[12], Wd[11]); return { hips, sh, armR: elbow(Wd[12], Wd[14], Wd[16]), armL: elbow(Wd[11], Wd[13], Wd[15]),
@@ -201,10 +202,10 @@
   function camPill() { const on = !B.couch && (B.cfg.throws || B.cfg.moves) && S.state === 'presnap' && !PB.open && !drawerKind && !B.bodyOn && running && B.chkT; let e = document.getElementById('camPill'); if (!on) { if (e) e.hidden = true; return; } if (!e) { e = document.createElement('div'); e.id = 'camPill'; document.getElementById('app').appendChild(e); } const s = calState(), t = s.c === 'no' ? '\u2717 ' + s.t : '\u2713 Camera sees all of you'; e.hidden = false; e.className = s.c === 'no' ? 'no' : 'ok'; if (e.textContent !== t) e.textContent = t; }
   setInterval(camPill, 250);
   B.calState = calState; B.partsFeed = partsFeed;
-  function bodyDraw(r) { if (!bodyCv || !video) return; const g = bodyCv.getContext('2d'), W = bodyCv.width, H = bodyCv.height;
+  function bodyDraw(r) { const cv = VIEW.cv || bodyCv; if (!cv || !video) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height;
     const headOn = B.cfg.head !== 'off' && B.face && B.rel != null, RS = READER.read(video, video.videoWidth || 640, video.videoHeight || 480, r, performance.now()); /* with Head on, show exactly what the game uses */
     partsFeed(r && r.landmarks && r.landmarks[0] || null, performance.now()); READER.draw(g, W, H, video, r, { mirror: true, head: headOn ? B.rel : null, parts: B.pt, hand: B.cfg.hand }); calBar();
-    const ph = phLive() && PH.out; let L = r && r.landmarks && r.landmarks[0], Wd = r && r.worldLandmarks && r.worldLandmarks[0]; trail(g, W, H, L); ghostFeed(g, W, H, L); B.hdNow = headOn ? B.rel : RS.head ? RS.head.yaw : null; if (ph) { L = ph.L; Wd = ph.W; } else figDraw(L, Wd, B.hdNow); /* with the phone on, its pictures move the QB */ const out = document.getElementById('bcRead');
+    const ph = phLive() && PH.out; let L = r && r.landmarks && r.landmarks[0], Wd = r && r.worldLandmarks && r.worldLandmarks[0]; trail(g, W, H, L); ghostFeed(g, W, H, L); if (VIEW.cv && bodyCv && bodyEl && !bodyEl.hidden) bodyCv.getContext('2d').drawImage(cv, 0, 0, bodyCv.width, bodyCv.height); B.hdNow = headOn ? B.rel : RS.head ? RS.head.yaw : null; if (ph) { L = ph.L; Wd = ph.W; } else figDraw(L, Wd, B.hdNow); /* with the phone on, its pictures move the QB */ const out = document.getElementById('bcRead');
     bcMsg(!L || !Wd ? 'I can\u2019t see you. Step back until your whole body is in the picture.' : ''); if (!L || !Wd) return;
     const R = reads(L, Wd), head = headOn ? B.rel : RS.head ? RS.head.yaw : null, handW = k => RS.hand[k] ? READER.NAME[RS.hand[k].st] : 'not seen', turn = v => Math.abs(v) < 8 ? 'square to the screen' : 'turned ' + Math.round(Math.abs(v)) + ' degrees to your ' + (v > 0 ? 'left' : 'right'); /* + = your left: that shoulder is farther from the camera */
     if (out) out.innerHTML = '<b>Hips</b> (where you run): ' + turn(R.hips) + '<br><b>Shoulders</b> (where you face): ' + turn(R.sh) + '<br><b>Head</b> (where you look): ' + (head == null ? READER.ready() ? 'not seen' : 'loading...' : Math.abs(head) < 8 ? 'straight ahead' : 'turned ' + READER.headWords(head)) + '<br><b>Hands</b>: right ' + handW('R') + ', left ' + handW('L') +
@@ -240,7 +241,7 @@
     READER.load(V, fsr, BODY_BASE).catch(e => { B.err = 'The head and hand reader did not load: ' + (e.message || e); uiStatus(); }); }
   function bodyTab(k) { const again = k === 'fast'; if (again) k = 'map'; mtStop(); if (k !== 'cal') TH.cal = null; bodyEl.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === k)); document.getElementById('bcSide').innerHTML = k === 'check' ? '<div id="mtFig"></div><div id="bcRead"></div>' : '';
     if (k === 'cal') { TH.cal = { i: 0, got: {} }; TH.lastS = null; calUI(); } if (k === 'moves') mtStart('spam'); if (k === 'map') mtStart(B.cfg.max && !again ? 'map' : 'fast'); B.tab = k; RM.set = null; if (k !== 'room') B.ghost = null; if (k === 'room') roomUI(); phTab(k === 'phone'); figHost(); }
-  function bodyClose() { mtStop(); phTab(false); RM.set = null; B.ghost = null; roomClear(); B.bodyOn = false; if (TH.cal) TH.cal = null; if (bodyEl) bodyEl.hidden = true; camMaybeStop(); }
+  function bodyClose() { mtStop(); phTab(false); RM.set = null; B.ghost = null; roomClear(); B.bodyOn = !!VIEW.cv; if (TH.cal) TH.cal = null; if (bodyEl) bodyEl.hidden = true; camMaybeStop(); }
   B.bodyOpen = bodyOpen;
 
   /* ---------------- body moves (Zach, Dec 19): only when you are the runner past the line, so dropback turns and throws never fire one ----------------
@@ -252,7 +253,7 @@
   const TUNE = k => cl((B.cfg.tune || {})[k] || 1, 0.6, 1.5); /* 1 = as built; more = the move needs a bigger motion (it learns from "wrong" and "missed") */
   const NAMES = { spin: 'spin', dive: 'dive', juke: 'juke', slide: 'slide', duck: 'duck', spike: 'spike' };
   const locked = kind => performance.now() - M.last < (kind === M.lastK ? 800 : 200);
-  function fire(kind, dir, evT) { const t = performance.now(); if (locked(kind)) return; /* back to back moves: only the same move has to wait */ if (MT.on) { M.last = t; M.lastK = kind; M.hist.length = 0; mtRead(kind === 'juke' ? (dir > 0 ? 'jukeR' : 'jukeL') : kind, evT || t); return; } if (isOff(kind) || kind === 'hurdle') return; /* no hurdle in the game: the move test only times it */ M.last = t; M.lastK = kind; M.hist.length = 0; M.did = kind; M.didT = t; M.q = null;
+  function fire(kind, dir, evT) { const t = performance.now(); if (locked(kind)) return; /* back to back moves: only the same move has to wait */ if (MT.on) { M.last = t; M.lastK = kind; LV.dir = dir; LV.soon = false; M.hist.length = 0; mtRead(kind === 'juke' ? (dir > 0 ? 'jukeR' : 'jukeL') : kind, evT || t); return; } if (isOff(kind) || kind === 'hurdle') return; /* no hurdle in the game: the move test only times it */ M.last = t; M.lastK = kind; M.hist.length = 0; M.did = kind; M.didT = t; M.q = null;
     if (!B.testRunner && kind !== 'spike' && !mvOK(kind)) { M.q = { kind, dir, t }; return; } play(kind, dir); }
   /* a move read while the last one is still playing waits for it (0.7 s at most) instead of being lost */
   const mvOK = k => runMoveOK() && (k === 'juke' ? S.t >= (S.mvReady || 0) : k === 'spin' ? S.t >= (S.mvReady || 0) && S.t >= (S.spinReady || 0) : k === 'duck' ? S.t >= (S.trkReady || 0) && S.t >= (S.mvReady || 0) - CONFIG.scramble.cooldown + 0.35 : true);
@@ -279,7 +280,8 @@
     const drop = (R.shY - M.sh0) / R.torso; /* how far the shoulders sank, in torso lengths */ M.drop = drop; M.L = L; FIG.at = t;
     try { thFeed(Wd, R, t); } catch (e) { console.error(e); }
     if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24, 27, 28].every(k => (L[k].visibility == null || L[k].visibility > 0.4) && L[k].y > -0.03 && L[k].y < 1.03); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
-      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0); runRead(L, R, t); }
+      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0); runRead(L, R, t);
+      { const h = L[B.cfg.hand === 'L' ? 15 : 16]; w.n++; if (h.visibility != null && h.visibility < 0.4 || h.x < 0 || h.x > 1 || h.y < 0) w.lost++; if (TH.st !== 'idle') { w.cock = true; w.vf = Math.max(w.vf, TH.prev && TH.prev.vf || 0); } } if (MT.mode === 'feed') nearFeed(L, R, t); }
     else if (spikeOK()) { /* the throwing hand goes up past the shoulder, then is slammed straight down below the hip and held there half a second */
       const wr = L[16], hipY = (L[23].y + L[24].y) / 2; if (wr.y < R.shY) M.spUp = t;
       if (wr.y > hipY + 0.02 && R.armR > 150 && M.spUp && t - M.spUp < 1200) { if (!M.spDown) M.spDown = t; if (t - M.spDown > 500 * tu('spike')) { M.spDown = 0; M.spUp = 0; fire('spike'); } } else M.spDown = 0;
@@ -298,6 +300,7 @@
       if (M.deep && t - M.deep > 300 * tu('slide') && !M.dipped) { M.dipped = true; fire('slide', 0, M.deep); return; }
       if (!M.dipped && M.dipMax - drop > 0.1 && t - M.low < 450) { M.dipped = true; fire('duck', 0, M.low); return; } } /* the moment you start back up it is a duck: no need to wait until you are standing */
     else { if (M.low && !M.dipped && t - M.low < 450) { M.dipped = true; fire('duck', 0, M.low); if (drop < 0.15) { M.low = 0; M.dipMax = 0; M.dipped = false; } return; } if (drop < 0.15) { M.low = 0; M.deep = 0; M.dipMax = 0; M.dipped = false; } }
+    if (!ball && M.hist.length >= 2 && locked('juke') && MT.mode === 'feed') { const dx = R.hipX - M.hist[0].x; if (Math.abs(dx) > 0.1 * tu('juke')) jukeSoon(dx < 0 ? 1 : -1, t); }
     if (!ball && M.hist.length >= 2 && !locked('juke')) { const dx = R.hipX - M.hist[0].x, hp = M.hist[M.hist.length - 2], v = (R.hipX - hp.x) / Math.max(0.016, (t - hp.t) / 1000); if (Math.abs(dx) > 0.1 * tu('juke') || Math.abs(dx) > 0.065 * tu('juke') && v * Math.sign(dx) > 0.5 * tu('juke')) { /* a fast hop is read before it finishes */ const h0 = M.hist, x0 = h0[0].x, s0 = h0.filter(h => Math.abs(h.x - x0) < 0.015).pop(); M.hist = []; fire('juke', dx < 0 ? 1 : -1, s0 ? s0.t : h0[0].t); } } /* the picture is not mirrored: hips moving to the picture's left = you went right */
   }
   /* fumble odds as the runner: hands tight 0.75x, ball loose and away from the body 1.35x (only while the camera sees you) */
@@ -390,7 +393,7 @@
   const loadJs = f => (loadJs[f] = loadJs[f] || new Promise((ok, no) => { const e = document.createElement('script'); e.src = new URL('./' + f, BODY_BASE).href; e.onload = ok; e.onerror = () => { delete loadJs[f]; no(new Error(f + ' did not load')); }; document.head.appendChild(e); }));
   async function phOffer() { if (PH.K && !PH.K.dead && !PH.used) return; if (PH.K) PH.K.close(); PH.K = null; PH.used = false; phUI(); try { await loadJs('link.js'); await loadJs('qrcode.js'); if (!LINK.can) throw new Error('This browser cannot link to a phone.');
       const on = { up: () => { PH.up = true; PH.got = performance.now(); PH.off = []; PH.fT = 0; PH.sq = null; PH.sqr = null; PH.msg = ''; phScanStop(); mtFlash('\u2713 Phone linked', 'Stand it up to your side', 'ok'); if (PH.tab) PH.K.tell({ view: 1 }); const s = B.cfg.spot && (B.cfg.spots || {})[B.cfg.spot]; if (s && s.ph) phPick(s); else setTimeout(() => { if (PH.up && !PH.sq && !PH.sqr) squareUp(); }, 4000); phUI(); },
-        down: () => { PH.up = false; PH.sq = null; PH.sqr = null; PH.K = null; toastB('Phone camera lost. The laptop is watching on its own.'); if (PH.tab) phOffer(); }, fast: phFast, pic: b => { const e = document.getElementById('phPic'); if (!e) return; const u = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); if (PH.url) URL.revokeObjectURL(PH.url); PH.url = e.src = u; e.hidden = false; }, msg: m => { if (m.af) afAnswer(m.af.id, !!m.af.ok, +m.af.x, +m.af.z); if (m.fix != null) { if (m.fix) afSave(); else afKeep(); } if (m.lined) { mtFlash('\u2713 Phone lined up', B.cfg.spot || '', 'ok'); phUI(); } if (m.flip) { if (PH.sq) squareUp(); } } };
+        down: () => { PH.up = false; PH.sq = null; PH.sqr = null; PH.K = null; toastB('Phone camera lost. The laptop is watching on its own.'); if (PH.tab) phOffer(); }, fast: phFast, pic: b => { const e = document.getElementById('phPic'); if (!e) return; const u = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); if (PH.url) URL.revokeObjectURL(PH.url); PH.url = e.src = u; e.hidden = false; }, msg: m => { if (PH.mcb) lvTell(PH.mcb, m); if (m.af) afAnswer(m.af.id, !!m.af.ok, +m.af.x, +m.af.z); if (m.fix != null) { if (m.fix) afSave(); else afKeep(); } if (m.lined) { mtFlash('\u2713 Phone lined up', B.cfg.spot || '', 'ok'); phUI(); } if (m.flip) { if (PH.sq) squareUp(); } } };
       const K = await LINK.offer(on); PH.K = K; phUI(); } catch (e) { PH.msg = e.message || String(e); phUI(); } }
   const phUrl = () => new URL('../camera.html', BODY_BASE).href + '#o=' + PH.K.code;
   /* look for the phone's answer in the laptop's own camera picture, sharper while it looks */
@@ -403,8 +406,9 @@
   async function phAnswer(t) { const K = PH.K; try { if (/#o=/.test(t)) { PH.bad = t; mtFlash('That is the laptop\u2019s code', 'Tap Start camera on the phone, then hold up the phone\u2019s code', 'bad'); return; } await LINK.accept(K, t); } catch (e) { PH.bad = t; mtFlash(e.message === 'old code' ? 'That code is from an earlier try' : 'That is not the phone\u2019s code', 'Scan the code on this screen again', 'bad'); return; }
     PH.used = true; mtFlash('\u2713 Got it', 'Linking...', 'go'); setTimeout(() => { if (PH.K === K && !PH.up) { PH.msg = 'The two could not reach each other. Put both on the same Wi-Fi. School and hotel Wi-Fi often block this: turn on the phone\u2019s hotspot and join it with the laptop. On a Mac, also allow your browser under System Settings > Privacy & Security > Local Network.'; phOffer(); } }, 12000); }
   function phTab(on) { PH.tab = on; if (PH.up) PH.K.tell({ view: on ? 1 : 0 }); if (!on) { phScanStop(); return; } PH.msg = ''; phUI(); if (!PH.up) { phOffer(); phScan(); } }
-  const phLine = () => { const e = document.getElementById('phSt'); if (!e) return; const ago = performance.now() - (PH.got || 0); e.textContent = ago > 3000 ? 'The phone stopped sending. Unlock it and keep its page open.' : PH.sqr ? 'Face the laptop and stand still.' : !PH.L ? 'The phone can\u2019t see you yet.' : phLive() ? 'Watching your body from ' + phWhere() + ', ' + PH.fps + ' pictures a second.' : B.cfg.phoneOn === false ? 'Off. The laptop is watching on its own.' : 'The phone can\u2019t see your whole body.'; };
-  function phUI() { const el = document.getElementById('bcSide'); if (!el || !PH.tab) return; const btn = (id, t) => '<button type="button" class="bs-more" id="' + id + '">' + t + '</button>';
+  const phLine = () => { if (PH.ucb) phTold(); const e = document.getElementById('phSt'); if (e) e.textContent = phSay(); };
+  const phSay = () => { const ago = performance.now() - (PH.got || 0); return ago > 3000 ? 'The phone stopped sending. Unlock it and keep its page open.' : PH.sqr ? 'Face the laptop and stand still.' : !PH.L ? 'The phone can\u2019t see you yet.' : phLive() ? 'Watching your body from ' + phWhere() + ', ' + PH.fps + ' pictures a second.' : B.cfg.phoneOn === false ? 'Off. The laptop is watching on its own.' : 'The phone can\u2019t see your whole body.'; };
+  function phUI() { phTold(); const el = document.getElementById('bcSide'); if (!el || !PH.tab) return; const btn = (id, t) => '<button type="button" class="bs-more" id="' + id + '">' + t + '</button>';
     if (PH.up) { el.innerHTML = '<div id="phBox"><img id="phPic" alt="What the phone sees" hidden></div><p class="mt-p" id="phSt" aria-live="polite"></p><label class="mt-p" style="display:block"><input type="checkbox" id="phOn"' + (B.cfg.phoneOn === false ? '' : ' checked') + '> Use the phone for my body and throwing arm</label><div class="row" style="margin:8px 0">' + btn('phSq', 'Square up again') + btn('phX', 'Unlink') + '</div><p class="mt-p">Stand it up on your ' + (B.cfg.hand === 'L' ? 'left' : 'right') + ' side, hip high, with your whole body in its picture. If you move it, square up again. Your spot > Save remembers where it goes.</p>' + (PH.sq && !PH.sq.both && B.cfg.room ? '<p class="mt-p">The laptop could not see you while you squared up, so walk your space line again in Your spot.</p>' : '') + (B.cfg.th && B.cfg.th.done && !(B.cfg.aims || {}).ph ? '<p class="mt-p">Do the practice throws once more with the phone on: it sees your arm from another side.</p>' : ''); phLine();
       document.getElementById('phOn').onchange = e => { B.cfg.phoneOn = e.target.checked; save(); phLine(); }; document.getElementById('phSq').onclick = squareUp; document.getElementById('phX').onclick = () => { const K = PH.K; PH.up = false; PH.sq = PH.sqr = null; PH.K = null; if (K) K.close(); phTab(true); }; return; }
     const host = /^(localhost|127\.|\[::1\])/.test(location.hostname); el.innerHTML = '<p class="mt-p" style="margin-top:0"><b>Your phone as a second camera</b><br>Optional. The laptop works on its own.</p>' + (PH.msg ? '<p class="mt-p" style="color:#ffb0a8">' + esc(PH.msg) + '</p>' : '') + '<p class="mt-p"><b>1.</b> Scan this with the phone\u2019s camera and open the page.</p><div id="phQR">' + (PH.K && window.LINK ? LINK.qr(phUrl()) : 'Making a code...') + '</div><p class="mt-p"><b>2.</b> Tap Start camera. The phone shows a code.</p><p class="mt-p"><b>3.</b> Hold that code up to the laptop camera, about a hand\u2019s length away.</p><p class="mt-p" style="opacity:.75">' + (host ? 'This page is running on this computer only, so the phone can\u2019t open it. Use your website.' : 'Both need to be on the same Wi-Fi, or the laptop on the phone\u2019s hotspot.') + '</p>'; }
@@ -440,7 +444,7 @@
     TH.ring = TH.ring || []; TH.ring.push(f); while (TH.ring.length && t - TH.ring[0].t > 1100) TH.ring.shift(); if (MT.on) mapLive(f);
     if (TH.st !== 'stroke') {
       if (TH.st === 'cocked' && f.vf > 1.0) { TH.st = 'stroke'; TH.fr = [TH.cock, f]; TH.t0 = t; TH.pv = f.vf; return; } /* the hand drives toward the screen */
-      if (f.fwd < 0.08 && f.up > -0.1 && f.ext < 140) { TH.st = 'cocked'; TH.cock = f; TH.tilt = TH.tilt == null || t - (TH.tiltT || 0) > 400 ? f.tl : TH.tilt + (f.tl - TH.tilt) * 0.4; TH.tiltT = t; } /* the ball up by your ear, elbow bent */
+      if (f.ext < 140 && (f.fwd < 0.08 && f.up > -0.1 || f.fwd < 0.02 && f.up > -0.25 && Math.hypot(f.fwd, f.lat) > 0.22)) { TH.st = 'cocked'; TH.cock = f; TH.tilt = TH.tilt == null || t - (TH.tiltT || 0) > 400 ? f.tl : TH.tilt + (f.tl - TH.tilt) * 0.4; TH.tiltT = t; } /* the ball up by your ear, elbow bent; or lower but well out to the side or behind you, the way a sidearm loads */
       else if (TH.st === 'cocked' && f.up < -0.3) TH.st = 'idle'; /* the arm dropped to your side */
       return; }
     TH.fr.push(f);
@@ -451,18 +455,21 @@
       loft: Math.atan2(rel.up, Math.max(0.05, rel.fwd)) / D2R, eUp: rel.eUp, relUp: rel.up, t: rel.t, air: fr.some(f => f.air), tl: TH.tilt == null ? c.tl : TH.tilt }; }
   /* how the body came through: the fastest hip turn, shoulder turn and hand speed, and when each one peaked (hips, then shoulders, then arm = a real throw) */
   function chain(s) { const R = (TH.ring || []).filter(f => f.t >= s.t - 750 && f.t <= s.t + 60), top = k => R.reduce((a, f) => (f[k] || 0) > a.v ? { v: f[k], t: f.t } : a, { v: 0, t: s.t }); const h = top('hipV'), o = top('shV'), a = top('sp'); s.hipV = h.v; s.shV = o.v; s.tHip = h.t - a.t; s.tSh = o.t - a.t; return s; }
+  /* a throw or a fake? Your arm has to get straight and your hand far enough forward. With the elbow low (a sidearm) the arm never gets as straight, so a
+     quick one passes with 18 degrees less */
+  const isThrow = (s, C) => s.reach >= C.reachT && (s.ext >= C.extT || s.eUp < (C.side != null ? C.side : -0.1) && s.ext >= C.extT - 18 && s.peak >= cuts(C)[0]);
   B.strokeOf = strokeOf;
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
   const bodyAim = s => 0.5 * s.sh + 0.5 * s.arm;
   /* arm care (Zach OK'd Dec 21): counts today's throws; a hard one is bullet speed. A reminder at 30 hard ones and every 15 after that */
-  function armCount(s) { const C = TC(), day = new Date().toDateString(), A = B.cfg.arm && B.cfg.arm.day === day ? B.cfg.arm : B.cfg.arm = { day, all: 0, hard: 0 }; if (!(s.ext >= C.extT && s.reach >= C.reachT)) return; A.all++; if (s.peak >= cuts(C)[1]) { A.hard++; if (A.hard >= 30 && (A.hard - 30) % 15 === 0) toastB(A.hard + ' hard throws today. Give your arm a few minutes, and stop if your shoulder or elbow hurts.'); } save(); }
+  function armCount(s) { const C = TC(), day = new Date().toDateString(), A = B.cfg.arm && B.cfg.arm.day === day ? B.cfg.arm : B.cfg.arm = { day, all: 0, hard: 0 }; if (!isThrow(s, C)) return; A.all++; if (s.peak >= cuts(C)[1]) { A.hard++; if (A.hard >= 30 && (A.hard - 30) % 15 === 0) toastB(A.hard + ' hard throws today. Give your arm a few minutes, and stop if your shoulder or elbow hurts.'); } save(); }
   const afWords = () => { const N = (B.cfg.af || []).slice(-10); return N.length < 3 ? '' : N.filter(x => x.ok).length + ' of your last ' + N.length + ' throws went where you meant.'; }; const armWords = () => { const A = B.cfg.arm && B.cfg.arm.day === new Date().toDateString() ? B.cfg.arm : { all: 0, hard: 0 }; return 'Today: ' + A.all + ' throw' + (A.all === 1 ? '' : 's') + ', ' + A.hard + ' hard.'; };
   B.armWords = armWords;
   function onStroke(s) { chain(s); TH.lastS = s; armCount(s);
     if (TH.cal) { calStroke(s); return; }
     if (MT.on) { mtStroke(s); return; }
     const C = B.cfg.th; if (!C || !C.done) return; const now = performance.now(); if (now - TH.last < 700) return;
-    if (s.ext >= C.extT && s.reach >= C.reachT) { TH.last = now; bodyThrow(s); }
+    if (isThrow(s, C)) { TH.last = now; bodyThrow(s); }
     else if (s.reach >= Math.min(0.08, C.reachT * 0.5)) { if (isOff('pump')) return; TH.last = now; const n = S.pumps; pumpFake(); if (S.pumps > n) { B.did = 'Pump fake (your arm)'; uiStrip(); } } }
     /* before a practice round the move test starts from typical numbers and learns yours */
   const DEFC = () => ({ extT: 145, reachT: 0.25, y0: 0, yk: 1.6, ax0: 0, l0: -12, l1: 20, pk: 5, side: -0.12, cent: { normal: [5, 5], bullet: [8, 2], touch: [3, 18] } });
@@ -471,18 +478,30 @@
   const farFr = (s, C, by) => (by || C.far) === 'tilt' && s.tl != null ? cl((s.tl - (C.t0 || 0)) / ((C.t1 - C.t0) || 25), -0.3, 1.6) : cl((s.loft - C.l0) / ((C.l1 - C.l0) || 20), -0.3, 1.6);
   function classify(s, all) { const C = TC(), c = C.cent || {}; let best = 'normal', bd = 1e9;
     Object.keys(c).forEach(k => { if (!c[k] || (!all && k !== 'normal' && isOff(k))) return; const d = Math.hypot((s.peak - c[k][0]) / (C.pk || 3), 0); /* how hard = arm speed only */ if (d < bd) { bd = d; best = k; } }); return best; }
-  function pitchFor(s, cap) { const C = B.cfg.th, fr = farFr(s, C); let d = 8 + 27 * fr; d = cl(d, 4, 60); if (cap) d = Math.min(d, cap);
-    let eh = 2; try { eh = eyePos().y; } catch (e) {} return { d, p: Math.atan2(1.1 - eh, d) }; } /* aim at a receiver's chest d yards out */
+  /* yards from your motion. Short to deep is your practice round's low and high throws (8 to 35). Higher than your deep one keeps climbing: at an easy arm to
+     51, and with your hardest arm to the longest ball this quarterback has on the keyboard (Zach: "my longest on the keyboard should be as long as my longest
+     on the 360"). Harder than your saved hardest counts as the full distance, no more */
+  const farYds = (fr, pk) => { if (fr <= 1) return cl(8 + 27 * fr, 4, 35); const C = TC(), m = B.cfg.max ? B.cfg.max.arm : (C.cent && C.cent.bullet || [C.pk * 1.4])[0], n = (C.cent && C.cent.normal || [C.pk])[0], e = cl(((pk || 0) - n) / Math.max(0.3, m * 0.93 - n), 0, 1); return 35 + cl((fr - 1) / 0.4, 0, 1) * (16 + Math.max(0, qbMax() - 51) * e); };
+  function qbMax() { const now = performance.now(); if (qbMax.t && now - qbMax.t < 400) return qbMax.v; let v = 55; try { v = aimUp('normal', S.yaw || 0, 200).d; } catch (e) {} qbMax.t = now; return qbMax.v = v; }
+  B.qbMax = qbMax;
+  function pitchFor(s, cap) { const d = farYds(farFr(s, B.cfg.th), s.peak); return cap ? Math.min(d, cap) : d; }
+  /* how high to throw it so it really comes down that far away. The ball drops on its way (a mouse throw makes you aim higher for distance; an arm can't show
+     that to a camera), so this tries heights with the game's own ball flight and takes the one that gets there: chest high for a man, on the ground for a
+     target board. Past what that throw can reach, it goes as far as it can. No wind and no miss in here: those still move the ball. It knows only the
+     distance your body asked for, never where a receiver is (Zach, Dec 22: "accurate, not like I'm getting aim assist") */
+  function aimUp(type, yaw, d) { const w0 = S.wind, a0 = handPos.arm, hgt = drillOn() && !(S.arc && S.drill === 'arcade' && S.arc.moving) ? 0.3 : 1.35; let best = null; const go = deg => { const p = deg * D2R, v = launchVel({ x: Math.sin(yaw) * Math.cos(p), y: Math.sin(p), z: Math.cos(yaw) * Math.cos(p) }, type, false, null), h = handPos(), b = { x: h.x, y: h.y, z: h.z, vx: v.vx, vy: v.vy, vz: v.vz }; for (let k = 0; k < 400 && !(b.vy < 0 && b.y <= hgt); k++) ballStep(b, 1 / 60); const r = Math.hypot(b.x - qbP.x, b.z - qbP.z), e = Math.abs(r - d); if (!best || e < best.e - 0.01) best = { e, deg, r }; return r; };
+    try { S.wind = { ax: 0, az: 0 }; if (type === 'side') handPos.arm = sideArmPick(); let last = -1; for (let a = -24; a <= 34; a += 2) { const r = go(a); if (r > d + 6 && a > -20 || r < last - 0.5) break; last = r; } const c = best.deg; for (let a = c - 1.75; a < c + 1.8; a += 0.25) go(a); } catch (e) { console.error(e); } finally { S.wind = w0; handPos.arm = a0; }
+    return best ? { p: best.deg * D2R, d: best.r } : { p: 0, d }; }
   function bodyThrow(s) { const C = B.cfg.th, why = [];
     let type = B.callType() || (s.eUp < (C.side != null ? C.side : -0.1) ? 'side' : classify(s)); if (type === 'side' && S.crossed) type = 'normal';
     let yawD = (bodyAim(s) - C.y0) * C.yk; const ax = s.arm - s.sh - C.ax0;
     if (Math.abs(ax) > 28) { const pull = (Math.abs(ax) - 28) * 0.2 * Math.sign(ax); yawD -= pull * Math.sign(C.yk); why.push('Across your body: your arm went ' + Math.round(Math.abs(ax)) + ' degrees away from where your shoulders faced, so the ball pulled about ' + Math.abs(pull).toFixed(1) + ' degrees. Turn your shoulders to the target.'); }
-    const pf = pitchFor(s, s.air ? 15 : 0);
+    const want = pitchFor(s, s.air ? 15 : 0); if (type === 'bullet' && want > 38 && B.callType() !== 'bullet') type = 'normal'; /* hard and high is a deep ball, not a rope: a bullet can't go that far */
     if (s.air) { yawD += (Math.random() * 2 - 1) * 1.5; why.push('Jump throw: both feet off the ground, so it is a short ball (15 yards at most) and a little less accurate.'); }
     /* aim the throw: turn the camera for this one call only (the head layer comes off, so your head only looks), then put it back */
-    const q0 = camera.quaternion.clone(), y0 = S.yaw, p0 = S.pitch, dy = yawD * D2R - (B.Happ || 0), dp = pf.p - S.pitch;
-    try { camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dy)); camera.rotateX(dp); S.pitch = pf.p; S.yaw = y0 + dy;
-      const was = S.pending; throwNow(type); if (S.pending && S.pending !== was) { TH.pend = true; TH.why = why.join(' '); TH.info = { type, yaw: +(yawD).toFixed(1), d: Math.round(pf.d), air: s.air }; afThrow(s, y0 - (B.Happ || 0), yawD, pf.d); B.did = 'Arm throw: ' + type + ', ' + Math.round(pf.d) + ' yd'; uiStrip(); } }
+    const q0 = camera.quaternion.clone(), y0 = S.yaw, p0 = S.pitch, dy = yawD * D2R - (B.Happ || 0); let pf = null;
+    try { camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dy)); { const a = aimDir(); pf = aimUp(type, Math.atan2(a.x, a.z), want); } camera.rotateX(pf.p - S.pitch); S.pitch = pf.p; S.yaw = y0 + dy;
+      const was = S.pending; throwNow(type); if (S.pending && S.pending !== was) { S.pending.hot = null; /* your arm decides: the game's own help on quick throws to a man near your aim stays off */ TH.pend = true; TH.why = why.join(' '); TH.info = { type, yaw: +(yawD).toFixed(1), d: Math.round(pf.d), air: s.air }; afThrow(s, y0 - (B.Happ || 0), yawD, pf.d); B.did = 'Arm throw: ' + type + ', ' + Math.round(pf.d) + ' yd'; uiStrip(); } }
     finally { camera.quaternion.copy(q0); S.yaw = y0; S.pitch = p0; } }
   B.bodyThrow = bodyThrow;
   /* ---------------- "that's where I meant it" (Zach, Dec 21) ----------------
@@ -493,13 +512,16 @@
   const AF = { cur: null, id: Date.now() % 1e6, open: '' }; B.AF = AF;
   function afThrow(s, base, a, d) { afClose(); const at = [qbP.x + Math.sin(base + a * D2R) * d, qbP.z + Math.cos(base + a * D2R) * d]; AF.cur = { id: ++AF.id, src: PH.src, aim: bodyAim(s), tl: s.tl, loft: s.loft, air: !!s.air, base, a, d, q: { qb: [+qbP.x.toFixed(1), +qbP.z.toFixed(1)], aim: at.map(v => +v.toFixed(1)), los: S.los, rec: [] }, st: 'wait' }; }
   /* every picture while the ball is in the air, then once more when it lands: where your receivers were */
-  setInterval(() => { const c = AF.cur; if (!c) { if (AF.open && ['snapping', 'live'].includes(S.state)) afClose(); return; } if (c.st === 'wait') { if (S.phase === 'air') c.st = 'air'; else if (S.state !== 'live') AF.cur = null; } if (c.st === 'air') { c.q.rec = (S.recA || []).filter(r => !r.block).map(r => [afName(r), +r.x.toFixed(1), +r.z.toFixed(1)]); if (S.phase !== 'air' || S.state !== 'live') c.st = 'land'; }
+  setInterval(() => { const c = AF.cur; if (!c) { if (AF.open && ['snapping', 'live'].includes(S.state) && !drillOn()) afClose(); return; } if (c.st === 'wait') { if (S.phase === 'air') c.st = 'air'; else if (S.state !== 'live') AF.cur = null; } if (c.st === 'air') { c.q.rec = (S.recA || []).filter(r => !r.block).map(r => [afName(r), +r.x.toFixed(1), +r.z.toFixed(1)]); if (S.phase !== 'air' || S.state !== 'live') c.st = 'land'; }
     if (AF.open === 'ask' && S.state === 'presnap') { AF.open = ''; afBox().hidden = true; } /* the next play is up: the laptop's buttons step aside, the phone's stay until the snap */
-    if (c.st === 'land' && S.state === 'result') { c.st = 'ask'; afAsk(); } else if ((c.st === 'ask' || AF.open) && !['result', 'replay', 'presnap'].includes(S.state)) afClose(); }, 60);
+    if (c.st === 'land' && (S.state === 'result' || drillOn())) { c.st = 'ask'; afAsk(); if (drillOn() && TH.why) { const w = TH.why; TH.why = ''; try { toast(w); } catch (e) {} } } else if ((c.st === 'ask' || AF.open) && !['result', 'replay', 'presnap'].includes(S.state) && !drillOn()) afClose(); }, 60);
+  /* Open Field and Target Range (his warm-up, Zach Dec 22): the ball lands and you just throw again, there is no result card. So it asks as soon as the ball lands, and your next throw puts the question away */
+  const drillOn = () => S.mode === 'training' && (S.drill === 'open' || S.drill === 'arcade') && S.state === 'live';
+  const relock = () => { if (drillOn() && settings.aim === 'look' && !S.lockFailed && !document.pointerLockElement) { try { requestLock(); } catch (e) {} } };
   const afBox = () => { let e = document.getElementById('afBox'); if (!e) { e = document.createElement('div'); e.id = 'afBox'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Was that where you meant it?'); document.body.appendChild(e); } return e; };
   function afClose() { AF.cur = null; AF.open = ''; const e = document.getElementById('afBox'); if (e) e.hidden = true; if (PH.up) PH.K.tell({ ask: null }); }
   function afAsk() { AF.open = 'ask'; const e = afBox(), c = AF.cur; e.hidden = false; e.innerHTML = '<b>Did I read that throw right?</b><button type="button" id="afY" class="yes">\u2713 That\u2019s where I meant it <kbd>Y</kbd></button><button type="button" id="afN" class="no">\u2717 Not where I meant it <kbd>N</kbd></button>'; document.getElementById('afY').onclick = () => afAnswer(c.id, true); document.getElementById('afN').onclick = afPick; if (PH.up) PH.K.tell({ ask: { id: c.id, q: c.q } }); }
-  function afPick() { const c = AF.cur; if (!c) return; AF.open = 'pick'; const e = afBox(); e.innerHTML = '<b>Click where you meant it</b><canvas width="640" height="460"></canvas><button type="button" id="afX">Skip</button>'; const cv = e.querySelector('canvas'); READER.field(cv, c.q); cv.onclick = v => { const t = READER.fieldPick(cv, c.q, v); READER.field(cv, c.q, t); setTimeout(() => afAnswer(c.id, false, t[0], t[1]), 350); }; document.getElementById('afX').onclick = afClose; }
+  function afPick() { const c = AF.cur; if (!c) return; AF.open = 'pick'; if (document.pointerLockElement) document.exitPointerLock(); /* you need the pointer to show where */ const e = afBox(); e.innerHTML = '<b>Click where you meant it</b><canvas width="640" height="460"></canvas><button type="button" id="afX">Skip</button>'; const cv = e.querySelector('canvas'); READER.field(cv, c.q); cv.onclick = v => { const t = READER.fieldPick(cv, c.q, v); READER.field(cv, c.q, t); setTimeout(() => afAnswer(c.id, false, t[0], t[1]), 350); relock(); }; document.getElementById('afX').onclick = () => { afClose(); relock(); }; }
   function afAnswer(id, ok, x, z) { const c = AF.cur; if (!c || c.id !== id) return; let a = c.a, d = c.d; if (!ok) { const dx = x - c.q.qb[0], dz = z - c.q.qb[1]; d = Math.hypot(dx, dz); a = ((Math.atan2(dx, dz) - c.base) / D2R % 360 + 540) % 360 - 180; } const ea = a - c.a, ed = d - c.d, near = Math.abs(ea) < 3.5 && Math.abs(ed) < 3.5;
     (B.cfg.af = B.cfg.af || []).push({ t: Date.now(), s: c.src, aim: +c.aim.toFixed(2), tl: +c.tl.toFixed(2), loft: +c.loft.toFixed(2), a: +a.toFixed(1), d: +d.toFixed(1), ok: ok || near ? 1 : 0, air: c.air ? 1 : 0 }); B.cfg.af = B.cfg.af.slice(-60); save(); const off = []; if (Math.abs(ea) >= 3.5) off.push(Math.round(Math.abs(ea)) + '\u00b0 too far ' + (ea > 0 ? 'right' : 'left')); if (Math.abs(ed) >= 3.5) off.push(Math.round(Math.abs(ed)) + ' yards ' + (ed > 0 ? 'short' : 'long'));
     afTell(ok ? 'Good. ' + afWords() : near ? 'I read it where you meant it. The ball itself got away from you.' : 'Got it: I read that ' + off.join(' and ') + '.', afFix()); AF.cur = null; if (PH.up) PH.K.tell({ ask: null }); }
@@ -531,7 +553,7 @@
     ['to', 2, 'Throw 2 touch passes: soft, with air under them.'],
     ['pf', 2, 'Make 2 pump fakes: start the throw and stop before your arm is straight.']];
   function calStart() { B.bodyOpen('cal'); }
-  function calStroke(s) { const C = TH.cal, st = CAL[C.i]; if (!st) return; (C.got[st[0]] = C.got[st[0]] || []).push(s); if (C.got[st[0]].length >= st[1]) C.i++; if (C.i >= CAL.length) calFit(); calUI(); }
+  function calStroke(s) { const C = TH.cal, st = CAL[C.i]; if (!st) return; (C.got[st[0]] = C.got[st[0]] || []).push(s); if (C.got[st[0]].length >= st[1]) C.i++; if (C.i >= CAL.length) { calFit(); if (C.cb) lvTell(C.cb, { i: CAL.length, n: CAL.length, text: '', got: 0, need: 0, done: true, m: numsOf(s) }); } calUI(); }
   function calFit() { const g = TH.cal.got, thr = ['n0', 'nl', 'nr', 'sh', 'dp', 'bu', 'to'].flatMap(k => g[k] || []), pf = g.pf || [], f = k => (g[k] || []);
     const old = B.cfg.th || {}, C = { done: true, t: Date.now(), far: old.far, t0: old.t0, t1: old.t1 };
     const cut = (k, lo, hi, d) => { if (!pf.length) return d; const a = Math.min(...thr.map(s => s[k])), z = Math.max(...pf.map(s => s[k])); return cl(a > z ? (a + z) / 2 : (mean(thr.map(s => s[k])) + mean(pf.map(s => s[k]))) / 2, lo, hi); };
@@ -543,10 +565,10 @@
     const nn = [...f('n0'), ...f('nl'), ...f('nr')]; C.pk = mean(nn.map(s => s.peak)) || 3;
     C.cent = { normal: [C.pk, mean(nn.map(s => s.loft))], bullet: f('bu').length ? [mean(f('bu').map(s => s.peak)), mean(f('bu').map(s => s.loft))] : null, touch: f('to').length ? [mean(f('to').map(s => s.peak)), mean(f('to').map(s => s.loft))] : null };
     C.side = Math.min(-0.1, Math.min(...thr.map(s => s.eUp)) - 0.06); /* lower than any practice throw's elbow = sidearm */
-    const smp = a => a.map(s => [s.ext, s.reach, s.peak, s.loft].map(v => +v.toFixed(3))); B.cfg.thS = { normal: smp(nn).slice(-8), bullet: smp(f('bu')), touch: smp(f('to')), pump: smp(pf) }; /* the move test keeps learning from here */
-    B.cfg.th = C; B.cfg.throws = true; save(); TH.cal = null; toastB('Practice round saved: arm throws are on.'); }
+    const smp = a => a.map(s => [s.ext, s.reach, s.peak, s.loft].map(v => +v.toFixed(3))); B.cfg.thS = { normal: smp(nn).slice(-8), bullet: smp(f('bu')), touch: smp(f('to')), pump: smp(pf), eS: (B.cfg.thS || {}).eS || [], eO: thr.map(s => +s.eUp.toFixed(3)).slice(-8) }; /* the move test keeps learning from here */
+    fitSide(C); B.cfg.th = C; B.cfg.throws = true; save(); TH.cal = null; toastB('Practice round saved: arm throws are on.'); }
   B.calStart = calStart; B.CAL = CAL; B.TH = TH;
-  function calUI() { const host = document.getElementById('bcSide'); if (!host) return; let el = document.getElementById('bcCal');
+  function calUI() { calTell(); const host = document.getElementById('bcSide'); if (!host) return; let el = document.getElementById('bcCal');
     if (!el) { el = document.createElement('div'); el.id = 'bcCal'; el.style.cssText = 'padding:8px 10px;border-radius:8px;background:rgba(255,211,77,.08);border:1px solid rgba(255,211,77,.3)'; host.appendChild(el); }
     const C = TH.cal; if (!C) { el.innerHTML = '<b>Practice round done.</b> ' + esc(thStats()); return; }
     const st = CAL[C.i], n = (C.got[st[0]] || []).length, s = TH.lastS;
@@ -565,10 +587,11 @@
   const saveTries = () => { try { localStorage.setItem(MVK, JSON.stringify(tries)); } catch (e) {} };
   const MT = { on: false, mode: '', log: [], str: {}, w: null, ask: null, q: [], spots: [], timer: 0 };
   const isOff = k => !!(B.cfg.off || {})[k]; /* moves you switched off for the game (the keys still do them) */
-  const newWin = () => { MT.str = {}; MT.w = { air: 0, sh: 0, dx: 0, drop: 0, low: 0, ext2: 0, flips: 0, hip: 0, s: null, body: false }; };
+  const newWin = () => { MT.str = {}; MT.w = { air: 0, sh: 0, dx: 0, drop: 0, low: 0, ext2: 0, flips: 0, hip: 0, s: null, body: false, n: 0, lost: 0, cock: false, vf: 0 }; };
   const seen = (k, v) => { if (MT.on && v > (MT.str[k] || 0)) MT.str[k] = v; };
   /* everything the test reads comes through here: kind, the moment it happened (the release, the hop, the first step), and the stroke for a throw */
   function mtRead(kind, evT, s) { const now = performance.now(), ms = Math.max(0, Math.round(now - evT)); const e = { kind, ms, s, t: now }; MT.last = e;
+    if (MT.mode === 'coach' || MT.mode === 'feed') { e.t0 = evT; if (s && s.air && THROWS.includes(kind)) { e.type = kind; e.kind = 'jump'; } else if (THROWS.includes(kind)) e.type = kind; if (MT.mode === 'coach') coachRead(e); else feedRead(e); return; }
     if (MT.mode === 'spam') { MT.log.unshift(e); MT.log.length = Math.min(MT.log.length, 9); mtFlash(MNAME[kind] + (s && s.air ? ' (jump)' : ''), delayWords(kind, ms) + (s ? ' \u00b7 ' + s.peak.toFixed(1) + ' m/s' : ''), 'ok'); mtUI(); }
     else if (MT.mode === 'combo' && MT.ask && MT.ask.go && evT >= MT.ask.go - 150) comboStep(e);
     else if (MT.mode === 'fast' && s && THROWS.includes(kind)) fastThrow(s);
@@ -579,8 +602,8 @@
   function runRead(L, R, t) { const d = (L[27].y - L[28].y) / R.torso, sg = d > 0.1 ? 1 : d < -0.1 ? -1 : 0, r = MT.run = MT.run || { f: [], sg: 0, hip: 0, last: 0 }; r.hip += (R.hips - r.hip) * 0.25;
     if (sg && sg !== r.sg) { r.sg = sg; r.f.push(t); } while (r.f.length && t - r.f[0] > 1300) r.f.shift(); MT.w.flips = Math.max(MT.w.flips, r.f.length); if (Math.abs(r.hip) > Math.abs(MT.w.hip) && r.f.length > 1) MT.w.hip = r.hip;
     if (r.f.length >= 4) { const k = r.hip > 15 ? 'runL' : r.hip < -15 ? 'runR' : 'run'; if (k !== r.k || t - r.last > 2500) { if (MT.mode === 'call' && MT.ask && MT.ask.k !== k && t - r.f[0] < 1250 && /^run/.test(MT.ask.k)) return; /* give the hips a moment to turn */ r.k = k; r.last = t; mtRead(k, r.f[0]); } } else if (!r.f.length) r.k = null; }
-  function mtStroke(s) { const C = TC(), now = performance.now(); MT.w.s = !MT.w.s || s.reach > MT.w.s.reach ? s : MT.w.s; if (now - TH.last < 500) return; if (now - M.last < 400) return;
-    if (s.ext >= C.extT && s.reach >= C.reachT) { TH.last = now; mtRead(s.eUp < C.side ? 'side' : classify(s, true), s.t, s); } else if (s.reach >= Math.min(0.08, C.reachT * 0.5)) { TH.last = now; mtRead('pump', s.t, s); } }
+  function mtStroke(s) { const C = TC(), now = performance.now(); MT.w.s = !MT.w.s || s.reach > MT.w.s.reach ? s : MT.w.s; if (now - TH.last < 500 || now - M.last < 400) { nearStroke(s, true); return; }
+    if (isThrow(s, C)) { TH.last = now; mtRead(s.eUp < C.side ? 'side' : classify(s, true), s.t, s); } else if (s.reach >= Math.min(0.08, C.reachT * 0.5)) { TH.last = now; mtRead('pump', s.t, s); } else nearStroke(s); }
 
   function comboStep(e) { const A = MT.ask, want = A.k.split('+'); A.got = A.got || []; A.got.push(e); const ok = e.kind === want[A.got.length - 1]; if (ok && A.got.length < want.length) { mtFlash('\u2713 ' + MNAME[e.kind], 'Now ' + MNAME[want[A.got.length]].toLowerCase(), 'go'); return; } comboScore(ok); }
   function comboScore(ok) { clearTimeout(MT.timer); const A = MT.ask, k = A.k, want = k.split('+'), got = A.got || [], body = MT.w.body; MT.ask = null; const last = got[got.length - 1], bad = got.length - (ok ? 0 : got.length && last.kind !== want[got.length - 1] ? 1 : 0);
@@ -625,10 +648,10 @@
      changes when you press Save. ---- */
   const SPOT = [['short', 8], ['medium', 18], ['deep', 35]].flatMap(([d, y]) => [['left', 25], ['middle', 0], ['right', -25]].map(([s, a]) => ({ n: d + ' ' + s, d: y, a })));
   const PWR = { touch: 0.42, normal: 0.65, bullet: 0.9 }; /* shares of your fastest throw */
-  function fastThrow(s) { const F = MT.fast; F.push([s.peak, s.hipV, s.shV]); if (F.length < 3) { mtFlash(s.peak.toFixed(1) + ' m/s', 3 - F.length + ' more, as hard as you comfortably can', 'go'); mtUI(); return; }
+  function fastThrow(s) { const F = MT.fast, cb = MT.fcb; F.push([s.peak, s.hipV, s.shV]); if (cb) lvTell(cb, { i: Math.min(2, F.length), n: 3, text: F.length < 3 ? (3 - F.length) + ' more, as hard as you comfortably can.' : '', got: F.length, need: 3, done: false, m: numsOf(s) }); if (F.length < 3) { mtFlash(s.peak.toFixed(1) + ' m/s', 3 - F.length + ' more, as hard as you comfortably can', 'go'); mtUI(); return; }
     const top = i => { const a = F.map(x => x[i]).sort((x, y) => y - x); return +((a[0] + a[1]) / 2).toFixed(2); }; /* the average of your best two, so one bad read never sets it */
     B.cfg.max = { arm: top(0), hip: Math.max(120, top(1)), sh: Math.max(120, top(2)), t: Date.now() }; const C = TC(true), m = B.cfg.max.arm; C.cent = C.cent || {}; Object.keys(PWR).forEach(k => { C.cent[k] = [m * PWR[k], 0]; }); C.pk = m * PWR.normal; if (B.cfg.thS) ['normal', 'bullet', 'touch'].forEach(k => { delete B.cfg.thS[k]; });
-    save(); mtFlash('Your fastest: ' + m.toFixed(1) + ' m/s', 'Everything is measured against that now', 'ok'); MT.timer = setTimeout(() => mtStart('map'), 2600); mtUI(); }
+    save(); mtFlash('Your fastest: ' + m.toFixed(1) + ' m/s', 'Everything is measured against that now', 'ok'); if (cb) { lvStop(); lvTell(cb, { i: 3, n: 3, text: '', got: 3, need: 3, done: true, mph: mph(m) }); return; } MT.timer = setTimeout(() => mtStart('map'), 2600); mtUI(); }
   const cuts = C => { const c = C.cent || {}, v = k => (c[k] || [C.pk * (k === 'touch' ? 0.65 : k === 'bullet' ? 1.4 : 1)])[0]; return [(v('touch') + v('normal')) / 2, (v('normal') + v('bullet')) / 2]; };
   const heat = v => { const [a, b] = cuts(TC()), mix = (p, q, k) => p.map((x, i) => Math.round(x + (q[i] - x) * cl(k, 0, 1))), bl = [70, 150, 255], wh = [255, 255, 255], rd = [255, 60, 50], w = (b - a) * 0.35; return 'rgb(' + (v < (a + b) / 2 ? mix(bl, wh, (v - a + w) / (2 * w)) : mix(wh, rd, (v - b + w) / (2 * w))) + ')'; };
   /* how much of the throw came from the hips and shoulders: 1 = as much as in your own fastest throws, 0 = all arm */
@@ -636,7 +659,7 @@
   const farCap = k => 32 + 28 * k; /* all arm tops out at 32 yards; short throws do not change */
   const orderWords = s => { if (s.hipV == null || s.hipV < 60 && s.shV < 60) return 'all arm: your hips and shoulders barely turned'; const e = 50, o = [['hips', s.tHip], ['shoulders', s.tSh], ['arm', 0]]; const good = s.tHip <= s.tSh + e && s.tSh <= e; return good ? 'hips, shoulders, arm: the right order' : o.sort((a, b) => a[1] - b[1]).map(x => x[0]).join(', then ') + ': start with your hips'; };
   function mapNext() { if (!MT.on || MT.mode !== 'map') return; if (!MT.q.length) MT.q = shuffle(SPOT.map((_, i) => i)); MT.ask = { i: MT.q.shift(), go: performance.now() }; const s = SPOT[MT.ask.i]; mtFlash('Throw: ' + s.n, s.d + ' yards', 'go'); mtUI(); }
-  const landing = (x, C, by) => { const raw = cl(8 + 27 * farFr(x, C, by), 4, 60); return { a: (x.aim - C.y0) * C.yk, raw, d: Math.min(raw, farCap(x.bp == null ? 1 : x.bp)) }; };
+  const landing = (x, C, by) => { const raw = farYds(farFr(x, C, by), x.peak); return { a: (x.aim - C.y0) * C.yk, raw, d: Math.min(raw, farCap(x.bp == null ? 1 : x.bp)) }; };
   function mapThrow(s, kind) { const q = SPOT[MT.ask.i], C = TC(), x = { i: MT.ask.i, aim: bodyAim(s), arm: s.arm, sh: s.sh, loft: s.loft, tl: s.tl, peak: s.peak, up: s.relUp, bp: bodyPart(s), ord: orderWords(s), kind }; MT.spots.push(x); MT.spots = MT.spots.slice(-45); if (MT.load && s.t - MT.load.t < 1500) B.cfg.preOff = B.cfg.preOff == null ? MT.load.dir - x.aim : B.cfg.preOff + (MT.load.dir - x.aim - B.cfg.preOff) * 0.3; /* learns how you load up, so the live spot points where your throws really go */ MT.ask = null; const p = landing(x, C, FAR()), dd = p.d - q.d, da = p.a - q.a, off = [];
     if (Math.abs(dd) > 3) off.push(Math.round(Math.abs(dd)) + ' yards ' + (dd > 0 ? 'long' : 'short')); if (Math.abs(da) > 6) off.push('a little ' + (da > 0 ? 'left' : 'right'));
     mtFlash(MNAME[kind] + ', ' + Math.round(p.d) + ' yards', (off.length ? off.join(', ') : 'right on the spot') + (p.raw - p.d > 2 ? ' (all arm: use your hips to reach ' + Math.round(p.raw) + ')' : ''), 'ok'); mtUI(); clearTimeout(MT.timer); MT.timer = setTimeout(mapNext, 2600); }
@@ -689,8 +712,8 @@
   B.DG = DG; B.dgSend = dgSend;
 
   /* the screens */
-  function mtFlash(a, b, c) { const e = document.getElementById('mtFlash'); if (!e) return; e.className = 'mt-' + c; e.innerHTML = '<b>' + esc(a) + '</b><span>' + esc(b || '') + '</span>'; }
-  function mtStart(mode) { clearTimeout(MT.timer); dgStop(); MT.on = true; MT.mode = mode; MT.ask = MT.res = null; MT.q = []; MT.run = null; newWin(); if (mode === 'spam') mtFlash('Go ahead', 'Do any move and I will name it', 'wait'); if (mode === 'call' || mode === 'combo') { if (mode === 'combo') MT.only = null; mtNext(); } if (mode === 'fast') { MT.fast = []; mtFlash('Throw 3 hard ones', 'As hard as you comfortably can in your room', 'go'); } if (mode === 'map') mapNext(); mtUI(); if (mode === 'dodge') dgStart(); }
+  function mtFlash(a, b, c) { if (B.flashCb) lvTell(B.flashCb, { a, b: b || '', c }); const e = document.getElementById('mtFlash'); if (!e) return; e.className = 'mt-' + c; e.innerHTML = '<b>' + esc(a) + '</b><span>' + esc(b || '') + '</span>'; }
+  function mtStart(mode) { lvStop(); clearTimeout(MT.timer); dgStop(); MT.on = true; MT.mode = mode; MT.ask = MT.res = null; MT.q = []; MT.run = null; newWin(); if (mode === 'spam') mtFlash('Go ahead', 'Do any move and I will name it', 'wait'); if (mode === 'call' || mode === 'combo') { if (mode === 'combo') MT.only = null; mtNext(); } if (mode === 'fast') { MT.fast = []; mtFlash('Throw 3 hard ones', 'As hard as you comfortably can in your room', 'go'); } if (mode === 'map') mapNext(); mtUI(); if (mode === 'dodge') dgStart(); }
   function mtStop() { clearTimeout(MT.timer); dgStop(); MT.on = false; MT.mode = ''; MT.ask = null; const e = document.getElementById('mtFlash'); if (e) { e.className = ''; e.innerHTML = ''; } }
   const rate = k => { const a = (tries[k] || []).slice(-10), ok = a.filter(x => x.ok); const ms = ok.map(x => Array.isArray(x.ms) ? Math.max(...x.ms) : x.ms).sort((x, y) => x - y); return { n: a.length, ok: ok.length, pc: a.length ? ok.length / a.length : null, ms: ms.length ? ms[ms.length >> 1] : null }; };
   function mtUI() { const el = document.getElementById('bcSide'); if (!el || !MT.on) return; const btn = (id, t, on) => '<button type="button" class="bs-more' + (on ? ' on' : '') + '" id="' + id + '">' + t + '</button>'; let h = '';
@@ -710,6 +733,90 @@
     el.innerHTML = h; const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; }; on('mtSpam', () => mtStart('spam')); on('mtCall', () => mtStart('call')); on('mtAll', () => { MT.only = null; mtStart('call'); }); on('mtCombo', () => mtStart('combo')); on('mtDodge', () => mtStart('dodge')); on('mtSave', () => mapSave()); on('mtSave2', () => mapSave(mapFit().best === 'tilt' ? 'arm' : 'tilt')); on('mtFar', () => { MT.far = FAR() === 'tilt' ? 'arm' : 'tilt'; mtUI(); }); on('mtFast', () => bodyTab('fast')); on('afS2', afSave); on('afK2', afKeep); on('afU', afUndo); on('mtSkip', () => mtStart('map')); figHost(); on('mtClear', () => { MT.spots = []; mtStart('map'); });
     el.querySelectorAll('[data-only]').forEach(b => { b.onclick = () => { MT.only = b.dataset.only; mtStart('call'); }; }); el.querySelectorAll('[data-off]').forEach(b => { b.onchange = () => { (B.cfg.off = B.cfg.off || {})[b.dataset.off] = !b.checked; save(); mtUI(); }; }); }
   B.MT = MT; B.mtStart = mtStart; B.mtStop = mtStop; B.mtTries = () => tries; B.mapSave = mapSave; B.mapFit = mapFit; B.rate = rate;
+
+  /* ---------------- throw coaching and free practice for the setup window (Zach, Dec 22: "throw a sidearm throw, and like do all these", then "just
+     spamming different types of moves ... oh, he did this, oh, he did this") ----------------
+     setup.js draws the screens; everything it knows comes from here. BODY.coach asks for one throw or move and says what was read, why, and the one thing to
+     change. BODY.feed names every throw and move live, the almost ones too, and whether the game would take it as he has it set up right now. Same reader as
+     the game and the move test. One of coach, feed, practice, fastest at a time, and none of them ever plays anything in the game. */
+  const KINDS = [['normal', 'Normal throw', 'Ball up by your ear, then throw at your usual speed until your arm is straight.', 1], ['bullet', 'Bullet', 'Same motion, as hard as you comfortably can.', 1], ['touch', 'Touch pass', 'Slow, soft arm. Let it float.', 1],
+    ['side', 'Sidearm', 'Drop your elbow well under your shoulder and whip the ball around low.', 1], ['jump', 'Jump throw', 'Jump first, then throw while both feet are off the floor.', 1], ['pump', 'Pump fake', 'Start the throw hard, then stop with your elbow still bent.', 1],
+    ['jukeL', 'Juke left', 'One quick hop to your left.'], ['jukeR', 'Juke right', 'One quick hop to your right.'], ['spin', 'Spin', 'Jump and whip your shoulders around in the air.'], ['dive', 'Dive', 'Both arms straight out in front, head down between them.'],
+    ['slide', 'Slide', 'Sit all the way down and stay there for a moment.'], ['duck', 'Duck', 'A quick dip, then pop right back up.'], ['hurdle', 'Hurdle', 'Jump straight up off both feet.'], ['runL', 'Run left', 'Quick steps in place with your hips turned left.'], ['runR', 'Run right', 'Quick steps in place with your hips turned right.']]
+    .map(([k, name, how, t]) => ({ k, name, how, throw: !!t })), KN = Object.assign({}, MNAME, { jump: 'Jump throw', throw: 'Throw' }), AN = { normal: 'a normal throw', bullet: 'a bullet', touch: 'a touch pass', side: 'a sidearm', jump: 'a jump throw', pump: 'a pump fake', jukeL: 'a juke left', jukeR: 'a juke right', spin: 'a spin', dive: 'a dive', slide: 'a slide', duck: 'a duck', hurdle: 'a hurdle', run: 'running straight', runL: 'running left', runR: 'running right' };
+  const armKind = k => k === 'pump' || k === 'jump' || THROWS.includes(k), mph = v => Math.round(v * 2.237), cm = v => Math.round(Math.abs(v) * 100), LV = { cb: null, ask: null, id: 0, tm: 0, last: null, pk: null, q: null, dir: 0 };
+  /* yards the game would give this throw, before the miss. null until the practice throws are done */
+  const ydOf = (s, type) => { const C = B.cfg.th; if (!s || !C || !C.done || !type) return null; return Math.round(Math.min(farYds(farFr(s, C), s.peak), s.air ? 15 : type === 'side' ? 30 : type === 'touch' ? 42 : 99)); };
+  const numsOf = s => s ? { ext: Math.round(s.ext), reach: cm(s.reach), mph: mph(s.peak), elbow: Math.round(s.eUp * 100), air: !!s.air } : null; /* elbow bend in degrees, hand forward in cm, hand speed, elbow above (+) or below (-) the shoulder in cm */
+  function lvStop() { clearTimeout(LV.tm); LV.cb = LV.ask = LV.pk = LV.q = null; MT.fcb = null; if (TH.cal && TH.cal.cb) TH.cal = null; if (MT.mode === 'coach' || MT.mode === 'feed' || MT.mode === 'fast') { MT.on = false; MT.mode = ''; } }
+  function lvStart(mode, cb) { lvStop(); mtStop(); TH.cal = null; TH.st = 'idle'; TH.fr = []; TH.last = M.last = 0; M.lastK = null; M.hist.length = 0; newWin(); MT.run = null; MT.on = true; MT.mode = mode; LV.cb = cb; LV.last = null; LV.t0 = performance.now(); }
+  const lvTell = (cb, o) => { try { cb(o); } catch (e) { console.error(e); } };
+
+  /* would the game take it, the way he has it set up now? note = true, but worth knowing */
+  function gameTakes(k, type) { const C = B.cfg, no = why => ({ counts: false, why, note: '' }), yes = note => ({ counts: true, why: '', note: note || '' });
+    if (/^run/.test(k)) return no('Running is still on the keys in the game.'); if (k === 'hurdle') return no('The game does not hurdle from your body yet. Press V.'); if (B.couch) return no('Couch mode is on, so the game only listens to keys and mouse.');
+    if (armKind(k)) { if (!(C.th && C.th.done)) return no('Do the practice throws first, so the game knows your arm.'); if (!C.throws) return no('Arm throws are switched off.'); if (k === 'pump') return isOff('pump') ? no('Pump fakes are switched off.') : yes(); const t = type || k; if (isOff(t)) return yes(KN[t] + ' is switched off, so the game throws it as a normal pass.'); return yes(k === 'jump' ? 'Jump throws go 15 yards at most.' : ''); }
+    if (!C.moves) return no('Body moves are switched off.'); if (C.seated) return no('Body moves are off while you play sitting down.'); if (isOff(gameKey(k))) return no(KN[k] + ' is switched off.'); return yes('Works once you are running with the ball.'); }
+
+  /* what he did (why) and the one thing to change (fix) */
+  function coachThrow(k, r, s) { const C = TC(), w = MT.w, sd = C.side != null ? C.side : -0.1, [lo, hi] = cuts(C), sp = s && mph(s.peak), el = s && Math.round(s.ext) + '\u00b0';
+    const why = r ? 'I read ' + AN[r] + '.' : '';
+    if (!s) return w.n && w.lost > w.n * 0.35 ? ['I lost sight of your throwing hand.', 'Step back or move to the middle so your hand stays in the picture the whole way.'] : !w.cock ? ['I never saw the ball come up.', 'Start with your elbow bent and your hand up by your ear.'] : ['I saw you load up, but no throw after it.', 'Drive your hand straight at the screen, faster: it only got to ' + mph(w.vf) + ' mph.'];
+    if (k === 'pump') return r === 'pump' ? ['', ''] : r ? ['Your arm went all the way out, so that was a real throw.', 'Stop sooner: your elbow got to ' + el + '. Keep it under ' + Math.round(C.extT) + '\u00b0.'] : ['That was too small to be a fake.', 'Start it harder: your hand moved ' + cm(s.reach) + ' cm forward, I need ' + Math.ceil(Math.min(0.08, C.reachT * 0.5) * 100) + '.'];
+    if (r === 'pump' || !r) return s.ext < C.extT ? [r ? 'You stopped short, so I read a pump fake.' : 'Your arm barely came forward.', 'Straighten your arm all the way: your elbow got to ' + el + ', a throw needs ' + Math.round(C.extT) + '\u00b0.'] : [r ? 'Your hand stopped early, so I read a pump fake.' : 'Your hand barely came forward.', 'Follow through: your hand went ' + cm(s.reach) + ' cm forward, a throw needs ' + Math.round(C.reachT * 100) + '.'];
+    if (k === 'jump') return ['I read ' + AN[r] + ' with your feet on the floor.', w.air > 0.035 * TUNE('spin') ? 'You did jump, but the ball left before or after it. Let go while you are in the air.' : 'Jump higher and throw on the way up: both feet have to leave the floor.'];
+    if (r === 'jump') return ['Your feet were off the floor, so I read a jump throw.', 'Keep a foot on the floor when you let go.'];
+    if (k === 'side') return [why, 'Drop your elbow: it was ' + (Math.abs(s.eUp) < 0.02 ? 'level with' : cm(s.eUp) + ' cm ' + (s.eUp > 0 ? 'above' : 'under')) + ' your shoulder. A sidearm needs ' + cm(sd) + ' cm under.'];
+    if (r === 'side') return ['Your elbow was ' + cm(s.eUp) + ' cm under your shoulder, so I read a sidearm.', 'Lift your elbow up to your shoulder.'];
+    const up = k === 'bullet' || k === 'normal' && r === 'touch', need = up ? Math.max(sp, mph(k === 'bullet' ? hi : lo)) : Math.min(sp, mph(k === 'touch' ? lo : hi));
+    return [why, (up ? 'Snap your arm through faster' : 'Slow your arm down') + ': your hand went ' + sp + ' mph, ' + AN[k] + ' is ' + (up ? 'over ' : 'under ') + need + ' for you.']; }
+  /* ask for one throw or move: cb gets one answer. The try starts now */
+  function coach(k, cb) { if (!AN[k] || k === 'run') throw new Error('coach: no such kind: ' + k); lvStart('coach', cb); const A = LV.ask = { k, cb, t: performance.now(), other: null }; LV.tm = setTimeout(() => { if (LV.ask === A) coachEnd(null); }, /^run/.test(k) ? 4800 : 4000); return () => { if (LV.ask === A) lvStop(); }; }
+  function coachRead(e) { const A = LV.ask; if (!A || e.t0 < A.t - 150) return; const arm = armKind(A.k); if (armKind(e.kind) !== arm || /^run/.test(e.kind) && !/^run/.test(A.k)) { A.other = e; return; } coachEnd(e); } /* a step into the throw is not an answer, and neither is an arm swing in a juke */
+  function coachEnd(e) { const A = LV.ask, k = A.k, arm = armKind(k), s = e && e.s || (arm ? MT.w.s : null), read = e ? e.kind : null, ok = read === k, body = MT.w.body, P = partsAll(); let why = '', fix = '', learned = '';
+    if (!ok) { if (!body && !e) { why = 'I could not see all of you.'; fix = P.all || !P.tip ? 'Step back so your head and feet are in the picture.' : /[.!]$/.test(P.tip) ? P.tip : P.tip + '.'; } else if (arm) [why, fix] = coachThrow(k, read, s); else { why = read ? 'I read ' + AN[read] + '.' : A.other ? 'I read ' + AN[A.other.kind] + ', but not ' + AN[k] + '.' : 'I did not read ' + AN[k] + '.'; fix = mtTip(k, e, null); } }
+    if (body || e) { (tries[k] = tries[k] || []).push({ d: Date.now(), ok: ok ? 1 : 0, r: read, ms: ok ? e.ms : null, str: Object.fromEntries(Object.entries(MT.str).map(([a, v]) => [a, +v.toFixed(2)])) }); tries[k] = tries[k].slice(-20); saveTries(); learned = arm ? learnThrow(k, read, s) : mtTune(k, s); }
+    const out = Object.assign({ ask: k, ok, read, name: read ? KN[read] : null, type: e && e.type || null, ms: e ? e.ms : null, why, fix, learned: learned || '', body: !!body, m: numsOf(s), yd: read && read !== 'pump' ? ydOf(s, e.type) : null, guess: arm && !B.cfg.max && !(B.cfg.th && B.cfg.th.done), rate: rate(k) }, read ? { counts: gameTakes(read, e.type).counts, gameWhy: gameTakes(read, e.type).why } : { counts: false, gameWhy: '' }); lvStop(); lvTell(A.cb, out); }
+  /* the reader learns too, only WHICH throw it was. A try that would push touch, normal and bullet into each other is dropped. Sidearm: halfway between his own low and high elbows */
+  function learnThrow(k, read, s) { if (!s || k === 'jump') return ''; const real = read && read !== 'pump', P = B.cfg.thS = B.cfg.thS || {};
+    if (real && !s.air && k !== 'pump') { const n = k === 'side' ? 'eS' : 'eO'; (P[n] = P[n] || []).push(+s.eUp.toFixed(3)); P[n] = P[n].slice(-8); const C = TC(true), was = C.side; fitSide(C); save(); if (k === 'side') return Math.abs(was - C.side) > 0.015 ? 'I moved the sidearm line to fit you: elbow ' + cm(C.side) + ' cm under your shoulder.' : ''; }
+    if (k === 'side' || s.air || k !== 'pump' && !real || read === 'side') return ''; { const [a, b] = cuts(TC()); if (k === 'bullet' && s.peak < b * 0.88 || k === 'touch' && s.peak > a * 1.12 || k === 'normal' && (s.peak < a * 0.88 || s.peak > b * 1.12)) return ''; } /* a sloppy try is yours to fix, not mine to learn */ const C = TC(true), keep = JSON.stringify([C.extT, C.reachT, C.cent, C.pk, P[k] || null]), out = mtTune(k, s), c = C.cent || {}, v = a => c[a] ? c[a][0] : null;
+    if (v('touch') != null && v('normal') != null && v('normal') < v('touch') * 1.15 || v('bullet') != null && v('normal') != null && v('bullet') < v('normal') * 1.15) { const o = JSON.parse(keep); C.extT = o[0]; C.reachT = o[1]; C.cent = o[2]; C.pk = o[3]; if (o[4]) P[k] = o[4]; else delete P[k]; save(); return ''; } return out; }
+  function fitSide(C) { const P = B.cfg.thS || {}, a = P.eS || [], b = P.eO || []; if (a.length < 3 || b.length < 3) return; const x = mean(a), y = mean(b); if (y - x < 0.08) return; C.side = +cl((x + y) / 2, -0.3, -0.04).toFixed(3); }
+
+  /* live: every read goes out at once; an almost-move waits a third of a second, in case it turns into a real one */
+  function feed(cb) { lvStart('feed', cb); LV.pk = { }; return () => { if (LV.cb === cb && MT.mode === 'feed') lvStop(); }; }
+  function feedOut(o) { const cb = LV.cb; if (!cb || MT.mode !== 'feed') return; lvTell(cb, Object.assign({ id: ++LV.id, near: false, note: '', type: null, ms: null, m: null, at: Date.now() }, o)); }
+  function feedRead(e) { const arm = armKind(e.kind), g = gameTakes(e.kind, e.type), pump = e.kind === 'pump'; if (arm && LV.armT && e.t - LV.armT < 700 && g.counts) { g.counts = false; g.why = 'Too soon: leave about 0.7 seconds after a throw or a fake.'; } if (arm) LV.armT = e.t; LV.last = e; LV.q = null;
+    feedOut({ kind: e.kind, name: KN[e.kind], type: e.type, ms: e.ms, counts: g.counts, why: g.why, yd: arm && !pump ? ydOf(e.s, e.type) : null, note: pump && !g.why ? 'Your elbow got to ' + Math.round(e.s.ext) + '\u00b0. A real throw needs ' + Math.round(TC().extT) + '\u00b0.' : g.note, m: numsOf(e.s) }); }
+  const near = (kind, t0, t, why, name) => { if (LV.q && LV.q.rank > 0 && !name) return; if (LV.last && LV.last.t > t0 - 500) return; if (LV.nT && t - LV.nT < 900) return; LV.q = { kind, t0, due: t + 330, why, name: name || 'Almost ' + AN[kind].replace('throw', 'throw'), rank: name ? 1 : 0 }; };
+  /* watches for motions that got close and stopped. One look per picture, only while the live list is on */
+  function nearFeed(L, R, t) { const P = LV.pk; if (!P) return; if (LV.q && t >= LV.q.due) { const q = LV.q; LV.q = null; if (!(LV.last && LV.last.t > q.t0 - 100)) { LV.nT = t; feedOut({ near: true, kind: q.kind, name: q.name, counts: false, why: q.why, ms: null }); } }
+    const busy = TH.st === 'stroke' || t - TH.last < 700 && TH.last > 0 || TH.prev && TH.prev.up > 0.05 && TH.prev.ext < 140 && TH.prev.fwd < 0.1, runs = MT.run && MT.run.f.length > 2, sh = Math.abs(R.sh), drop = M.drop || 0, hop = M.foot0 - R.feet;
+    /* in the air: a spin that did not get around, or a hurdle that was too low */
+    if (hop > 0.02) { if (!P.air) P.air = { t, sh: 0, hop: 0, x: R.hipX, dx: 0 }; P.air.sh = Math.max(P.air.sh, sh); P.air.hop = Math.max(P.air.hop, hop); P.air.dx = Math.max(P.air.dx, Math.abs(R.hipX - P.air.x)); }
+    else if (P.air) { const a = P.air, need = Math.min(115, 90 * TUNE('spin')); P.air = null; if (!busy && !runs) { if (a.sh >= need * 0.55) near('spin', a.t, t, a.sh < need ? 'Whip your shoulders farther: they turned ' + Math.round(a.sh) + '\u00b0, it needs ' + Math.round(need) + '\u00b0.' : 'Jump higher while you turn: both feet have to leave the floor.'); else if (a.dx < 0.05 && a.hop <= 0.056 && t - a.t > 120) near('hurdle', a.t, t, 'Jump higher, straight up.'); } }
+    if (!P.air && !busy && sh > 100) { P.flat = P.flat || t; P.flatN = (P.flatN || 0) + 1; } else if (P.flat && sh < 60) { if (P.flatN > 2 && !busy) near('spin', P.flat, t, 'Get both feet off the floor when you whip around.'); P.flat = 0; P.flatN = 0; }
+    /* a quick step sideways that was too short */
+    if (hop < 0.055 && !busy && !runs && M.hist.length > 2) { const dx = R.hipX - M.hist[0].x, a = Math.abs(dx), need = 0.1 * TUNE('juke'); if (a > need * 0.55 && (!P.jk || a > P.jk.a)) P.jk = { a, dir: dx < 0 ? 1 : -1, t: P.jk ? P.jk.t : M.hist[0].t, n: need }; else if (P.jk && a < P.jk.a * 0.5) { const j = P.jk; P.jk = null; near(j.dir > 0 ? 'jukeR' : 'jukeL', j.t, t, 'Hop farther and faster: your hips moved ' + Math.round(100 * j.a / j.n) + '% of what it needs.'); } } else P.jk = null;
+    /* a dip that was too shallow, or too slow for a duck and too high for a slide */
+    const nd = 0.25 * TUNE('duck'), ns = 0.55 * TUNE('slide'); if (hop < 0.02 && !busy && !runs && drop > nd * 0.6 && t - (M.landT || 0) > 500) { P.dip = P.dip || { t, m: 0 }; P.dip.m = Math.max(P.dip.m, drop); } else if (P.dip && drop < nd * 0.4) { const d = P.dip; P.dip = null; if (!busy && !runs) near('duck', d.t, t, d.m < nd ? 'Dip deeper: you got ' + Math.round(100 * d.m / nd) + '% of the way.' : d.m < ns ? 'Pop back up faster for a duck, or sit all the way down for a slide.' : 'Stay down a little longer for a slide, or pop up faster for a duck.'); }
+    /* both arms out, but not all the way or with the head still up */
+    const both = Math.min(R.armR, R.armL), nv = 140 + (TUNE('dive') - 1) * 40; if (!runs && both > nv - 22 && R.wristY < R.shY + 0.05) { P.dv = P.dv || { t, m: 0, hd: false }; P.dv.m = Math.max(P.dv.m, both); P.dv.hd = P.dv.hd || R.noseY > R.shY - R.torso * 0.25; } else if (P.dv && (both < nv - 30 || R.wristY > R.shY + R.torso * 0.4)) { const d = P.dv; P.dv = null; near('dive', d.t, t, d.m < nv ? 'Straighten both arms: your elbows got to ' + Math.round(d.m) + '\u00b0, it needs ' + Math.round(nv) + '\u00b0.' : 'Drop your head down between your arms.'); } }
+  /* a second juke the other way, sooner than the game allows */
+  function jukeSoon(dir, t) { if (MT.mode === 'feed' && M.lastK === 'juke' && dir !== LV.dir && t - M.last > 250 && !LV.soon) { LV.soon = true; feedOut({ near: true, kind: dir > 0 ? 'jukeR' : 'jukeL', name: 'Second juke, too soon', counts: false, why: 'Leave about 0.8 seconds between two jukes.' }); } }
+  function nearStroke(s, soon) { if (MT.mode !== 'feed') return; const t = performance.now(); if (LV.nT && t - LV.nT < 500) return; LV.nT = t; feedOut({ near: true, kind: 'throw', name: soon ? 'Throw, too soon' : 'Almost a throw', counts: false, why: soon ? 'Leave about half a second after the last thing you did.' : 'Your hand only came ' + cm(s.reach) + ' cm forward. Drive it straight at the screen until your arm is straight.', m: numsOf(s) }); }
+
+  /* the practice round and the fastest throws, without the old card */
+  const practice = { start(cb) { lvStop(); mtStop(); TH.st = 'idle'; TH.lastS = null; TH.cal = { i: 0, got: {}, cb }; calUI(); }, redo() { const C = TH.cal; if (!C) return; if (!(C.got[CAL[C.i][0]] || []).length && C.i > 0) C.i--; delete C.got[CAL[C.i][0]]; TH.lastS = null; calUI(); }, stop() { TH.cal = null; } };
+  function calTell() { const C = TH.cal; if (!C || !C.cb) return; const st = CAL[C.i]; if (st) lvTell(C.cb, { i: C.i, n: CAL.length, text: st[2], got: (C.got[st[0]] || []).length, need: st[1], done: false, m: numsOf(TH.lastS) }); }
+  function fastest(cb) { lvStart('fast', null); MT.fast = []; MT.fcb = cb; const text = 'Throw 3, as hard as you comfortably can in your room.'; lvTell(cb, { i: 0, n: 3, text, got: 0, need: 3, done: false }); return () => { if (MT.fcb === cb) lvStop(); }; }
+  /* the live camera picture, drawn into another canvas; null = stop. Resolves to { ok, err } once he is being tracked */
+  async function view(cv) { VIEW.cv = cv || null; if (!cv) { lvStop(); if (TH.cal && TH.cal.cb) TH.cal = null; B.bodyOn = !!(bodyEl && !bodyEl.hidden); camMaybeStop(); return { ok: true, err: '' }; } B.bodyOn = true; const ok = await trackerOn('pose'); if (ok) READER.load(V, fsr, BODY_BASE).catch(e => { B.err = 'The head and hand reader did not load: ' + (e.message || e); uiStatus(); }); return { ok, err: ok ? '' : B.err }; }
+  /* adding the phone: cb gets { up, qr, url, msg, line, squared, squaring, live, where } on every change; null = close that screen */
+  function phone(cb) { PH.ucb = cb || null; if (cb) phTab(true); else phTab(false); }
+  function phTold() { if (PH.ucb) lvTell(PH.ucb, { up: !!PH.up, qr: !PH.up && PH.K && window.LINK ? LINK.qr(phUrl()) : '', url: !PH.up && PH.K ? phUrl() : '', msg: PH.msg || '', line: PH.up ? phSay() : '', squared: !!PH.sq, squaring: !!PH.sqr, live: phLive(), where: PH.sq ? phWhere() : '' }); }
+  Object.assign(B, { kinds: KINDS, coach, feed, practice, fastest, view, phone, gameTakes, parts: partsAll, phoneTell: o => { if (PH.up && PH.K) PH.K.tell(o); return !!PH.up; }, onPhone: cb => { PH.mcb = cb; }, onFlash: cb => { B.flashCb = cb; }, LV });
 
   /* ---------------- voice hot routes (Prompt 90): "hot" + who + route, at the line, through the game's own hot route editor ---------------- */
   const RT_ALIAS = { fly: 'go', nine: 'go', streak: 'go', vertical: 'go', drag: 'shallow', 'quick out': 'quickOut', 'speed out': 'quickOut', 'stop and go': 'stopGo', 'slant and go': 'sluggo', 'deep in': 'dig', 'curl route': 'curl', 'in route': 'in5', 'out route': 'out', mesh: 'meshHigh', 'stop go': 'stopGo', 'slant go': 'sluggo' };
@@ -857,7 +964,7 @@
   }
   /* the call lasts from the snap to the release: a new snap clears it */
   let lastState = null;
-  function watch() { if (S.state !== lastState) { if (S.state === 'snapping' || S.state === 'presnap') { B.call = null; TH.pend = false; } if (S.state === 'presnap') B.vSnapLive = false; lastState = S.state; uiStrip(); } }
+  function watch() { if (S.state !== lastState) { if (S.state === 'snapping' || S.state === 'presnap') { B.call = null; TH.pend = false; } if (S.state === 'snapping' && isPlayMode() && (LV.cb || LV.ask)) { const cb = LV.cb; lvStop(); if (cb) lvTell(cb, { stopped: true }); } /* a play is starting: your body belongs to the game again */ if (S.state === 'presnap') B.vSnapLive = false; lastState = S.state; uiStrip(); } }
   B.callType = () => { const c = B.call; return c && (S.state === 'live' || S.state === 'snapping') ? c : null; };
 
   /* ---------------- the reminder strip and the Settings panel ---------------- */
@@ -906,16 +1013,31 @@
       '<table style="max-width:560px">' + CMDS.map(([k, l]) => '<tr><td>' + esc(l) + '</td><td><input type="text" data-bw="' + k + '" value="' + esc(B.cfg.words[k] || '') + '"></td></tr>').join('') + '</table>' +
       '<div class="row"><button type="button" class="btn" id="bsReset">Back to the starting words</button></div></div></div>';
   }
+  /* every switch goes through here: the old panel and the setup window. Resolves to { ok, err, need } */
+  const mark = (id, v) => { const e = document.getElementById(id); if (e) e.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); };
+  async function opt(k, v) { const C = B.cfg, done = (ok, err, need) => { uiStatus(); uiStrip(); return { ok, err: ok ? '' : err || B.err || '', need: need || '' }; }; let ok = true;
+    if (k === 'head') { C.head = v === true ? 'smooth' : v || 'off'; save(); if (C.head === 'off') { headStop(); B.err = ''; } else ok = await headStart(); return done(ok); }
+    if (k === 'hands') { C.hands = !!v; save(); if (v) ok = await trackerOn('hand'); else { feedHand(null); camMaybeStop(); } return done(ok); }
+    if (k === 'moves') { C.moves = !!v; save(); if (v) ok = await trackerOn('pose'); else camMaybeStop(); return done(ok); }
+    if (k === 'throws') { if (v && !(C.th && C.th.done)) return done(false, 'Do the practice throws first.', 'practice'); C.throws = !!v; save(); if (v) ok = await trackerOn('pose'); else camMaybeStop(); return done(ok); }
+    if (k === 'voice') { C.voice = !!v; save(); if (v) ok = voiceStart(); else { voiceStop(); B.err2 = ''; } return done(ok, B.err2); }
+    if (k === 'clap') { C.clap = !!v; save(); if (v) { ok = await clapStart(); if (!ok) { C.clap = false; save(); } } else clapStop(); return done(ok, B.err3); }
+    if (k === 'hand') { C.hand = v === 'L' ? 'L' : 'R'; save(); return done(true); }
+    if (k === 'couch') { setCouch(!!v); return done(true); }
+    if (k === 'strip' || k === 'gain') { C[k] = k === 'gain' ? cl(+v || 2.5, 1.5, 4) : !!v; save(); return done(true); }
+    if (k.slice(0, 4) === 'off:') { (C.off = C.off || {})[gameKey(k.slice(4))] = !!v; save(); return done(true); } /* off:bullet, true = the game ignores it */
+    return done(false, 'No such switch: ' + k); }
+  B.opt = opt;
   function panelBind() {
     const P = document.getElementById('bodySet'); if (!P) return;
-    P.querySelectorAll('#bsHead button').forEach(b => b.onclick = async () => { B.cfg.head = b.dataset.v; save(); P.querySelectorAll('#bsHead button').forEach(x => x.classList.toggle('on', x === b)); if (B.cfg.head === 'off') { headStop(); B.err = ''; } else await headStart(); uiStatus(); });
-    P.querySelectorAll('#bsVoice button').forEach(b => b.onclick = () => { B.cfg.voice = b.dataset.v === '1'; save(); P.querySelectorAll('#bsVoice button').forEach(x => x.classList.toggle('on', x === b)); if (B.cfg.voice) voiceStart(); else { voiceStop(); B.err2 = ''; } uiStatus(); });
-    P.querySelectorAll('#bsHands button').forEach(b => b.onclick = async () => { B.cfg.hands = b.dataset.v === '1'; save(); P.querySelectorAll('#bsHands button').forEach(x => x.classList.toggle('on', x === b)); if (B.cfg.hands) await trackerOn('hand'); else { feedHand(null); camMaybeStop(); } uiStatus(); });
-    document.getElementById('bsMoves').onchange = async e => { B.cfg.moves = e.target.checked; save(); if (B.cfg.moves) await trackerOn('pose'); else camMaybeStop(); uiStatus(); };
-    document.getElementById('bsThrows').onchange = async e => { if (e.target.checked && !(B.cfg.th && B.cfg.th.done)) { e.target.checked = false; closeDrawer(); calStart(); return; } B.cfg.throws = e.target.checked; save(); if (B.cfg.throws) await trackerOn('pose'); else camMaybeStop(); uiStatus(); };
+    P.querySelectorAll('#bsHead button').forEach(b => b.onclick = () => { mark('bsHead', b.dataset.v); opt('head', b.dataset.v); });
+    P.querySelectorAll('#bsVoice button').forEach(b => b.onclick = () => { mark('bsVoice', b.dataset.v); opt('voice', b.dataset.v === '1'); });
+    P.querySelectorAll('#bsHands button').forEach(b => b.onclick = () => { mark('bsHands', b.dataset.v); opt('hands', b.dataset.v === '1'); });
+    document.getElementById('bsMoves').onchange = e => { opt('moves', e.target.checked); };
+    document.getElementById('bsThrows').onchange = async e => { if (e.target.checked && !(B.cfg.th && B.cfg.th.done)) { e.target.checked = false; closeDrawer(); calStart(); return; } opt('throws', e.target.checked); };
     P.querySelectorAll('#bsHandLR button').forEach(b => b.onclick = () => { B.cfg.hand = b.dataset.v; save(); P.querySelectorAll('#bsHandLR button').forEach(x => x.classList.toggle('on', x === b)); });
     document.getElementById('bsCal').onclick = () => { closeDrawer(); calStart(); };
-    document.getElementById('bsClap').onchange = async e => { B.cfg.clap = e.target.checked; save(); if (B.cfg.clap) { if (!await clapStart()) { B.cfg.clap = e.target.checked = false; save(); toastB(B.err3); } } else clapStop(); uiStrip(); };
+    document.getElementById('bsClap').onchange = async e => { const r = await opt('clap', e.target.checked); if (!r.ok) { e.target.checked = false; toastB(r.err); } };
     document.getElementById('bsCouch').onclick = () => setCouch(!B.couch);
     document.getElementById('bsBody').onclick = () => { closeDrawer(); bodyOpen(); };
     document.getElementById('bsMore').onclick = () => { const m = document.getElementById('bsMorePane'); m.hidden = !m.hidden; document.getElementById('bsMore').textContent = m.hidden ? 'More' : 'Less'; };
@@ -937,11 +1059,11 @@
   /* a voice snap has no click, so the browser will not lock the mouse: skip the lock request then (no "mouse lock isn't available" switch), and let the
      first click of that play take the mouse instead of throwing */
   const rl0 = requestLock; requestLock = function () { if (B.vSnap) return; return rl0.apply(this, arguments); };
-  const sp0 = showPause; showPause = function () { if (B.vSnap || (B.vSnapLive && !document.pointerLockElement && (S.state === 'snapping' || S.state === 'live'))) return; return sp0.apply(this, arguments); }; /* and no pause card for the missing lock: the play runs (your head, voice and arm need no mouse) */
+  const sp0 = showPause; showPause = function () { if (AF.open === 'pick' && drillOn() || B.vSnap || (B.vSnapLive && !document.pointerLockElement && (S.state === 'snapping' || S.state === 'live'))) return; return sp0.apply(this, arguments); }; /* and no pause card for the missing lock: the play runs (your head, voice and arm need no mouse) */
   canvas.addEventListener('mousedown', e => { if (e.button !== 0 || !B.vSnapLive || S.state !== 'live' || settings.aim !== 'look' || S.lockFailed || document.pointerLockElement) return;
     e.stopImmediatePropagation(); e.preventDefault(); B.vSnapLive = false; rl0(); }, true);
   const pr0 = pipRender; pipRender = function () { const r = pr0.apply(this, arguments); try { rearDraw(); } catch (e) {} return r; };
-  const rs0 = renderSettings; renderSettings = function () { const r = rs0.apply(this, arguments); try { const host = document.getElementById('drawerBody'), g = document.getElementById('sGuide'); if (host && !document.getElementById('bodySet')) { const sm = [...host.querySelectorAll('button')].find(x => x.textContent.trim() === 'Simple'), row = sm && sm.parentElement && sm.parentElement.parentElement; if (row && row !== host) row.insertAdjacentHTML('beforeend', panelHTML()); else host.insertAdjacentHTML('afterbegin', panelHTML()); panelBind(); } /* in the Simple / Full row, so Settings still fits without scrolling */ } catch (e) { console.error(e); } return r; };
+  const rs0 = renderSettings; renderSettings = function () { const r = rs0.apply(this, arguments); try { const host = document.getElementById('drawerBody'), g = document.getElementById('sGuide'); if (host && !window.SETUP && !document.getElementById('bodySet')) { const sm = [...host.querySelectorAll('button')].find(x => x.textContent.trim() === 'Simple'), row = sm && sm.parentElement && sm.parentElement.parentElement; if (row && row !== host) row.insertAdjacentHTML('beforeend', panelHTML()); else host.insertAdjacentHTML('afterbegin', panelHTML()); panelBind(); } /* in the Simple / Full row, so Settings still fits without scrolling */ } catch (e) { console.error(e); } return r; };
   addEventListener('keydown', e => { if (e.key === '`' && !e.repeat && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) setCouch(!B.couch); });
   addEventListener('keydown', e => { if (e.key === '=' && !e.repeat && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) { B.recenter(); } });
   setInterval(watch, 100);
