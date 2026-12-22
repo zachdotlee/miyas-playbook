@@ -107,7 +107,7 @@
   B.took = () => { const v = JOB.owed; JOB.owed = 0; return v; };
   B.perf = () => ({ camera: B.fps, tracking: +JOB.ms.toFixed(1), game: FPSG.v }); /* pictures a second from the camera, ms each tracker takes, pictures a second the game draws */
   const FPSG = { n: 0, t: 0, v: 0 }; (function tick(t) { FPSG.n++; if (t - FPSG.t > 1000) { FPSG.v = Math.round(FPSG.n * 1000 / (t - FPSG.t)); FPSG.n = 0; FPSG.t = t; } requestAnimationFrame(tick); })(performance.now());
-  const poseNeed = () => B.bodyOn || runner() || spikeOK() || thLive() || stepLive() || B.cfg.room && S.state === 'live' && (B.cfg.throws || B.cfg.moves);
+  const poseNeed = () => B.bodyOn || runner() || runLive() || spikeOK() || thLive() || stepLive() || B.cfg.room && S.state === 'live' && (B.cfg.throws || B.cfg.moves);
   /* one path for the camera and for tests: degrees, + = you turned to your right */
   function feedYaw(deg) {
     const nowT = performance.now(), dT = B.yT ? cl((nowT - B.yT) / 1000, 0.01, 0.2) : 0.033; B.yT = nowT; if (B.yaw != null) B.yV = (B.yV || 0) + (Math.abs(deg - (B.yR == null ? deg : B.yR)) / dT - (B.yV || 0)) * 0.3; B.yR = deg;
@@ -354,9 +354,10 @@
     if (M.sh0 == null) M.sh0 = R.shY; else if (M.foot0 - R.feet < 0.015 && t - (M.landT || 0) > 100) M.sh0 = R.shY < M.sh0 ? R.shY : M.sh0 + (R.shY - M.sh0) * 0.01; /* standing height: the highest the shoulders have been lately with the feet down (a jump is not taller) */
     M.hist.push({ t, x: R.hipX, y: R.shY }); while (M.hist.length && t - M.hist[0].t > 400) M.hist.shift();
     const drop = (R.shY - M.sh0) / R.torso; /* how far the shoulders sank, in torso lengths */ M.drop = drop; M.L = L; FIG.at = t;
+    try { runFeed(L, Wd, R, t); } catch (e) { console.error(e); }
     try { thFeed(Wd, R, t); } catch (e) { console.error(e); }
-    if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24].concat(MT.ask && /^run/.test(MT.ask.k) || LV.ask && /^run/.test(LV.ask.k) ? [27, 28] : []).every(k => inPic(L[k])); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
-      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0); if (NB.legs) runRead(L, R, t);
+    if (MT.on) { const w = MT.w; w.body = w.body || [0, 11, 12, 23, 24].every(k => inPic(L[k])); if (air) { w.air = Math.max(w.air, M.foot0 - R.feet); w.sh = Math.max(w.sh, Math.abs(R.sh)); seen('spin', Math.abs(R.sh) / 90); } else if (t - (M.landT || 0) >= 500) { seen('slide', drop / 0.55); seen('duck', drop / 0.25); }
+      const both = Math.min(R.armR, R.armL); if (R.wristY < R.shY + 0.03) { w.ext2 = Math.max(w.ext2, both); if (R.noseY > R.shY - R.torso * 0.25) seen('dive', 1 + (both - 140) / 40); } seen('juke', M.hist.length ? Math.abs(R.hipX - M.hist[0].x) / 0.1 : 0);
       { const h = L[B.cfg.hand === 'L' ? 15 : 16]; w.n++; if (h.visibility != null && h.visibility < 0.4 || h.x < 0 || h.x > 1 || h.y < 0) w.lost++; if (TH.st !== 'idle') { w.cock = true; w.vf = Math.max(w.vf, TH.prev && TH.prev.vf || 0); } } if (MT.mode === 'feed') nearFeed(L, R, t); }
     else if (spikeOK()) { /* the throwing hand goes up past the shoulder, then is slammed straight down below the hip and held there half a second */
       const wr = L[16], hipY = (L[23].y + L[24].y) / 2; if (wr.y < R.shY) M.spUp = t;
@@ -364,7 +365,7 @@
       return; }
     if (!runner() && !MT.on) { M.sec = null; M.low = 0; return; }
     if (MT.on && (TH.st === 'stroke' || performance.now() - TH.last < 450)) return; /* the test reads throws and running moves at once: a throw is not also a juke */
-    M.sec = secureRead(L); if (!MT.on) runQ();
+    M.sec = RN.arms ? null : secureRead(L); /* pumping your arms is running, not carrying it loose */ if (!MT.on) runQ();
     const ball = MT.on && TH.prev && TH.prev.up > 0.05 && TH.prev.ext < 140 && TH.prev.fwd < 0.1; /* the ball is up by your ear: turning your hips to throw is not a spin or a juke */ if (ball) M.hist.length = 0;
     if (MT.on && !ball && air && !M.hopDone && t - M.hopT >= 90 && M.foot0 - R.feet > 0.055 && M.maxSh < 40) { M.hopDone = true; if (Math.abs(R.hipX - M.hopX) < 0.05) { fire('hurdle', 0, M.hopT); return; } }
     if (!ball && air && M.maxSh >= Math.min(115, 90 * tu('spin')) && t - M.hopT < 600) { fire('spin', 0, M.hopT); return; }
@@ -396,6 +397,31 @@
   B.setCouch = setCouch;
   B.feedPose = feedPose; B.M = M;
 
+  /* ---------------- running (Zach, Dec 22): pump both arms, or jog in place ----------------
+     Both arms swinging in turn start a run; they stay low by the ribs, so from the hips up is enough. Jogging in place starts one too when your feet are in the
+     picture. Once you run, the free arm alone keeps it going, and so do both hands together at the chest: that is "about to throw", you keep rolling at the same
+     speed. Hands down = stop. Faster swings = faster run. Your hips say which way: square = the way you look, turned = that way. */
+  const zig = () => ({ x: null, d: 0, tx: 0, f: [] }); /* counts real changes of direction: a swing has to come back by h to count */
+  function zag(z, v, h, t) { if (z.x == null) { z.x = v; z.tx = t; } if (!z.d) { if (Math.abs(v - z.x) > h) { z.d = Math.sign(v - z.x); z.x = v; z.tx = t; } } else if ((v - z.x) * z.d > 0) { z.x = v; z.tx = t; } else if ((z.x - v) * z.d > h) { z.f.push(z.tx); z.d = -z.d; z.x = v; z.tx = t; } while (z.f.length && t - z.f[0] > 1500) z.f.shift(); }
+  const RN = { on: false, R: zig(), L: zig(), G: zig(), h: [], hip: 0, k: 1, a: 0, keep: 0, src: '', arms: false, t0: 0, t: 0, dt: -1 }; B.RN = RN;
+  function runFeed(L, Wd, R, t) { if (t - RN.t > 700) { RN.R = zig(); RN.L = zig(); RN.G = zig(); RN.h = []; RN.on = false; RN.hip = 0; } const dt = cl((t - RN.t) / 1000, 0.008, 0.2); RN.t = t; { const wind = TH.st === 'stroke' || TH.st === 'cocked' && TH.prev && TH.prev.up > -0.1, slow = RN.on && (wind || RN.src === 'hands' || RN.src === 'throw' || performance.now() - TH.last < 600); if (!(RN.on && wind)) RN.hip += (R.hips - RN.hip) * (1 - Math.exp(-dt / (slow ? 0.7 : 0.12))); } /* turning sideways to load a throw is not turning the run */
+    const T = R.torso || 0.24, v = i => (L[i].y - L[i - 4].y) / T, bent = i => elbow(Wd[i - 4], Wd[i - 2], Wd[i]) < 150, see = inPic(L[15]) && inPic(L[16]), a = v(16), b = v(15);
+    if (inPic(L[16])) zag(RN.R, a, 0.13, t); if (inPic(L[15])) zag(RN.L, b, 0.13, t); if (NB.legs) zag(RN.G, (L[27].y - L[28].y) / T, 0.16, t);
+    RN.h.push([t, a, b]); while (t - RN.h[0][0] > 900) RN.h.shift(); let ma = 0, mb = 0, sa = 0, sb = 0, sc = 0; const n = RN.h.length; RN.h.forEach(q => { ma += q[1] / n; mb += q[2] / n; }); RN.h.forEach(q => { sa += (q[1] - ma) ** 2; sb += (q[2] - mb) ** 2; sc += (q[1] - ma) * (q[2] - mb); }); const turns = sa && sb ? sc / Math.sqrt(sa * sb) : 0; /* near -1 = one arm up while the other is down */
+    const age = z => z.f.length ? t - z.f[z.f.length - 1] : 1e9, cnt = (z, w) => z.f.filter(q => t - q < w).length, both = see && cnt(RN.R, 1400) >= 2 && cnt(RN.L, 1400) >= 2 && age(RN.R) < 550 && age(RN.L) < 550 && turns < -0.4 && bent(15) && bent(16) && Math.min(a, b) > -0.15, legs = NB.legs && cnt(RN.G, 1300) >= 4 && age(RN.G) < 550;
+    const F = B.cfg.hand === 'L' ? RN.R : RN.L, sw = Math.hypot((L[11].x - L[12].x) * 4 / 3, L[11].y - L[12].y), hands = see && Math.hypot((L[15].x - L[16].x) * 4 / 3, L[15].y - L[16].y) < Math.max(sw, T * 0.5) * 0.6 && Math.max(a, b) < 0.85 && Math.min(a, b) > -0.2, load = TH.st === 'stroke' || TH.st === 'cocked' && TH.prev && TH.prev.up > -0.1;
+    if (!RN.on && (both || legs)) { RN.on = true; RN.keep = t; const z = both ? RN.R : RN.G; RN.t0 = z.f[Math.max(0, z.f.length - 4)]; }
+    if (RN.on) { const src = both ? 'arms' : legs ? 'legs' : hands ? 'hands' : load ? 'throw' : age(F) < 550 ? 'arm' : age(F === RN.R ? RN.L : RN.R) < 450 ? 'arm' : ''; if (src) { RN.keep = t; RN.src = src; } else if (t - RN.keep > 150) { RN.on = false; RN.src = ''; }
+      const z = legs && !both ? RN.G : cnt(F, 1400) >= 2 ? F : null; if (z && (src === 'arms' || src === 'legs' || src === 'arm') && z.f.length >= 3) { const hz = (z.f.length - 1) / 2 / ((z.f[z.f.length - 1] - z.f[0]) / 1000), k = cl(0.55 + 0.45 * (hz - 1.1) / 1.1, 0.5, 1); RN.k += (k - RN.k) * (1 - Math.exp(-dt / 0.25)); } }
+    else RN.k = 0.75;
+    RN.arms = Math.min(age(RN.R), age(RN.L)) < 500 && (RN.on ? RN.src === 'arms' || RN.src === 'arm' : cnt(RN.R, 1400) + cnt(RN.L, 1400) >= 3 && turns < -0.4);
+    const h = Math.abs(RN.hip) < 8 ? 0 : Math.sign(RN.hip) * Math.min(80, (Math.abs(RN.hip) - 8) * 3); RN.a += (h - RN.a) * (1 - Math.exp(-dt / 0.1)); if (MT.on) runTell(R, t); }
+  /* the setup window and the move test: name it once when it starts and again when you turn */
+  function runTell(R, t) { MT.w.flips = Math.max(MT.w.flips, RN.R.f.length, RN.G.f.length); if (Math.abs(RN.hip) > Math.abs(MT.w.hip) && MT.w.flips > 1) MT.w.hip = RN.hip; if (!RN.on) { RN.k0 = null; return; }
+    const k = RN.hip > 15 ? 'runL' : RN.hip < -15 ? 'runR' : 'run'; if (k === RN.k0) return; if (!RN.k0 && k === 'run' && t - RN.t0 < 1500 && (MT.ask && /^run[LR]/.test(MT.ask.k) || LV.ask && /^run[LR]/.test(LV.ask.k))) return; /* give the hips a moment to turn */ RN.k0 = k; mtRead(k, RN.t0); }
+  const runLive = () => !!B.cfg.moves && !B.cfg.seated && !B.couch && B.cfg.run !== false && S.state === 'live' && !S.paused && !S.planning && !S.rbCarry && (S.phase === 'pre' || S.carrier === qbP);
+  B.runK = () => RN.dt === S.t ? RN.k : 1; /* share of his top speed, only while your body is what moves him */
+
   /* ---------------- where you stand in the room (Zach, Dec 21): the safety line and small steps in the pocket ----------------
      The size of your whole skeleton in the picture gives your distance (crouching or turning does not change it), your hips give left and right. x = meters to
      your left of the camera's middle, z = meters from the camera. Only changes matter, so a camera with a different lens still works. */
@@ -423,7 +449,8 @@
   function steps(t) { const busy = TH.st === 'stroke' || performance.now() - TH.last < 600 || M.air || M.drop > 0.2, on = B.testSteps || stepLive() && (S.qbCtl || S.t >= DROPS[S.drop].time); if (!on || busy || RM.ax == null) { RM.ax = RM.x; RM.az = RM.z; RM.go = 0; if (!on) RM.want = null; return; }
     const dx = RM.x - RM.ax, dz = RM.z - RM.az, sp = Math.hypot(RM.vx, RM.vz); if (!RM.go && Math.abs(dx) < STEP.dx && Math.abs(dz) < STEP.dz) { if (sp < 0.12) { RM.ax += dx * 0.05; RM.az += dz * 0.05; } return; } /* swaying is not a step */
     if (!RM.go) { RM.go = t; RM.n = (RM.n || 0) + 1; } const W = RM.want = RM.want || { f: 0, s: 0, x: qbP.x, z: qbP.z }; W.s -= dx * STEP.gain; W.f -= dz * STEP.gain; RM.ax = RM.x; RM.az = RM.z; if (sp < 0.12 && t - RM.go > 150) RM.go = 0; } /* once it is a step, he follows all of it until you stop */
-  const mi0 = moveInput; moveInput = function () { const k = mi0.apply(this, arguments), W = RM.want; if (!W || PRE.stepping) return k; if (k.f || k.s || !stepLive()) { RM.want = null; return k; }
+  const mi0 = moveInput; moveInput = function () { const k = mi0.apply(this, arguments), W = RM.want; if (RN.on && !PRE.stepping && !(k.f || k.s) && runLive() && RN.t > performance.now() - 500) { const pl = curPlay() || {}; if (!(pl.run && !S.runCtl && Math.abs(RN.a) < 25)) { RM.want = null; RN.dt = S.t; return { f: Math.cos(RN.a * D2R), s: -Math.sin(RN.a * D2R) }; } } /* a called run follows the hole until you turn */
+    if (!W || PRE.stepping) return k; if (k.f || k.s || !stepLive()) { RM.want = null; return k; }
     const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), dx = qbP.x - W.x, dz = qbP.z - W.z; W.f -= dx * fx + dz * fz; W.s -= -dx * fz + dz * fx; W.x = qbP.x; W.z = qbP.z; /* what he has covered since the last look comes off what you asked for */
     const vf = qbP.vx * fx + qbP.vz * fz, vs = -qbP.vx * fz + qbP.vz * fx, go = (w, v) => { const r = w - v * 0.16; return Math.abs(r) > 0.22 ? Math.sign(r) : 0; }; let f = go(W.f, vf), s = go(W.s, vs); if (f > 0 && qbP.z > S.los - 1) f = 0; if (!f && !s && Math.hypot(qbP.vx, qbP.vz) < 0.3) RM.want = null; return { f, s }; };
   B.RM = RM; B.STEP = STEP; B.roomFeed = roomFeed; B.edge = edge;
@@ -520,7 +547,7 @@
     TH.ring = TH.ring || []; TH.ring.push(f); while (TH.ring.length && t - TH.ring[0].t > 1100) TH.ring.shift(); if (MT.on) mapLive(f);
     if (TH.st !== 'stroke') {
       if (TH.st === 'cocked' && f.vf > 1.0) { TH.st = 'stroke'; TH.fr = [TH.cock, f]; TH.t0 = t; TH.pv = f.vf; return; } /* the hand drives toward the screen */
-      if (f.ext < 140 && (f.fwd < 0.08 && f.up > -0.1 || f.fwd < 0.02 && f.up > -0.25 && Math.hypot(f.fwd, f.lat) > 0.22)) { TH.st = 'cocked'; TH.cock = f; TH.tilt = TH.tilt == null || t - (TH.tiltT || 0) > 400 ? f.tl : TH.tilt + (f.tl - TH.tilt) * 0.4; TH.tiltT = t; } /* the ball up by your ear, elbow bent; or lower but well out to the side or behind you, the way a sidearm loads */
+      if (RN.arms ? f.ext < 140 && (f.up > 0.04 && f.fwd < 0.08 || f.up > -0.3 && f.fwd < 0.05 && Math.abs(f.lat) > 0.36) /* while you pump your arms, only a hand up by the ear or loaded wide out to the side is a throw coming */ : f.ext < 140 && (f.fwd < 0.08 && f.up > -0.1 || f.fwd < 0.02 && f.up > -0.25 && Math.hypot(f.fwd, f.lat) > 0.22)) { TH.st = 'cocked'; TH.cock = f; TH.tilt = TH.tilt == null || t - (TH.tiltT || 0) > 400 ? f.tl : TH.tilt + (f.tl - TH.tilt) * 0.4; TH.tiltT = t; } /* the ball up by your ear, elbow bent; or lower but well out to the side or behind you, the way a sidearm loads */
       else if (TH.st === 'cocked' && f.up < -0.3) TH.st = 'idle'; /* the arm dropped to your side */
       return; }
     TH.fr.push(f);
@@ -551,7 +578,7 @@
   function armCount(s) { const C = TC(), day = new Date().toDateString(), A = B.cfg.arm && B.cfg.arm.day === day ? B.cfg.arm : B.cfg.arm = { day, all: 0, hard: 0 }; if (!isThrow(s, C)) return; A.all++; if (s.peak >= cuts(C)[1]) { A.hard++; if (A.hard >= 30 && (A.hard - 30) % 15 === 0) toastB(A.hard + ' hard throws today. Give your arm a few minutes, and stop if your shoulder or elbow hurts.'); } save(); }
   const afWords = () => { const N = (B.cfg.af || []).slice(-10); return N.length < 3 ? '' : N.filter(x => x.ok).length + ' of your last ' + N.length + ' throws went where you meant.'; }; const armWords = () => { const A = B.cfg.arm && B.cfg.arm.day === new Date().toDateString() ? B.cfg.arm : { all: 0, hard: 0 }; return 'Today: ' + A.all + ' throw' + (A.all === 1 ? '' : 's') + ', ' + A.hard + ' hard.'; };
   B.armWords = armWords;
-  function onStroke(s) { chain(s); TH.lastS = s; armCount(s);
+  function onStroke(s) { if (RN.arms && !TH.cal && !isThrow(s, TC())) return; /* an arm swing is not a pump fake */ chain(s); TH.lastS = s; armCount(s);
     if (TH.cal) { calStroke(s); return; }
     if (MT.on) { mtStroke(s); return; }
     const C = B.cfg.th; if (!C || !C.done) return; const now = performance.now(); if (now - TH.last < 700) return;
@@ -700,10 +727,6 @@
     else if (MT.mode === 'call' && MT.ask && MT.ask.go && evT >= MT.ask.go - 150) mtScore(e);
     else if (MT.mode === 'map' && s && MT.ask && THROWS.includes(kind)) mapThrow(s, kind); }
   const delayWords = (k, ms) => (ms / 1000).toFixed(2) + ' s after ' + (THROWS.includes(k) ? 'the release' : k === 'pump' ? 'you stopped' : k === 'slide' ? 'you got down' : 'you started');
-  /* running in place: the feet take turns coming up; your hips say which way. The game does not run from this yet: read only */
-  function runRead(L, R, t) { const d = (L[27].y - L[28].y) / R.torso, sg = d > 0.1 ? 1 : d < -0.1 ? -1 : 0, r = MT.run = MT.run || { f: [], sg: 0, hip: 0, last: 0 }; r.hip += (R.hips - r.hip) * 0.25;
-    if (sg && sg !== r.sg) { r.sg = sg; r.f.push(t); } while (r.f.length && t - r.f[0] > 1300) r.f.shift(); MT.w.flips = Math.max(MT.w.flips, r.f.length); if (Math.abs(r.hip) > Math.abs(MT.w.hip) && r.f.length > 1) MT.w.hip = r.hip;
-    if (r.f.length >= 4) { const k = r.hip > 15 ? 'runL' : r.hip < -15 ? 'runR' : 'run'; if (k !== r.k || t - r.last > 2500) { if (MT.mode === 'call' && MT.ask && MT.ask.k !== k && t - r.f[0] < 1250 && /^run/.test(MT.ask.k)) return; /* give the hips a moment to turn */ r.k = k; r.last = t; mtRead(k, r.f[0]); } } else if (!r.f.length) r.k = null; }
   function mtStroke(s) { const C = TC(), now = performance.now(); MT.w.s = !MT.w.s || s.reach > MT.w.s.reach ? s : MT.w.s; if (now - TH.last < 500 || now - M.last < 400) { nearStroke(s, true); return; }
     if (isThrow(s, C)) { TH.last = now; mtRead(s.eUp < C.side ? 'side' : classify(s, true), s.t, s); } else if (s.reach >= Math.min(0.08, C.reachT * 0.5)) { TH.last = now; mtRead('pump', s.t, s); } else nearStroke(s); }
 
@@ -731,7 +754,7 @@
     if (k === 'dive') return w.ext2 < 140 + (TUNE('dive') - 1) * 40 ? 'Straighten both arms out in front at shoulder height: your elbows got to ' + Math.round(w.ext2) + '\u00b0.' : 'Drop your head down between your arms.';
     if (k === 'slide') return (st.slide || 0) < TUNE('slide') ? 'Sit lower: you got ' + pc(st.slide) + ' of the way down.' : 'Stay down longer, about a third of a second.';
     if (k === 'duck') return (st.duck || 0) < TUNE('duck') ? 'Dip deeper: you got ' + pc(st.duck) + ' of the way.' : 'Pop back up faster. Staying down reads as a slide.';
-    return w.flips < 4 ? 'Pick your feet up higher, quick steps in place.' : 'Turn your hips more to your ' + (k === 'runL' ? 'left' : 'right') + ': I read ' + Math.round(Math.abs(w.hip)) + '\u00b0, I need 15\u00b0.'; }
+    return w.flips < 4 ? 'Swing both arms by your sides, one up while the other is down, like you are jogging.' : 'Turn your hips more to your ' + (k === 'runL' ? 'left' : 'right') + ': I read ' + Math.round(Math.abs(w.hip)) + '\u00b0, I need 15\u00b0.'; }
   /* tuning. Body moves: the threshold that gets the most of your saved tries right (yours count when asked, the other moves must not set it off). Throws: the
      cut between a throw and a pump fake, and your own speeds for bullet, normal and touch. */
   function mtTune(k, s) { const g = gameKey(k);
@@ -844,7 +867,7 @@
   const KINDS = [['normal', 'Normal throw', 'Ball up by your ear, then throw at your usual speed until your arm is straight.', 1], ['bullet', 'Bullet', 'Same motion, as hard as you comfortably can.', 1], ['touch', 'Touch pass', 'Slow, soft arm. Let it float.', 1],
     ['side', 'Sidearm', 'Drop your elbow well under your shoulder and whip the ball around low.', 1], ['jump', 'Jump throw', 'Jump first, then throw while both feet are off the floor.', 1], ['pump', 'Pump fake', 'Start the throw hard, then stop with your elbow still bent.', 1],
     ['jukeL', 'Juke left', 'One quick hop to your left.'], ['jukeR', 'Juke right', 'One quick hop to your right.'], ['spin', 'Spin', 'Jump and whip your shoulders around in the air.'], ['dive', 'Dive', 'Both arms straight out in front, head down between them.'],
-    ['slide', 'Slide', 'Sit all the way down and stay there for a moment.'], ['duck', 'Duck', 'A quick dip, then pop right back up.'], ['hurdle', 'Hurdle', 'Jump straight up off both feet.'], ['runL', 'Run left', 'Quick steps in place with your hips turned left.'], ['runR', 'Run right', 'Quick steps in place with your hips turned right.']]
+    ['slide', 'Slide', 'Sit all the way down and stay there for a moment.'], ['duck', 'Duck', 'A quick dip, then pop right back up.'], ['hurdle', 'Hurdle', 'Jump straight up off both feet.'], ['runL', 'Run left', 'Pump both arms like you are running, hips turned left. Jogging in place works too.'], ['runR', 'Run right', 'Pump both arms like you are running, hips turned right. Jogging in place works too.']]
     .map(([k, name, how, t]) => ({ k, name, how, throw: !!t })), KN = Object.assign({}, MNAME, { jump: 'Jump throw', throw: 'Throw' }), AN = { normal: 'a normal throw', bullet: 'a bullet', touch: 'a touch pass', side: 'a sidearm', jump: 'a jump throw', pump: 'a pump fake', jukeL: 'a juke left', jukeR: 'a juke right', spin: 'a spin', dive: 'a dive', slide: 'a slide', duck: 'a duck', hurdle: 'a hurdle', run: 'running straight', runL: 'running left', runR: 'running right' };
   const armKind = k => k === 'pump' || k === 'jump' || THROWS.includes(k), mph = v => Math.round(v * 2.237), cm = v => Math.round(Math.abs(v) * 100), LV = { cb: null, ask: null, id: 0, tm: 0, last: null, pk: null, q: null, dir: 0 };
   /* yards the game would give this throw, before the miss. null until the practice throws are done */

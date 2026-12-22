@@ -8592,6 +8592,7 @@ function updateQB(h) {
   else if (S.burstUntil > S.t && S.crossed) top *= CONFIG.scramble.hesi.burst;
   S.mvHoldT = L > 0 && !(pl.run && !S.runCtl) ? (S.mvHoldT || 0) + h : 0; /* (Prompt 20Z5) how long a direction has been held */
   if (!S.sprint && !S.crossed) { const HB = CONFIG.qbBal.hold; top *= lerp(M.pocketSpeed, 1, clamp((S.mvHoldT - HB[0]) / HB[1], 0, 1)); } // in the pocket he moves under control; hold it and he builds to a sprint (then autoScramble takes over)
+  if (window.BODY && BODY.runK) top *= BODY.runK(); // how fast you pump your arms
   if (S.pileCap) top = Math.min(top, S.pileCap); // in the pile: driving, not running
   if (S.carrier === qbP) top *= ctMul(qbP); // (Prompt 20) a hit costs you speed for a moment
   if (S.qbMove && S.qbMove.type === 'truck') top *= CONFIG.scramble.truck.keep; // shoulder down: a bit slower, no cuts
