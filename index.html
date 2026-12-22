@@ -449,6 +449,7 @@ h2 .tchip{font-size:.62em;padding:.25em .55em;vertical-align:.2em}
 #runToggle button.cool{opacity:.42;filter:saturate(.4)}
 #runToggle button::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:calc(var(--cd,0) * 100%);background:rgba(0,0,0,.55)}
 @media (max-width:760px){#runToggle button{font-size:13px;padding:6px 8px}#runToggle button kbd,#runToggle .rt-k{display:none}}
+@media (max-width:900px){#runToggle .rt-k{display:none}}@media (max-width:460px){#runToggle{gap:3px}#runToggle button{font-size:11.5px;padding:6px 6px}} /* (HJ) room for the Hurdle button */
 #throwToggle button kbd{font-family:var(--body);font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:3px;background:rgba(0,0,0,.25);border:0;color:inherit}
 #throwToggle button[data-t="normal"]{background:var(--gold);color:var(--gold-ink)}
 #throwToggle button[data-t="bullet"]{background:var(--orange);color:#1e0d02}
@@ -1359,6 +1360,7 @@ input.clipname{user-select:text;-webkit-user-select:text;font:600 15px/1.2 inher
 #app .glass{background:rgba(var(--b0),.86)}#app .btn{background:rgba(var(--b0),.82)}#app .btn.primary{background:var(--btnP)}
 .fl3{filter:none!important}#scorebug .stcell .fl3{background:radial-gradient(circle at 50% 70%,rgba(255,150,40,.35),transparent 65%)}
 @keyframes btnPulse{0%,72%,100%{transform:scale(1)}80%{transform:scale(1.045)}88%{transform:scale(1)}}
+.sv-row{display:flex;gap:8px;flex-wrap:wrap}
 .setmode{display:flex;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}.setmode .seg button{padding:7px 18px;font-weight:800}.setmode small{color:var(--muted);font-size:12px}
 .ud-head{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:10px}.ud-head span{font-family:var(--display);font-style:italic;font-weight:900;font-size:20px;color:var(--gold)}
 .ud-f{margin:0 0 14px;padding:8px;border-radius:12px;background:var(--card);border:1px solid var(--cardLine)}.ud-f img{width:100%;display:block;border-radius:8px;cursor:zoom-in}.ud-f figcaption{font-size:12px;color:var(--body2);margin-top:6px;line-height:1.35}.ud-f figcaption b{color:var(--gold);margin-right:4px}
@@ -1462,10 +1464,12 @@ body.drawerOn #result,body.drawerOn #clipSide,body.drawerOn #evCine{visibility:h
 #firstPlay h1{margin:0;font:italic 800 clamp(34px,6vw,64px)/1 var(--display);text-transform:uppercase;color:var(--ink)}#firstPlay h1 span{color:var(--gold,#e2b64a)}
 #firstPlay p{margin:0;font-size:clamp(14px,1.6vw,17px);line-height:1.45;color:var(--muted);max-width:44ch}
 #firstPlay .fp-go{font-size:clamp(24px,3.6vw,38px);padding:clamp(14px,2.2vh,22px) clamp(48px,8vw,96px);width:auto;margin-top:6px}
+#firstPlay{outline:none}#firstPlay .fp-skip{font-size:17px;min-height:48px;padding:12px 28px;width:auto;margin-top:0}
 #firstPlay .fp-row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}#firstPlay .fp-row button{background:none;border:0;color:var(--muted);font:600 14px/1 var(--ui,inherit);padding:12px 10px;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#firstPlay .fp-row button:hover{color:var(--ink)}
 @media (max-height:520px){#firstPlay .fp-box{gap:8px}#firstPlay p{font-size:13px}}
 /* (v443, Prompt 52) the first minute: one big line, and fewer buttons for the first three reps */
 #rkLine{position:absolute;left:50%;top:calc(132px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);z-index:30;max-width:min(92vw,760px);padding:12px 22px;border-radius:14px;background:rgba(6,10,18,.78);border:1px solid rgba(255,200,61,.55);color:#fff;font:italic 800 clamp(17px,2.3vw,28px)/1.15 var(--display);text-transform:uppercase;letter-spacing:.01em;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-wrap:balance}
+#app:has(#playbook:not([hidden])) #rkLine{display:none} /* (v515) rkFrame stops with the game, so a line that was up stayed over the menus */
 #rkLine.on{opacity:1;transform:translate(-50%,0)}
 #mkLine{position:absolute;left:50%;top:calc(132px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);z-index:30;max-width:min(92vw,760px);padding:10px 20px;border-radius:14px;background:rgba(6,10,18,.78);border:1px solid rgba(255,200,61,.55);color:#fff;font:italic 800 clamp(15px,1.9vw,24px)/1.15 var(--display);text-transform:uppercase;letter-spacing:.01em;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-wrap:balance} #mkLine.on{opacity:1;transform:translate(-50%,0)} @media (max-height:520px){#mkLine{top:calc(64px + env(safe-area-inset-top,0px));padding:7px 12px}} @media (prefers-reduced-motion:reduce){#mkLine{transition:none}}
 .mk-l{text-align:left;max-width:520px;margin:6px auto 0}.mk-l p{margin:0 0 9px;font-size:14px;line-height:1.4}.mk-say{max-width:480px;margin-left:auto;margin-right:auto} .btn.mk-learn{margin-top:8px;font-size:12px;padding:6px 12px}
@@ -2123,7 +2127,7 @@ body:has(#gameDlg:not([hidden])) #lineCtl{visibility:hidden}
     <button type="button" data-t="touch">Touch <kbd>F</kbd></button>
     <button type="button" data-t="look" class="tlook" title="No-look: look at a receiver, tap to lock your eyes on him, then swing to the real man: the pass goes when you settle on him. Any throw (click, Space, F, Q) sends it right away. Tap again to cancel">Look <kbd>R-click</kbd></button>
     <button type="button" data-t="side" class="tside" title="Sidearm: low and out to the side, round the men in front. Tap or press Q">Side <kbd>Q</kbd></button>
-    <span class="k">Shift: pump fake</span>
+    <span class="k">Shift: pump fake · V: jump pass</span>
   </div>
   <div id="runToggle" class="glass" aria-hidden="true">
     <i class="rt-stam" title="Legs: every move costs some, and it comes back slowly"><b></b></i>
@@ -2133,6 +2137,7 @@ body:has(#gameDlg:not([hidden])) #lineCtl{visibility:hidden}
     <button type="button" data-mv="jr" title="Juke right (click while holding D)">Juke ▶</button>
     <button type="button" data-mv="spin" title="Spin: beats a man already reaching for you (inside about a yard). Costs more speed and stamina, and the ball is more exposed">Spin <kbd>Q</kbd></button>
     <button type="button" data-mv="truck" title="Truck: lower your shoulder a split second before he hits you. Bigger and faster than him: you run him over. Protects the ball">Truck <kbd>Space</kbd></button>
+    <button type="button" data-mv="hurdle" title="Hurdle: jump over a man who drops down to hit your legs. A man standing tall catches you in the air">Hurdle <kbd>V</kbd></button>
     <button type="button" data-mv="slide" title="Slide: ends the play, no fumble risk">Slide <kbd>E</kbd></button>
     <button type="button" data-mv="dive" title="Dive forward for extra yards">Dive <kbd>F</kbd></button>
   </div>
@@ -2859,6 +2864,8 @@ PROMPT 21 (v366): the throwing motion, drawn only. Split by rule 83: catch fixes
   (Prompt 91) TIPS AND FIGHTS (CONFIG.tipPlay, CONFIG.fight; all inside the sim, so PRE decides them at release). tipKind(p, b, power, also) picks down / up / graze for a defender's touch (b.tk), swatting on purpose when a receiver is right there or on 4th down, down after 4 touches. laidOut(p): a man who left his feet gets no second try at a tipped ball. commitScan sends up to 2 more nearby men up for a loose ball (drawn acts only).
    swatMan: a receiver who sees the ball going to a defender (S.commit.sw) swats it at commitArrive (tipBall(..., 'swat')). Fights: resolveCatch (50/50, tight catch, contested pick) calls fightStart, which settles the result with the old odds and stores it on the ball (b.fg); fightStep holds the ball between them, then calls resolveCatch again with c.fres. fightDraw (contact layer) puts all four hands on it from rec.meta.fights, live and replay.
    Measured 1277 throws on Pro, two seed sets (tp91.js): completions 384 -> 384; picks 79 -> 90, on throws aimed behind the man on purpose (8 -> 18 of 242); all other throws 71 -> 72. Fights about 3% of throws, pop-ups about 4% (51: 8 picked, 6 caught by the offense).
+  (v514) HURDLE, JUMP PASS, FLIP: the HJ block (HJ-BEGIN to HJ-END, before runMoveOK); its comment has the rules, all dials are CONFIG.jump. V = qbJump (jumpPass behind the line, qbHurdle past it), 2 = flipKey (S.flipQ). The flip only ever happens on his key, and clearing a man with it stays rare (his words). d.goLow = he went low, settled by guHash, never by the dice, so plays that use none of this are unchanged (fw.js check 60 of 60 against v513). rec.meta.lows = the bend, rec.meta.flip.te = the flip ended early (hit), act.from = hit in the air: the fall starts from that height. hurdleClears(d) is for a diver with his own flight.
+   Measured on Pro: hurdle over a low man pressed at 3.5 yd 28 to 31 of 40, at 1.5 yd 1 of 40, over a tall man 0 of 80. Flip: nobody near 40 of 40, man in front cleared 5 of 80, low man 17 of 80. Jump pass vs normal throw, 80 each: 23 vs 25 complete, 7 vs 3 picked. Tools (project files, hurdle-flip/): hu.js, jp.js, fl2.js, hf.js (film), strip.js (button fit).
   (v512) THE LINE BATTLE: block above updateLine. batRoll (setupSnap, before stuntPick; never on runs, scripts or training) gives each blocked rusher d.rep = { ex, shed } and sets d.shedT from it; S.batQ = wall / even / leaky; batGround moves the pair in updateLine; batStep = acts, reasons, knockdowns (replaces trenchEvent). d.bust = a blitzer nobody picks up, undone by batFix on the right Mike call. S.stunt2 = a second twist at the same time; read a man's own twist from d.stT, not S.stunt. Tune only CONFIG.battle. idleSet.depth 4.4 (was 2.5).
    Measured, QB holding the ball, free man within 2.5 yd by 4 s, v509 -> v512: Pro 83 -> 55%, All-Pro 89 -> 60%. Under 2 s on Pro 5 -> 13%. NFL bot on v511 -> v512, Pro, 400 plays each: holding 3.2 s sacks 12 -> 14%, comp 44 -> 47%; on-time throws comp 43 -> 39%. Runs identical (testFresh). Tools (project files, line-battle/tools): lp.js (pressure spread), ln.js (film a pancake, twist, bust), nbh.js (nb.js with HOLD=), runs.js.
   (v509) HIP POCKET LINE: hipOf(r, d, b) decides if a breakup was by a man on his hip (all five defender-breakup tipBall calls pass hip), hipSpot says where the throw had to go, hipLine words it (result card 'Coverage' line and coachTip). Words only. The in-phase branch (rdb.phaseBU) almost never runs, because blindToBall takes trailing men out first (Prompt 21E2): most hip breakups come from the 'tight' and late-hands branches. Tools: hp.js (rate), hs.js (every case + the card).
@@ -2994,7 +3001,7 @@ const CONFIG = {
   scramble: {
     cooldown: 1.0,                 // seconds before the next juke / hesitation (they share the click)
     wise: 0.5,                     // a defender already fooled once this play buys this share of the next fake (and half again after that)
-    stamina: { juke: 0.4, hesi: 0.3, dive: 0.2, spin: 0.5, truck: 0.3, // what each move costs out of a full bar (a slide is free)
+    stamina: { juke: 0.4, hesi: 0.3, dive: 0.2, spin: 0.5, truck: 0.3, hurdle: 0.4, // what each move costs out of a full bar (a slide is free)
                regen: 0.1 },       // how much of the bar comes back per second
     juke:  { dur: 0.5,             // how long the cut lasts (no other move until it's done)
              plant: 0.18,          // the plant: he gets low, leans the way of the fake and slows into it (a person can't change direction on the spot)
@@ -3041,6 +3048,7 @@ const CONFIG = {
              fumble: 0,            // (no extra fumble chance for the move itself)
              beat: [0.12, 0.06, 0, -0.06, -0.12], // easier on low difficulties, harder on high ones (added to the win chance)
              pile: 2.4, pileDur: [0.75, 1.0], reach: 2.0 }, // a stalemate: how fast the pile moves (yd/s) and for how long; inside this many yards of the marker or goal line he pushes on until he's over (or the pile stops)
+    hurdle: { fumble: 0.05 },      // V: the rest is CONFIG.jump (HJ block); this = extra fumble chance if somebody else hits you while you are up
     slide: { dur: 0.55, speed: 6.5,
              pullUp: 3.5 },        // defenders inside this many yards pull up
     dive:  { dur: 0.42, speed: 7.5,
@@ -3060,7 +3068,7 @@ const CONFIG = {
     brkV: [1.5, 0.95], brkHelp: 0.82, brkSize: { big: 1, qb: 0.3, wr: 0.35 } },            // how fast he can go while wrapped (yd/s): the short one, the long one                    // a carrier who goes down in a plain tackle falls forward this share of what he used to: the extra yards now come from lowering the shoulder and dragging, so the totals stay about the same
   // CONTACT (Prompt 20): a hit costs the man with the ball speed. k = share of his speed he is held to right after it, rec = seconds to build back up.
   // Arm tackle: a step. Stiff arm: he keeps going, slower. A tackler who dives and gets a hand on him: trips him up. A bigger hit (closing speed past hit) or a second man close by slows him more.
-  moveOut: { on: 1, stum: { spin: 0.2, truck: 0.28, juke: 0.16 }, fall: { spin: 0.05, truck: 0.08, juke: 0.04 }, two: 0.25, twoFall: 0.14, timed: 0.15, side: 0.06, size: 0.06, hand: 0.3, stumT: 0.55, downIn: [0.3, 0.55] }, // (Prompt 20Z8) partial outcomes when a move gets him free but he took contact: stum = a stumble (slower for a beat, sometimes a hand down), fall = he goes down a yard or two later (falling forward); + two if a second man was on him, - timed x how well the move was timed, + side if hit from the side, - size x (sz) for a bigger, stronger QB
+  moveOut: { on: 1, stum: { spin: 0.2, truck: 0.28, juke: 0.16, hurdle: 0.26 }, fall: { spin: 0.05, truck: 0.08, juke: 0.04, hurdle: 0.06 }, two: 0.25, twoFall: 0.14, timed: 0.15, side: 0.06, size: 0.06, hand: 0.3, stumT: 0.55, downIn: [0.3, 0.55] }, // (Prompt 20Z8) partial outcomes when a move gets him free but he took contact: stum = a stumble (slower for a beat, sometimes a hand down), fall = he goes down a yard or two later (falling forward); + two if a second man was on him, - timed x how well the move was timed, + side if hit from the side, - size x (sz) for a bigger, stronger QB
   contact: { arm: { k: 0.5, rec: 0.75 }, stiff: { k: 0.72, rec: 0.55 }, trip: { k: 0.45, rec: 0.8 }, cut: { k: 0.7, rec: 0.5 }, hit: 7, hitK: 0.1, crowd: 2.4, crowdK: 0.1,
     armHold: 0.4,      // a carrier who isn't the QB, wrapped by a tackler who couldn't finish: this share of those turn into a drag or a fight instead of a clean miss
     armMiss: 0.2,      // ...and of the rest, this share are clean misses (he slips it); the others are arm tackles that cost him a step
@@ -5734,7 +5742,7 @@ function sepPts(p) { const m = p.mesh, A = p._sp || (p._sp = new Float32Array(56
 /* NOBODY WHIPS ROUND (drawn bodies). However a pose turns a man (squaring up to a ball behind him, a catch, a hit), his drawn body turns no faster than a man can pivot, live and in replays.
    Scrubbing a replay, a new play or a celebration (dances spin on purpose) starts fresh. Drawn only: nothing in the play changes */
 function yawLimit() { const rp = S.state === 'replay', now = rp ? RP.t : S.t, M = rp && RP.entry ? RP.entry.rec.meta : null;
-  const cel = rp ? !!M && [M.dance, M.griddy, M.flip, M.group].some(c => c && now >= (c.t0 != null ? c.t0 : 0)) : !!(S.td && S.state === 'dead') || !!(S.griddy && S.griddy.scored) || !!S.flipCel;
+  const cel = rp ? !!M && [M.dance, M.griddy, M.flip, M.group].some(c => c && now >= (c.t0 != null ? c.t0 : 0) && !(c.te && now >= c.te)) : !!(S.td && S.state === 'dead') || !!(S.griddy && S.griddy.scored) || !!S.flipCel;
   for (let i = 0; i < ALL.length; i++) { const p = ALL[i], m = p.mesh; if (!p.active) continue; const L = p._yl || (p._yl = { y: m.rotation.y, t: now }), dT = now - L.t;
     if (!cel && m.visible && dT > 0 && dT < 0.1) { const d = angDiff(m.rotation.y, L.y), mx = TURN_MAX * dT + 0.01; if (Math.abs(d) > mx) m.rotation.y = L.y + Math.sign(d) * mx; }
     L.y = m.rotation.y; L.t = now; } }
@@ -7888,7 +7896,7 @@ function setupCore() {
   S.t = 0; S.phase = 'pre'; S.pending = null; S.ball = null; S.catchP = null; S.carrier = null; S.result = null; S.track = null; S.paused = false; S.yacT = 0;
   S.releaseT = 0; S.relPress = null; S.relDef = null; S.throwInfo = null; S.catchZ = null; S.intendedRole = null; $('#pause').hidden = true;
   S.fall = null; S.slow = 1; S.chaseOn = false; S.chaseH = null; S.follow = null; app.classList.remove('chase'); S.blockT = -1; [...receivers, ...OL].forEach(o => { o.engagedD = null; o.blockT = null; o.blockStun = -1; }); if (app.classList.contains('wastedfx')) clearWasted();
-  S.goalDone = false; S.fallG = null; S.fallFd = false; S.jumpLog = []; S.commit = null; S.tdDive = null; S.griddy = null; S.griddyOffer = false; S.griddyOffT = -9; if ($('#griddyTip')) $('#griddyTip').hidden = true; S.ricochet = false; S.td = null; S.flipCel = null; S.flipQ = false; S.skipReplay = false; S.catchFlair = null; S.flairPend = false; S.mossOver = null; S.catchInfo = null; S.catchPt = null; S.jarBy = null; S.jarRec = null; S.hosp = null; S.bigHit = null; S.downAt = null; ALL.forEach(pl => { pl.fallT = null; pl.pushUntil = -1; }); /* (a shove out of bounds from the last play never carries into this one: the clock restarts at 0 each snap) */
+  S.goalDone = false; S.fallG = null; S.fallFd = false; S.jumpLog = []; S.commit = null; S.tdDive = null; S.griddy = null; S.griddyOffer = false; S.griddyOffT = -9; if ($('#griddyTip')) $('#griddyTip').hidden = true; S.ricochet = false; S.td = null; S.flipCel = null; S.flipQ = false; if (CONFIG.jump) hjReset(); S.skipReplay = false; S.catchFlair = null; S.flairPend = false; S.mossOver = null; S.catchInfo = null; S.catchPt = null; S.jarBy = null; S.jarRec = null; S.hosp = null; S.bigHit = null; S.downAt = null; ALL.forEach(pl => { pl.fallT = null; pl.pushUntil = -1; }); /* (a shove out of bounds from the last play never carries into this one: the clock restarts at 0 each snap) */
   S.openBest = null; S.openAt = null; S.missT = null; S.recA && S.recA.forEach(r => { r._mo = null; r._mwT = null; }); S.lastThrow = null; S.readSnap = null;
   S.whyL = []; S.defWhy = []; S.offWhy = []; S.hotChk = false; S.runWhy = false; [...receivers, ...OL].forEach(o => { o.rsn = null; o.proWhy = false; o.leadWas = false; o.rideWhy = o.walkWhy = false; o.idleSet = false; }); S.stR = null; S.stT = 0; S.lookPrev = null; S.relEye = null; S.tkWhy = null; S.tkBy = null; S.tkSnap = null; S.pumpWho = []; /* why it happened: what the card says about it afterwards */
   S.qbCtl = false; S.sprint = false; setMoveMode(false); S.qbBal = 0; S.balHd = null; S.balYaw = null; S.plant = null; S.plantLock = 0; S.mvHoldT = 0; S.sprT = 0; S.setT = 0; S.relBal = null; S.relSig = null; S.crossed = false; S.autoScrArm = true; S.oobMo = null; if (S.recA) S.recA.forEach(o => { o.wallT = null; }); S.runCtl = false; S.qbRun = false; S.scramble = false; S.runStart = null; S.threat = 0; S.pk = pkNew(); S.escapeT = null; S.qbMove = null; S.truck = null; S.trkReady = 0; S.trkLog = []; S.trkN = 0; S.trkTip = null; S.spin = null; S.spinLog = []; S.spinTip = null; S.trkStood = null; S.pilePush = 0; S.fin = null; S.finN = null; S.finZ0 = null; S.mvReady = 0; S.stopReady = 0; S.spinReady = 0; S.mvStam = 1; S.burstUntil = -1; S.mvLog = []; S.colSide = null; S.nearMap = new Map(); S.eyeX = null; S.pumpT = -9; S.pumps = 0; S.pumpLog = []; S.cue = {}; if (!S.planning) rollGust(); { const rc = $('#readCue'); if (rc) rc.hidden = true; } handBall.position.set(0.5, -0.52, -1.0); handBall.rotation.set(0.5, -0.5, 0.3); S.relInfo = null; S.nearH = 99; app.classList.remove('pastlos');
@@ -8534,6 +8542,8 @@ function updateQB(h) {
     if (pushRun(pl0) && S.pileT && S.state === 'live' && !S.planning && !S.pileDone && !(pl0.bounce && S.t >= pl0.bounce.at)) { const nd = Math.min(99, ...S.defA.filter(d => d.active).map(d => Math.hypot(d.x - qbP.x, d.z - qbP.z))), inPile = nd < 3.0; /* (bodies on the ground are the pile too) */
       if (S.t < S.pileT) S.pileCap = inPile ? 2.4 : 3.2; else if (qbP.z - S.los < 4) S.pileCap = 3.8; /* still in the scrum: no burst until he's through it */
       else if (nd < (S.t - S.pileT < 0.05 ? 3.5 : 2.2) || qbP.z - S.los > 4) { S.pileDone = true; if (qbP.z - S.los <= 4 || nd < 4.5) { /* (out the far side of the pile with men still around him: they drag him down there) */ /* the whistle: bodies on him, or (still in the scrum) someone closes on him: it's over where he is. Five yards past the line he's out of the pile */ if (!S.crossed) startQBRun(true); endPlay('run', { r: qbP, why: qbP.z >= S.marker ? 'Pushed it over in the pile' : 'Stopped in the pile' }); return; } } } }
+  if (S.flipCel && S.flipCel.c === qbP) return; /* (HJ) in the flip: flipStep moves him */
+  if (S.hurdle) hjTick();
   if (S.fin && S.fin.c === qbP) return; // wrapped up and driving for the last yard: updateYAC moves him
   if (S.qbSlide || S.qbDive) { // committed to the ground: no steering
     const m = S.qbSlide || S.qbDive, el = S.t - m.t, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp = m.v * Math.max(0, 1 - el / m.dur);
@@ -8586,11 +8596,12 @@ function updateQB(h) {
   const MO = CONFIG.momentum, jk = S.qbMove && S.qbMove.type === 'juke', sp0 = Math.hypot(qbP.vx, qbP.vz), uq = clamp(sp0 / Math.max(R.top, 0.1), 0, 1);
   let dvx = wx * top - qbP.vx, dvz = wz * top - qbP.vz; const dv = Math.hypot(dvx, dvz), lim = acc * h * (MO && !jk && !(S.plant && S.t - S.plant.t < 0.3) ? lerp(1, MO.turnFull, uq * uq) : 1); /* (a plant digs in: no grip limit) */ // (Prompt 20Q) momentum: braking and turning at full speed takes longer (the juke's plant keeps its own rule)
   if (dv > lim) { dvx *= lim / dv; dvz *= lim / dv; }
+  if ((S.hurdle || S.jp) && hjAir()) { dvx = 0; dvz = 0; } /* (HJ) nobody steers in the air */
   if (MO && MO.build && !jk) { const nx = qbP.vx + dvx, nz = qbP.vz + dvz, ns = Math.hypot(nx, nz), cap = sp0 + (acc / 11.25) * R.top * Math.max(1 - uq, MO.floor) / MO.tau * h; if (ns > cap && ns > sp0) { dvx = nx * cap / ns - qbP.vx; dvz = nz * cap / ns - qbP.vz; } } // the build-up to top speed, like everyone else (a mobile QB's quicker burst still counts: acc / 11.25)
   qbP.vx += dvx; qbP.vz += dvz; qbP.x += qbP.vx * h; qbP.z += qbP.vz * h;
   // bodies are solid: you can't run through your linemen or theirs, only through the gaps
   for (const o of ALL) {
-    if (o === qbP || !o.active) continue;
+    if (o === qbP || !o.active || (S.hurdle && hurOver(o))) continue;
     const dx = qbP.x - o.x, dz = qbP.z - o.z, d = Math.hypot(dx, dz), R0 = o.role === 'OL' ? (pl.run ? 0.42 : 0.72) : (o.role && o.role.startsWith('DL')) ? 0.72 : 0.55;
     if (o.team === 'def' && S.crossed && o.stunUntil > S.t && d < 0.74 && d > 1e-4) { const push = Math.min(0.74 - d, 1.6 * h); qbP.x += dx / d * push; qbP.z += dz / d * push; } /* a man who just missed him is still a body: the runner slides off him instead of passing through, without losing his speed */
     if (d < R0 && d > 1e-4) { const nx = dx / d, nz = dz / d; qbP.x += nx * (R0 - d); qbP.z += nz * (R0 - d); const vn = qbP.vx * nx + qbP.vz * nz; if (vn < 0) { qbP.vx -= vn * nx; qbP.vz -= vn * nz; } if (S.pk && S.phase === 'pre' && !S.crossed && !pl.run && (o.role === 'OL' || (o.role && o.role.startsWith('DL')))) pkBody(o, nx, nz); if (S.state !== 'live') return; }
@@ -9723,7 +9734,7 @@ function launchVel(dir, type, withSpread, pick) {
   const maxL = sideK ? sideK.maxLoft : tt.maxLoft; if (maxL != null) pitch = Math.min(pitch, maxL * DEG); // a sidearm can't be lofted: it's a short and medium ball (a strong sidearm carries a little farther)
   // throwing on the move: the ball keeps some of your momentum; across your body or fading away costs accuracy and zip
   const qs = Math.hypot(qbP.vx, qbP.vz), along = qs > 0.5 ? (qbP.vx * Math.sin(yaw) + qbP.vz * Math.cos(yaw)) / qs : 1, fr = clamp(qs / R.top, 0, 1);
-  let spd = speed; const BM = qbBalMult(yaw); launchVel.bal = BM; // (Prompt 20Z5) one balance value: how far off it can go, and the fade-away float
+  const jpN = S.jp && S.t - S.jp.t < 0.5; let spd = speed * (jpN ? CONFIG.jump.pass.zip : 1); const BM = qbBalMult(yaw); launchVel.bal = BM; // (Prompt 20Z5) one balance value: how far off it can go, and the fade-away float
   if (BM.b > 0.01 && BM.along < -0.3) { const C = CONFIG.qbBal.drift, e = clamp(BM.b / 0.33, 0, 1), x = clamp((BM.b - 0.33) / 0.67, 0, 1); pitch += (C.arc[0] * e + (C.arc[1] - C.arc[0]) * x) * DEG; spd *= 1 - (1 - C.spd[0]) * e - (C.spd[0] - C.spd[1]) * x; } // drifting back: it floats instead of just landing short
   if (BM.b > 0.01 && BM.side < 0) spd *= 1 - CONFIG.qbBal.zip * BM.b * -BM.side * (BM.along > 0.5 ? 0.5 : 1); // running away from your arm: less zip
   { const qa = quickAim(dir, type, spd, pick, ttBand(type, R, sideK)); launchVel.hot = qa; if (qa) { yaw += angDiff(qa.yaw, yaw) * qa.w; pitch += (qa.pitch - pitch) * qa.w; spd += (qa.spd - spd) * qa.w; } if (maxL != null) pitch = Math.min(pitch, maxL * DEG); }
@@ -9733,6 +9744,7 @@ function launchVel(dir, type, withSpread, pick) {
     { const air = spd * spd * Math.sin(2 * clamp(pitch, 0.02, 0.78)) / 10.7; if (air > 15) sig *= 1 + (CONFIG.ratings.deepSpread || 0) * (air - 15) / 10; } /* (Prompt 55) deep balls are less precise */
     if (!S.qbCtl && S.t < DROPS[S.drop].time) sig *= CONFIG.pocket.movingSpread;
     else sig *= BM.m; if (S.shakeK) sig *= 1 + S.shakeK * clamp(1 - S.t / CONFIG.lateHit.shakeFade, 0, 1); /* (Prompt 20Z7b) shaken up by a late hit last play */ // (Prompt 20Z5) balance at the release (speed, how long he's been running, how he stopped, which way it goes vs his run)
+    if (jpN) sig *= CONFIG.jump.pass.spread; /* (HJ) no legs under it */
     if (S.pending && S.pending.hit) { sig *= 2.6; spd *= 0.85; }
     { const pk = pkRelease(qs); sig *= pk[0]; spd *= pk[1]; } // (Prompt 20L) off balance in the collapsing pocket, or a set throw after stepping up
     if (S.nl && S.nl.on) { const C = CONFIG.nolook, k = clamp((S.t - S.nl.t0 - 0.35) / (C.hold - 0.35), 0, 1); sig *= C.spread + (C.spreadMax - C.spread) * k; } // a no-look: you aren't looking at where it's going (the longer you've been looking away, the worse)
@@ -9952,6 +9964,7 @@ function releaseBall() {
   S.ball = { x: hp.x, y: hp.y, z: hp.z, vx: v.vx, vy: v.vy, vz: v.vz, type: pd.type, dead: false, spin: 0, sx: hp.x, sz: hp.z, apex: hp.y, ma: S.relSig && S.relSig.air > 45 ? S.relSig.ma : 0, t0: S.t, arm: handPos.arm || 0, rx: -Math.cos(S.yaw), rz: Math.sin(S.yaw) };
   armHit(hp, pd); /* (Prompt 20Z4b) */
   S.sideCr = null; if (pd.type === 'side' && CONFIG.sideCredit.on && !S.planning) { try { S.sideCr = sideCredit(hp, v); } catch (e) { S.sideCr = null; } } /* (Prompt 28D) */
+  S.jpCr = null; if (pd.jp && !S.planning) { try { S.jpCr = jpCredit(hp, v) || { none: 1 }; } catch (e) { S.jpCr = null; } } /* (HJ) */
   S.scrSeps = S.scramble && !S.planning ? Object.fromEntries(S.recA.filter(r => !r.block && r.active).map(r => [r.role, { sep: Math.min(99, ...S.defA.filter(d => !d.rushing && d.active).map(d => Math.hypot(d.x - r.x, d.z - r.z))), role: r.scrRole || r.scrWhy || null, sd: Math.sign(r.x - qbP.x) }])) : null; S.scrSideRel = S.scrSide || 0; /* (Prompt 20W) how open everyone was when you let it go on a scramble */
   S.releaseT = S.t; S.phase = 'air'; S.throwInfo = { type: pd.type }; { let pd2 = 99; S.defA.forEach(d => { if (d.active && d.rushing) pd2 = Math.min(pd2, Math.hypot(d.x - qbP.x, d.z - qbP.z)); }); S.relPress = { d: pd2, blitz: BLITZ_IDS.includes(S.covId) }; S.relDef = S.defA.filter(d => d.active && !d.rushing).map(d => ({ d, x: d.x, z: d.z, sp: Math.hypot(d.vx, d.vz) })); } /* the pocket and the coverage the moment it left your hand: for the throw grade and the coach's breakdown */ S.commit = null;
   S.nlRel = null; if (S.nl && S.nl.on && !S.planning) { const N = S.nl; S.nlRel = { why: N.why, role: N.role, rp: N.r || (N.role ? S.recA.find(o => o.role === N.role) : null), deep: N.deep, prior: N.prior, jumper: N.jumper || null, t0: N.t0, cut: N.why2 === 'cut' ? N.cutT : null };
@@ -10661,15 +10674,15 @@ function updateYAC(h) {
   if (S.flipCel && S.flipCel.c === c) { flipStep(c, h); return; }
   if (!qb && c.cDive) { const D = c.cDive, k = S.t - D.t; if (k < D.dur) { const v = D.v * (1 - k / D.dur * 0.7); c.vx = D.ux * v; c.vz = D.uz * v; c.x += c.vx * h; c.z += c.vz * h; S.ball.x = c.x + D.ux * 0.9; S.ball.y = Math.max(0.35, 1.0 - k * 1.3); S.ball.z = c.z + D.uz * 0.9; return; } /* (Prompt 25C) a receiver or back laid out for the line: the ball goes out in front of him */
     const z = Math.min(c.z + D.uz * 0.9, 110); c.vx = 0; c.vz = 0; endPlay(z >= 100 ? 'td' : 'catch', { r: c, why: D.why, spot: z }); return; }
-  if (!qb && !c.cDive && CONFIG.cDive.on && !S.oobMo && !S.griddy && !S.rbCarry && S.t - S.catchT > 0.4) cDiveCheck(c);
-  if (S.flipQ && !qb && !S.griddy && c.z >= 96.6 && c.z < 99.6) { S.flipQ = false; S.flipCel = { c, t0: S.t, z0: c.z, ball: c.z }; if (S.rec) S.rec.meta.flip = { i: ALL.indexOf(c), t0: S.t }; flipStep(c, h); return; }
+  if (!qb && !c.cDive && !S.flipQ && CONFIG.cDive.on && !S.oobMo && !S.griddy && !S.rbCarry && S.t - S.catchT > 0.4) cDiveCheck(c);
+  if (S.flipQ && (!qb || (!S.qbDive && !S.qbSlide && !S.qbMove && !S.fin && c.vz > 2)) && !S.griddy && c.z >= 96.6 && c.z < 99.6) { S.flipQ = false; if (qb) { S.flipCam = true; if (!c.carrySide) c.carrySide = 1; } /* (HJ) you too: the camera steps back so you see it */ S.flipCel = { c, t0: S.t, z0: c.z, ball: c.z }; if (S.rec) S.rec.meta.flip = { i: ALL.indexOf(c), t0: S.t }; flipStep(c, h); return; }
   /* caught near the sideline moving out: he can't just reverse. A toe tap, or more outward speed than he can stop in the room left, carries him out of bounds (still a catch) */
   if (!qb && !S.griddy && !S.rbCarry && S.oobMo !== c && S.t - S.catchT < 0.6) { const sx = Math.sign(c.x) || 1, vo = c.vx * sx, room = FIELD_HALF - Math.abs(c.x), tt = c.act && c.act.type === 'toetap' && S.t - c.act.t < 0.8;
     const wl = c.wallT != null && S.catchT - c.wallT < 0.45 && S.catchT >= c.wallT && room < 0.7; /* (v379) no invisible wall: he was running out, got his feet down at the line for the catch, and the same momentum takes him out of bounds. He does not stop dead, turn and run on */
     if ((vo > 0.4 && (tt || vo * vo / 24 > room + 0.1)) || wl) S.oobMo = c; }
   if (S.oobMo === c && !qb) { const sx = Math.sign(c.x) || 1; c.vx = sx * Math.max(c.vx * sx, 2.4); c.vz *= Math.exp(-h * 1.2); c.x += c.vx * h; c.z += c.vz * h; }
   else if (!qb && !S.griddy) steer(c, clamp(c.x + Math.sin(c.lane) * 6, -25.5, 25.5), c.z + Math.cos(c.lane) * 6, c.maxSpeed * (CONFIG.grip.carK || 0.9) * (c.gather > S.t ? lerp(1, 0.38, (c.gather - S.t) / 0.5) : 1) * ctMul(c), c.gather > S.t ? 9 : 22, P.offAccel * 1.3, h, 0); // a bit slower with the ball
-  S.ball.x = c.x - 0.25; S.ball.y = 1.15; S.ball.z = c.z;
+  S.ball.x = c.x - 0.25; S.ball.y = 1.15 + (qb && S.hurdle ? hjRise() : 0); S.ball.z = c.z;
   if (S.griddy) { // the celebration: dance-step into and across the end zone
     const G = S.griddy, gt = S.t - G.t0, tz = c.z < 101 ? c.z + 2 : clamp(c.z, 101.5, 107.5), tx = c.z < 100.5 ? c.x : clamp(G.x0 + Math.sin(gt * 0.9) * 5, -23, 23);
     const sp = c.z < 100.5 ? Math.min(3.2, c.maxSpeed * 0.35) : 1.6; // a slow skip, much slower than running: defenders can still run you down
@@ -10679,7 +10692,7 @@ function updateYAC(h) {
     if (G.scored && (gt >= 5 || S.t - G.scoreT >= 2.2)) { endPlay('td', { r: c }); return; }
   } else if (c.z >= 100) { endPlay('td', { r: c }); return; }
   // diving for the pylon when someone's closing in
-  if (!S.griddy && !qb && c.z >= 96 && c.z < 100 && !S.tdDive) {
+  if (!S.griddy && !qb && !S.flipQ && c.z >= 96 && c.z < 100 && !S.tdDive) {
     const close = S.defA.some(d => !(d.stunUntil > S.t) && Math.hypot(d.x - c.x, d.z - c.z) < 3.2 && tdThreat(d, c)); /* a man trailing behind him who isn't gaining doesn't make him dive */
     if (close) { S.tdDive = S.t; recAct(c, { type: 'dive', t: S.t, dx: 0, dz: 1, hold: true, carry: c.carrySide || 1 }); const sp = Math.max(7, Math.hypot(c.vx, c.vz)); c.vx *= 0.3; c.vz = sp; }
   }
@@ -10718,6 +10731,7 @@ function updateYAC(h) {
   }
   if (S.t - S.yacT > 0.3 && !(S.griddy && S.griddy.scored) && !(qb && S.qbSlide)) for (const d of S.defA) {
     const dist = Math.hypot(d.x - c.x, d.z - c.z);
+    if (qb) { hjLow(d, c, dist); if (S.hurdle) { const hv = hurMeet(d, c, dist); if (hv === 2) return; if (hv === 1) continue; } } /* (HJ) */
     if (dist > 1.1 && dist < 2.6 && S.rec && !S.planning && Math.abs(S.t - (d._ovT == null ? -9 : d._ovT)) > 1.5 && !(d.stunUntil > S.t) && !d.act) { const ds = Math.hypot(d.vx, d.vz); if (ds > 4.5 && Math.hypot(c.vx, c.vz) > 2 && ((c.x - d.x) * d.vx + (c.z - d.z) * d.vz) / (ds * dist) < 0.3) { d._ovT = S.t; (S.rec.meta.ovr = S.rec.meta.ovr || []).push({ t: +S.t.toFixed(3), d: ALL.indexOf(d), lg: 0, ov: 1, mv: 1, T: 0.5, a: +Math.atan2(c.x - d.x, c.z - d.z).toFixed(2), m: +Math.atan2(d.vx, d.vz).toFixed(2) }); } } /* (v468, Prompt 71) THE PASSING OVERRUN, drawn only: he is going by at speed, a step out of reach, with his body pointed somewhere else. whiffDraw has him reach back. d._ovT and the log are read by nothing in the play, and no dice are rolled */
     const behind0 = (d.x - c.x) * c.vx + (d.z - c.z) * c.vz < 0 && Math.hypot(c.vx, c.vz) > 2, reach = behind0 && !qb ? 2.3 : 0.95; // a chaser from behind can launch from farther
     if (d.stunUntil > S.t || dist >= P.tackleRadius + reach || S.t - (d.tackleTry || -9) < 0.6) continue;
@@ -10988,7 +11002,7 @@ const PRE = { on: false, arm: false, stepping: false, frames: [], ev: [], i: 0, 
 const PRE_H = 1 / 240;
 // everything the simulation writes on S (so the played-back world shows the past, not the already-decided future)
 const PRE_SK = ['t', 'airPt', 'ball', 'bigHit', 'blockT', 'carrier', 'catchFlair', 'catchInfo', 'catchP', 'catchPt', 'catchSep', 'catchT', 'catchZ', 'commit', 'crossed', 'downAt', 'escapeT', 'eyeX', 'flairPend', 'flipCel', 'griddyOffer', 'gustNow', 'incWhy', 'hosp', 'jarBy', 'jarRec', 'mossOver', 'nearH', 'pending', 'phase', 'qbCtl', 'qbDive', 'qbRun', 'qbSlide', 'relInfo', 'releaseT', 'retrackT', 'ricochet', 'runCtl', 'scrSide', 'scramble', 'sneakStuff', 'tdDive', 'threat', 'throwInfo', 'yacT', 'fin', 'finN', 'finZ0'];
-const PRE_VIS = ['phase', 'twist', '_bk', 'open', 'openStep', 'oc', '_upv', 'vh', '_fm', '_os', '_fl0', '_flT', '_slT', '_sh', '_ll', '_lf', '_ft', '_fz', '_fd', '_af', '_afA', '_afS', '_afT', '_afL', '_afP', '_afN', '_tq', '_tqI', '_tqA', '_tph', '_tl', '_tsd', '_qs', '_dq', '_qz', '_hc', '_tf', '_gvx', '_gvz', '_ca', '_cw', '_sv', '_bf', '_df', '_dl', '_va', '_pva']; /* (v327) + the footwork fields; (v468) + the braking / driving fields */ // drawn-only fields: the picture keeps animating these itself
+const PRE_VIS = ['phase', 'twist', '_bk', 'open', 'openStep', 'oc', '_upv', '_ps', 'vh', '_fm', '_os', '_fl0', '_flT', '_slT', '_sh', '_ll', '_lf', '_ft', '_fz', '_fd', '_af', '_afA', '_afS', '_afT', '_afL', '_afP', '_afN', '_tq', '_tqI', '_tqA', '_tph', '_tl', '_tsd', '_qs', '_dq', '_qz', '_hc', '_tf', '_gvx', '_gvz', '_ca', '_cw', '_sv', '_bf', '_df', '_dl', '_va', '_pva']; /* (v327) + the footwork fields; (v468) + the braking / driving fields */ // drawn-only fields: the picture keeps animating these itself
 function preFx(fn) { if (PRE.stepping) PRE.ev.push({ t: S.t, fn }); else fn(); } // anything you see or read happens when the picture gets there
 setupSnap = tapedFn('setup', setupSnap); beginLive = tapedFn('live', beginLive); /* (Lock in: the snap's random draws) */
 { const wrap = f => function () { if (!PRE.stepping) return f.apply(this, arguments); const a = arguments, th = this; PRE.ev.push({ t: S.t, fn: () => f.apply(th, a) }); };
@@ -11561,6 +11575,7 @@ function endPlay(kind, data) {
     if (S.fight && !S.qbRun && (kind === 'catch' || kind === 'td') && /rec|tie/.test(S.fight.res)) { for (let q = R.length - 1; q >= 0; q--) if (/for the ball/.test(R[q].txt)) R.splice(q, 1); add.push({ cat: 'pbad', txt: S.fight.res === 'tie' ? 'Both men had it: a tie goes to the offense' : 'Your receiver won a fight for the ball', more: 'He had to take it off the ' + posName(ALL[S.fight.d]) + ', who had two hands on it as well. That could have been a pick. Put it a yard further from the defender and nobody has to fight for it.' }); } /* (Prompt 91) */
     if (S.ball && S.ball.tk === 'up' && kind === 'int' && data.d && S.incWhy && S.incWhy.defl && S.incWhy.defl !== data.d) add.push({ cat: 'own', txt: 'Tipped up by the ' + posName(S.incWhy.defl) + ', and the ' + posName(data.d) + ' ran under it', more: 'A tipped ball hangs in the air and every defender runs to it. It starts with the first hand: throw it over the underneath man or wait until he clears the lane.' });
     if ((kind === 'catch' || kind === 'td') && S.offBal && !S.qbRun) add.push(S.offBal.kind === 'ground' ? { cat: 'pbad', txt: 'Had to go to the ground to secure it' + (kind === 'catch' ? ': no run after the catch' : ''), more: 'He leaned about ' + S.offBal.lean + ' degrees past his feet to reach it. Put it on his line of run and he catches it in stride and keeps going.' } : { cat: 'pbad', txt: 'Off balance at the catch: he stumbled and lost his speed', more: 'He had to lean about ' + S.offBal.lean + ' degrees past his feet at full speed. A ball on his line of run lets him keep his speed after the catch.' }); /* (Prompt 21B3) */
+    if (S.jpCr && S.releaseT != null && !S.qbRun) add.push({ cat: 'side', txt: S.jpCr.who && !(S.ball && S.ball.tipped) ? 'The jump got it over the ' + S.jpCr.who + ': thrown with your feet down, it went into his hands' : 'Jump pass' + (kind === 'catch' || kind === 'td' ? ': no hands were in the way, so a set throw had more on it' : ': no legs under it, so less zip and a wider miss') });
     if (S.throwInfo && S.throwInfo.type === 'side' && S.releaseT != null && !S.qbRun) add.push({ cat: 'side', txt: (kind === 'catch' || kind === 'td') && S.sideCr && !(S.ball && S.ball.tipped) ? 'Sidearm got it around the ' + S.sideCr.who + ': overhand, it went into his hands' : 'Sidearm throw' + (kind === 'catch' || kind === 'td' ? ': no hands were in the overhand lane this time' : kind === 'int' ? ': it came out low and flat' : '') });
     { const L = pkLine(kind, p); if (L) add.push(L); } // (Prompt 20L) the collapsing pocket
     { const L = balLine(kind); if (L) add.unshift(L); } // (Prompt 20Z5) a miss that came mostly from balance
@@ -12879,6 +12894,67 @@ function seasonRestore() {
       if (SEASON && !SEASON.done) rcConfirm('Replace your current season?', 'Your ' + cur + ' season will be replaced by the ' + nm + ' backup from ' + when + '. This can\'t be undone unless you have a backup of the current one.', 'Replace it', () => seasonRestoreApply(o));
       else seasonRestoreApply(o); }).catch(() => toast('Couldn\'t read that file.')); };
   inp.click(); }
+/* ===== (v515, Zach) MY STATS FILE: everything this browser has saved, in one file, to move it to another copy of the game (his own site) or another computer. svSave() writes it, svLoad() reads it, svMerge() is the whole rule book for adding a file to what is already here.
+   It ADDS, it never wipes: logs (throws, runs, snaps, games, past seasons, clips, scrapbook, custom plays) are joined and duplicates dropped; bests keep the better one; a season on this copy stays unless he ticks the box in the dialog. Loading the same file twice changes nothing: totals are only added together the first time (svKnown, by the pocketreads.runs0 stamp every copy has; loaded stamps are kept in pocketreads.moved), after that the bigger one wins.
+   Never in the file: SV_LOCAL (graphics hiccup flags, error log, first-visit flags), which belong to one computer. Body and camera settings (SV_BODY, his own site only) are loaded only where there are none. A new pocketreads.* key travels by itself (kept as it is here, else taken from the file); give it a rule in svMerge if it should be joined.
+   After a load the page reloads. Until then every save is switched off, or the old stats still in memory would be written over the new ones. Test: sv.js. */
+const SV_KIND = 'miyas-playbook-stats', SV_LOCAL = /^pocketreads\.(gfxLow|gfxFix|errlog|rookie|seenAbout|spw|clips)$/, SV_BODY = /^pocketreads\.(body|moves)$/;
+const svParse = t => { try { return JSON.parse(t); } catch (e) { return null; } };
+function svKeys() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !SV_LOCAL.test(k)) o[k] = localStorage.getItem(k); } return o; }
+function svData() { try { flushLater(true); } catch (e) {} try { if (SEASON) seasonSave(); } catch (e) {} const r2 = v => Math.round(v * 100) / 100;
+  return { kind: SV_KIND, v: 1, at: Date.now(), ls: svKeys(), clips: clips.map(c => Object.assign({}, c, { rec: c.rec && { meta: c.rec.meta, frames: c.rec.frames.map(x => ({ t: x.t, f: Array.from(x.f, r2) })) } })) }; }
+async function svSave() {
+  const d = new Date(), name = 'Miyas-Playbook-my-stats-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json'; let blob;
+  try { blob = new Blob([JSON.stringify(svData())], { type: 'application/json' }); } catch (e) { console.error(e); toast('Couldn\'t make the file.'); return; }
+  if (DLNS) { try { await DLNS.save({ filename: name, data: blob }); toast('Saved ' + name); } catch (e) { const c = e && e.code; toast(c === 'declined' ? 'Not saved.' : c === 'rate_limited' ? 'A save prompt is already open.' : 'Couldn\'t save the file here.'); } return; }
+  const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); toast('Downloading ' + name); }
+function svKnown(L, F) { const id = o => o['pocketreads.runs0'] || '', mv = o => svParse(o['pocketreads.moved']) || []; return !!id(F) && (id(L) === id(F) || mv(L).includes(id(F)) || mv(F).includes(id(L))); }
+/* L, F: { key: text } as saved here and in the file. Gives the texts to write */
+function svMerge(L, F, takeSeason) {
+  const known = svKnown(L, F), out = {}, P = 'pocketreads.', A = x => Array.isArray(x) ? x : [], O = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, sum = (a, b) => known ? Math.max(a || 0, b || 0) : (a || 0) + (b || 0);
+  const log = (a, b, cap, t) => { const seen = new Set(), r = []; A(a).concat(A(b)).forEach(x => { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); r.push(x); } }); return r.sort((x, y) => (x[t] || 0) - (y[t] || 0)).slice(-cap); };
+  const byId = (a, b, k, join) => { const m = new Map(); A(b).concat(A(a)).forEach(x => { if (!x) return; m.set(x[k], m.has(x[k]) && join ? join(x, m.get(x[k])) : x); }); return [...m.values()]; }; /* same id twice: the one here wins, or join(here, file) */
+  const grow = (a, b) => { if (a == null) return b; if (b == null) return a; if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b); if (typeof a === 'boolean' && typeof b === 'boolean') return a || b; if (Array.isArray(a) && Array.isArray(b)) return log(a, b, 1e6, '_'); if (typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) { const o = Object.assign({}, b); Object.keys(a).forEach(k => { o[k] = grow(a[k], b[k]); }); return o; } return a; };
+  const R = {
+    throws: (a, b) => log(a, b, 4000, 't'), runs: (a, b) => log(a, b, 3000, 't'), snaps: (a, b) => log(a, b, 2000, 't'), games: (a, b) => log(a, b, 100, 't'),
+    seasons: (a, b) => byId(a, b, 'id').sort((x, y) => (x.end || 0) - (y.end || 0)).slice(-30),
+    scrap: (a, b) => byId(a, b, 'id', (x, y) => A(y.pages).length > A(x.pages).length ? y : x).sort((x, y) => (parseInt(x.id, 36) || 0) - (parseInt(y.id, 36) || 0)),
+    cliptrash: (a, b) => byId(a, b, 'clipId').sort((x, y) => (x.trashedAt || 0) - (y.trashedAt || 0)).slice(-10),
+    custom: (a, b) => byId(a, b, 'id'), favs: (a, b) => [...new Set(A(a).concat(A(b)))],
+    sessions: (a, b) => { const by = {}; A(a).filter(x => x && x.plays > 0).forEach(x => { by[x.id] = x; }); A(b).filter(x => x && x.plays > 0).forEach(y => { const x = by[y.id]; if (!x) by[y.id] = y; else if (JSON.stringify(x) !== JSON.stringify(y)) { const o = Object.assign({}, y, x); STAT_KEYS.forEach(k => { o[k] = sum(x[k], y[k]); }); o.start = Math.min(x.start, y.start); by[y.id] = o; } }); return Object.values(by).sort((x, y) => x.start - y.start).slice(-365); },
+    records: (a, b) => { a = O(a); b = O(b); const o = Object.assign({}, b); Object.keys(a).forEach(k => { const x = a[k], y = b[k]; o[k] = !y ? x : k === 'perfect' || k === 'escapes' ? { v: sum(x.v, y.v) } : (y.v || 0) > (x.v || 0) ? y : x; }); return o; },
+    progress: (a, b) => { a = O(a); b = O(b); const rk = p => ({ perfect: 3, good: 2, bad: 1 }[p && p.cls] || 0), o = Object.assign({}, b); Object.keys(a).forEach(k => { const x = a[k], y = b[k]; o[k] = !y ? x : Object.assign({}, y, x, { tries: sum(x.tries, y.tries), done: !!(x.done || y.done), best: rk(y.best) > rk(x.best) ? y.best : x.best }); }); return o; },
+    dailyplay: (a, b) => { a = O(a); b = O(b); const o = Object.assign({}, b, a); Object.keys(a).forEach(k => { const x = a[k], y = b[k]; if (x && y && x.at && y.at && y.at < x.at) o[k] = y; }); if (a.best || b.best) o.best = Math.max(a.best || 0, b.best || 0); return o; }, /* the first try of the day is the score */
+    qbiq: (a, b) => (O(b).n || 0) > (O(a).n || 0) ? b : a,
+    zpb: (a, b) => { a = O(a); b = O(b); return (b.t || 0) > (a.t || 0) ? b : (b.t || 0) < (a.t || 0) ? a : Object.assign({}, b, a, { c: grow(O(a.c), O(b.c)), inst: Math.max(a.inst || 0, b.inst || 0) || undefined }); },
+    tdstreak: (a, b) => ({ n: O(a).n || 0, best: Math.max(O(a).best || 0, O(b).best || 0) }), arcade: grow, fun: grow, zpbSeen: grow,
+    v2: (a, b) => { const o = Object.assign({}, a, b), t = O(O(a).touched); Object.keys(t).forEach(k => { if (k in a) o[k] = a[k]; }); o.touched = Object.assign({}, O(O(b).touched), t); return o; }, /* settings: the file's, except what he changed by hand here */
+    gopt: (a, b) => b, season: (a, b) => takeSeason ? b : a };
+  Object.keys(F).forEach(k => { if (!k.startsWith(P) || SV_LOCAL.test(k) || k === P + 'runs0' || k === P + 'moved' || typeof F[k] !== 'string') return; if (L[k] == null) { out[k] = F[k]; return; } const f = R[k.slice(P.length)]; if (!f || SV_BODY.test(k)) return;
+    const a = svParse(L[k]), b = svParse(F[k]); if (b == null) return; const v = a == null ? b : f(a, b); if (v != null) out[k] = JSON.stringify(v); });
+  const ids = new Set((svParse(L[P + 'moved']) || []).concat(svParse(F[P + 'moved']) || [])); if (F[P + 'runs0'] && F[P + 'runs0'] !== L[P + 'runs0']) ids.add(F[P + 'runs0']); if (ids.size) out[P + 'moved'] = JSON.stringify([...ids]); return out; }
+function svClips(b) { const have = new Set(clips.map(c => c.clipId)), add = (Array.isArray(b) ? b : []).filter(c => c && c.clipId && !have.has(c.clipId) && c.rec && Array.isArray(c.rec.frames)); return clips.concat(add).sort((x, y) => (y.when || 0) - (x.when || 0)); }
+async function svApply(o, takeSeason) {
+  if (S.game && S.game.season) { try { seasonSave(); endGameMode(); } catch (e) {} } try { flushLater(true); } catch (e) {}
+  const L = svKeys(), old = {}, W = svMerge(L, o.ls, takeSeason), put = () => Object.keys(W).forEach(k => { if (!(k in old)) old[k] = localStorage.getItem(k); localStorage.setItem(k, W[k]); }), all = svClips(o.clips), left = Math.max(0, all.length - CLIP_MAX);
+  const undo = () => { Object.keys(old).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); Object.keys(old).forEach(k => { try { if (old[k] != null) localStorage.setItem(k, old[k]); } catch (e) {} }); };
+  try { put(); } catch (e) { undo(); /* out of room: the scrapbook's pictures and the clip trash go first */ const tr = 'pocketreads.cliptrash'; if (W[tr]) W[tr] = L[tr] || '[]'; const sc = 'pocketreads.scrap'; if (W[sc]) W[sc] = JSON.stringify(svParse(W[sc]).map(a => Object.assign({}, a, { pages: (a.pages || []).map(p => { const q = Object.assign({}, p); delete q.img; return q; }) }))); try { put(); } catch (e2) { undo(); toast('This browser is out of storage, so nothing was loaded.'); return; } }
+  if (all.length > clips.length) { const keep = all.slice(0, CDB.ok ? CLIP_MAX : 30), ok = CDB.ok ? await cdbPut('clips', keep.map(packClip)) : (() => { try { localStorage.setItem('pocketreads.clips', JSON.stringify(keep)); return true; } catch (e) { return false; } })(); if (!ok) { undo(); toast('Couldn\'t save the clips, so nothing was loaded.'); return; } }
+  try { localStorage.setItem('pocketreads.seenAbout', '1'); } catch (e) {} Storage.prototype.setItem = Storage.prototype.removeItem = () => {}; CDB.ok = false; /* no saves from the old stats in memory: the reload reads the new ones */
+  toast('Stats loaded.' + (left ? ' You have over ' + CLIP_MAX + ' clips, so the oldest ' + left + ' stayed out.' : '') + ' Restarting the game...'); setTimeout(() => location.reload(), left ? 3500 : 1200); }
+function svLoad() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.id = 'svFile'; inp.accept = '.json,application/json'; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) f.text().then(svAsk).catch(() => toast('Couldn\'t read that file.')); }; inp.click(); }
+function svAsk(txt) {
+  const o = svParse(txt); if (o && o.kind === BK_KIND) { toast('That\'s a season backup: use Restore on the Season page.'); return; }
+  if (!o || o.kind !== SV_KIND || !o.ls || typeof o.ls !== 'object') { toast('That file isn\'t a Miya\'s Playbook stats file.'); return; }
+  const g = k => svParse(o.ls['pocketreads.' + k]), n = a => Array.isArray(a) ? a.length : 0, many = (c, w) => c.toLocaleString() + ' ' + w + (c === 1 ? '' : 's'), sTxt = s => TEAM_AB[s.team].nm + ', ' + many(n(s.games), 'game') + ' played';
+  let fs = g('season'); if (fs && seasonBackupCheck({ kind: BK_KIND, season: fs })) { delete o.ls['pocketreads.season']; fs = null; }
+  const when = new Date(o.at || Date.now()).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), both = !!(fs && SEASON), further = both && fs.id === SEASON.id && n(fs.games) > n(SEASON.games);
+  closeDrawer(); setTimeout(() => { let box = null;
+    rcConfirm('Add these stats?', 'Saved ' + when + ': ' + many(n(g('throws')), 'throw') + ', ' + many(n(o.clips), 'clip') + ', ' + many(n(g('custom')), 'custom play') + ', ' + many(n(g('seasons')), 'past season') + (fs ? ' and your season (' + sTxt(fs) + ')' : '') + '. They\'re added to what\'s already on this copy, and nothing here is erased' + (both ? ' unless you tick the box' : '') + '. The game restarts when it\'s done.', 'Add them', () => svApply(o, both ? !!(box && box.checked) : true));
+    if (both) { const l = document.createElement('label'); l.style.cssText = 'display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--ink);cursor:pointer'; box = document.createElement('input'); box.type = 'checkbox'; box.id = 'svSeason'; box.checked = further; const s = document.createElement('span'); s.textContent = 'Replace the season here (' + sTxt(SEASON) + ') with the one in the file'; l.append(box, s); $('#ldP').append(l); }
+    $('#ldStay').firstChild.textContent = 'Cancel '; const st = $('#ldStay').onclick; $('#ldStay').onclick = () => { st(); $('#ldStay').firstChild.textContent = 'Keep playing '; }; }, 220); }
 function endSeason() { SEASON = null; seasonSave(); if (S.game && S.game.season) endGameMode(); renderPlaybook(); }
 function seasonUndoLast() { // take back the last game you finished, as if it never happened: its result, that week's other scores (or the playoff rounds it settled), its stats, and a finished season's record. A game in progress is dropped too
   if (SEASON && (SEASON.live || (S.game && S.game.season === SEASON.id && !S.game.over))) { if (S.game && S.game.season) endGameMode(); SEASON.live = null; seasonSave(); renderPlaybook(); return true; } // (v374) a game you started and left: the first undo drops only that game; the next one takes back the last finished game
@@ -13252,7 +13328,7 @@ function rushCardHTML() {
   const since = new Date(RUN_T0).toLocaleDateString();
   const RBC = '<h4 style="margin:12px 0 6px;font-size:12px">Running back (handoffs, kept apart from your own rushing)</h4><div class="ms-tiles rush-tiles">' + tile(A.rb.n, 'Carries') + tile(A.rb.yds, 'Yards') + tile(A.rb.n ? f1(A.rb.yds / A.rb.n) : '\u2014', 'Yards / carry') + tile(A.rb.long, 'Long') + tile(A.rb.td, 'TD') + tile(A.rb.fum, 'Fumbles') + '</div>';
   if (!A.n && !A.outN && !A.esc && !A.rb.n) return '<div class="pcard" style="cursor:default;padding:12px;grid-column:1/-1"><h4 style="margin:0 0 6px">Rushing and scrambling</h4><p style="color:var(--muted);margin:0;font-size:13px">Nothing yet. Runs are tracked from ' + since + ': take off past the line and they show up here.</p></div>';
-  const MV = [['juke', 'Juke'], ['hesi', 'Hesitation'], ['spin', 'Spin'], ['truck', 'Truck'], ['slide', 'Slide'], ['dive', 'Dive']].map(([k, l]) => { const m = A.mv[k]; return '<tr><td>' + l + '</td><td class="n">' + (m ? m.n : 0) + '</td><td class="n">' + (m ? Math.round(m.ok / m.n * 100) + '%' : '\u2014') + '</td></tr>'; }).join('');
+  const MV = [['juke', 'Juke'], ['hesi', 'Hesitation'], ['spin', 'Spin'], ['truck', 'Truck'], ['hurdle', 'Hurdle'], ['slide', 'Slide'], ['dive', 'Dive']].map(([k, l]) => { const m = A.mv[k]; return '<tr><td>' + l + '</td><td class="n">' + (m ? m.n : 0) + '</td><td class="n">' + (m ? Math.round(m.ok / m.n * 100) + '%' : '\u2014') + '</td></tr>'; }).join('');
   const lst = (rows, empty) => rows.length ? rows.map(r => '<tr><td>' + esc(r.name) + '</td><td class="n">' + r.n + '</td><td class="n">' + f1(r.avg) + '</td></tr>').join('') : '<tr><td colspan="3" style="color:var(--muted)">' + empty + '</td></tr>';
   const tb = (h, cols, body) => '<div><h4 style="margin:10px 0 4px;font-size:12px">' + h + '</h4><table class="hist"><thead><tr>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   return '<div class="pcard rushcard" style="cursor:default;padding:12px;grid-column:1/-1"><h4 style="margin:0 0 8px">Rushing and scrambling <span style="font-weight:400;color:var(--muted);font-size:11px">since ' + since + '</span></h4>' +
@@ -13488,6 +13564,9 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '515', d: '2026-12-21', t: 'Move your stats, skip the intro', items: ['Save everything you have to one file and load it on another copy of the game: Settings, last group, My stats. It holds your throw history, clips, scrapbook, season, records, custom plays and settings. Loading adds to what is there and never erases it, and you choose which season to keep.', 'The welcome screen has a clear "Skip, I\'ve played before" button. It goes straight to the menu, with no beginner tips.', 'Pressing Space to get past the opening football no longer starts a drive by accident.', 'Fixed: a beginner tip could stay on screen on top of the menus.'] },
+  { v: '514', d: '2026-12-21', t: 'Hurdle, jump pass, front flip', items: ['Hurdle: press V when you are running past the line. It beats a tackler who bends down to hit your legs. Jump when he is about 3 to 5 yards away. A man who stays standing catches you in the air.', 'Small defenders go low more often than big ones, and you can see them bend down on the way in.', 'Jump pass: press V behind the line. The ball leaves about 0.4 yard higher, so it can get over raised hands, but it has less zip and accuracy.', 'Front flip: press 2 inside the 15 and you flip into the end zone. Press 2 again to call it off. It works for you or a receiver with the ball.', 'Flipping over a defender is rare. Most of the time he hits you in the air, and the ball often comes out.'] },
+  { v: '513', d: '2026-12-21', t: 'Alive before the snap, and a real touchdown run-in', items: ['Before the snap nobody is a statue any more. In the overhead view the players stand, breathe, shift their weight and look around. When you drop into your quarterback view they bend into their stances a beat apart, and your linemen then hold still.', 'A lineman who is about to drop into coverage still gives it away by standing up, once the defense is set.', 'Touchdowns: the scorer no longer runs in place at an invisible wall. In slow motion his strides now slow down with him, here and in every other slow-motion moment.', 'He also starts turning over his last steps and flows into the dance, instead of stopping and swinging round.', 'These are looks only: no play result changes.'] },
   { v: '512', d: '2026-12-21', t: 'The line is a real fight', items: ['Your blockers and their rushers now trade wins about every half second: bull rushes, hand chops and inside steps against punches, anchors and arm snatches. Whoever wins one moves the other man.', 'Nobody has to win anymore. A rusher used to get free on almost every snap. Now the line holds up on some plays and gives you real time, and gets beat fast on others.', 'Good blocks can end with a pancake, and a strong bull rush can put your lineman on his back.', 'Both sides of the front can run a twist at once, and they blitz a bit more. Sometimes nobody picks the blitzer up. The right Mike call fixes that most of the time.', 'A center with nobody to block no longer backs up into your face.', 'By 4 seconds, a free rusher is near you on about 55% of Pro snaps, down from 83%. When they do win early, it can come faster than before. Run plays are unchanged.', 'Kept simple: the wins are decided at the snap, and your linemen do not call out twists.'] },
   { v: '511', d: '2026-12-21', t: 'Tips and fights for the ball', items: ['A tipped ball can now pop up, get brushed and keep going, or get swatted down. Reaching up gets fingers under it, so it pops up; a defender with your receiver right there, or on 4th down, swats it down on purpose.', 'Everyone close to a popped-up ball goes for it. They can miss it or tip it again, and either team can come down with it.', 'When you throw one right to a defender, a receiver who sees it can get there and swat it away.', 'When a receiver and a defender both get hands on it, they fight for it: one rips it away, or it squirts out. If neither lets go, the offense keeps it, like the NFL rule.'] },
   { v: '510', d: '2026-12-21', t: 'Getting up like a real quarterback', items: ['After you are tackled or sacked, your view no longer floats straight up off the turf. You push up on your hands with your eyes on the grass, get a knee under you, then stand.', 'It is quicker too: about 1.7 seconds from the whistle to the result card after a tackle (it was 2.1), and 1.9 after a sack (it was 2.3). A big hit still keeps you down a little longer.', 'The short pause before the buttons is unchanged, and no play result changes.'] },
@@ -14147,7 +14226,7 @@ function showResult() {
     (r.redo ? '<div class="su-line"><b>Redo</b> This one counts: it replaced the play you went back from.</div>' : '') +
     (r.peek ? '<div class="su-line"><b>Peeked</b> You opened the defense card before the snap' + (r.dsg ? ': they showed ' + esc(COVERAGES[r.dsg.show].name) + ' and played ' + esc(COVERAGES[r.dsg.real].name) : '') + '. Next time try reading it yourself first.</div>' : r.dsg ? '<div class="su-line"><b>Disguise</b> They showed ' + esc(COVERAGES[r.dsg.show].name) + ' and rotated to ' + esc(COVERAGES[r.dsg.real].name) + ' at the snap.</div>' : '') +
     '<div class="d">' + esc(o.note) + '</div>' +
-    (runTipOK() ? '<div class="su-line r-runtip"><b>Past the line</b> No throwing once you cross it. Click = juke (hold A or D) or hesitation · Space = truck · Q = spin · E = slide · F = dive</div>' : (S.trkTip && S.result && /run|td|fumble/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Truck</b> ' + esc(S.trkTip) + '</div>' : '') + (S.spinTip && S.result && /run|td|fumble/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Spin</b> ' + esc(S.spinTip) + '</div>' : '')) + (S.hipTip && S.result && /catch|td/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Eyes</b> ' + esc(S.hipTip) + '</div>' : '') + (S.mikeTip && S.result ? '<div class="su-line r-runtip"><b>Mike</b> ' + esc(S.mikeTip) + '</div>' : '') + (S.armTip && S.result ? '<div class="su-line r-runtip"><b>Arm</b> ' + esc(S.armTip) + '</div>' : '') +
+    (runTipOK() ? '<div class="su-line r-runtip"><b>Past the line</b> No throwing once you cross it. Click = juke (hold A or D) or hesitation · Space = truck · Q = spin · V = hurdle · E = slide · F = dive</div>' : (S.trkTip && S.result && /run|td|fumble/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Truck</b> ' + esc(S.trkTip) + '</div>' : '') + (S.spinTip && S.result && /run|td|fumble/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Spin</b> ' + esc(S.spinTip) + '</div>' : '') + (S.hurTip && S.result && /run|td|fumble/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Hurdle</b> ' + esc(S.hurTip) + '</div>' : '')) + (S.hipTip && S.result && /catch|td/.test(S.result.kind || '') ? '<div class="su-line r-runtip"><b>Eyes</b> ' + esc(S.hipTip) + '</div>' : '') + (S.mikeTip && S.result ? '<div class="su-line r-runtip"><b>Mike</b> ' + esc(S.mikeTip) + '</div>' : '') + (S.armTip && S.result ? '<div class="su-line r-runtip"><b>Arm</b> ' + esc(S.armTip) + '</div>' : '') +
     (o.report ? '<div class="dreport"><div class="dg ' + o.report.cls + '">' + o.report.L + '</div><div class="dr"><div class="dt">Drive grade</div><div class="dl">' + esc(o.report.line) + '</div>' +
       o.report.good.map(t => '<div class="dp">✓ ' + esc(t) + '</div>').join('') + o.report.fix.map(t => '<div class="dm">→ ' + esc(t) + '</div>').join('') + '</div></div>' : '') +
     '<div class="row"><button class="btn askco" id="rCoach" type="button">Ask the coach</button><button class="btn" id="rReplay" type="button">' + ICO('cam') + 'Watch replay</button>' + (S.lastEntry && S.lastEntry.rec && S.lastEntry.rec.meta.eye && (S.mode !== 'drive' || LOCK) ? '<button class="btn lesson" id="rEyes" type="button" title="' + esc(S.lastEntry.rec.meta.eye.tag) + '">Through his eyes</button>' : '') +
@@ -14717,7 +14796,7 @@ function resume() {
 /* =====================================================================
    CAMERA
    ===================================================================== */
-function eyePos() { const w = qbW(); return new THREE.Vector3(w.x, eyeHeight(), w.z); }
+function eyePos() { const w = qbW(); return new THREE.Vector3(w.x, eyeHeight() + (S.hurdle || S.jp ? hjRise() : 0), w.z); }
 const _eulC = new THREE.Euler(0, 0, 0, 'YXZ'), _eulD = new THREE.Euler(0, 0, 0, 'YXZ'), DIVE_RIG = new THREE.Group(); scene.add(DIVE_RIG);
 function eyeQuat(yaw, pitch) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw + Math.PI, 0, 'YXZ')); }
 function presnapPose() {
@@ -14798,7 +14877,7 @@ function updateCamera(dt) {
   if (S.state === 'live' && S.qbMove && S.qbMove.type === 'spin') { const el = S.t - S.qbMove.t; e.y -= 0.12 * Math.sin(Math.PI * clamp(el / CONFIG.scramble.spin.dur, 0, 1)); } // the spin: he sinks as he turns
   if (S.state === 'live' && S.qbMove && S.qbMove.type === 'juke') { const el = S.t - S.qbMove.t, J = CONFIG.scramble.juke; e.y -= 0.14 * smooth(clamp(el / 0.1, 0, 1)) * (1 - smooth(clamp((el - J.plant - 0.08) / 0.18, 0, 1))); } // the juke: your eyes drop as he gets low into the plant
   if (S.state === 'live' && S.fin && S.fin.c === qbP) { const ft = S.t - S.fin.t0; e.y -= 0.2 * smooth(clamp(ft / 0.12, 0, 1)); if (S.fin.k === 'break') { e.y += 0.07 * Math.abs(Math.sin(ft * 7)); e.x += 0.04 * Math.sin(ft * 5.5); } } // pads down into the tackle (wrapped up: the hops and the fight)
-  let roll = 0, pitch = S.pitch, dv = null;
+  let roll = 0, pitch = S.pitch - (S.hurdle ? hjView() : 0), dv = null;
   if (S.fall && S.fall.dive && (S.state === 'dead' || S.state === 'live' || S.state === 'result')) { /* your own dive, from your eyes: you leave your feet, the turf comes up, your chest hits and bounces twice (each smaller), you slide a little and settle looking along the grass.
        No spinning: the view stays level (a few hundredths of a turn of wobble at most) and keeps pointing where you were looking. With head bob switched off the bounces are half as big and there is no wobble */
     const F = S.fall, D = DIVEV; F.t += dt; const t = F.t, soft = settings.bob ? 1 : 0.5, tau = t - D.tI, h0 = e.y;
@@ -14822,18 +14901,18 @@ function updateCamera(dt) {
     _v1.set(B.vx, 0, B.vz); if (_v1.lengthSq() > 0.25) Fo.dir.lerp(_v1.normalize(), 1 - Math.exp(-dt * 4)).normalize();
     const d = S.fdPlay != null ? S.fdPlay : settings.followDist, w = smooth(clamp(Fo.t / 0.45, 0, 1));
     _v2.set(B.x - Fo.dir.x * d, Math.max(0.7, B.y + 0.6 + d * 0.3), B.z - Fo.dir.z * d);
-    camera.position.lerpVectors(Fo.from, _v2, w);
+    camera.position.lerpVectors(Fo.from, _v2, w); if (S.jp) camera.position.y += hjRise() * Math.min(1, Fo.t / 0.03) * (1 - w); /* (HJ) you are up there too: the lens leaves over your helmet, not through it */
     camera.lookAt(B.x + Fo.dir.x * 8, Math.max(0.4, B.y - 0.8), B.z + Fo.dir.z * 8);
     if (w < 1) { _q1.copy(camera.quaternion); camera.quaternion.copy(Fo.fromQ).slerp(_q1, w); }
     app.classList.add('chase'); app.classList.remove('pov'); return;
   }
-  const C = S.carrier, chase = (settings.ballCam || settings.ballFollow) && C && C.active && (S.state === 'live' || S.state === 'dead') && (S.phase === 'yac' || S.phase === 'over') && S.ball && S.ball.carried && (C !== qbP || S.griddy) && !S.fall;
+  const C = S.carrier, chase = (settings.ballCam || settings.ballFollow) && C && C.active && (S.state === 'live' || S.state === 'dead') && (S.phase === 'yac' || S.phase === 'over') && S.ball && S.ball.carried && (C !== qbP || S.griddy) && !S.fall || !!(S.flipCam && C === qbP && (S.state === 'live' || S.state === 'dead')); /* (HJ) your flip is seen from behind you */
   app.classList.toggle('chase', !!chase); app.classList.toggle('pov', !chase);
   if (chase) { // third person behind the runner: the camera only slides along with him, it never turns (no spinning)
     if (!S.chaseOn) { receivers.forEach(r => r.label.visible = false); S.chasePos = camera.position.clone(); handBall.visible = false; }
     S.chaseOn = true;
-    _v1.set(C.x * 0.85, 3.6, C.z - 7.5);
-    S.chasePos.lerp(_v1, 1 - Math.exp(-dt * 3.5)); camera.position.copy(S.chasePos);
+    if (S.flipCam) _v1.set(C.x, 2.7, C.z - 5.2); else _v1.set(C.x * 0.85, 3.6, C.z - 7.5);
+    S.chasePos.lerp(_v1, 1 - Math.exp(-dt * (S.flipCam ? 7 : 3.5))); camera.position.copy(S.chasePos);
     camera.lookAt(S.chasePos.x, 0.9, S.chasePos.z + 9); return;
   }
   S.chaseOn = false;
@@ -14923,6 +15002,23 @@ function qbFeetPose(p, dt, sp) { const m = p.m, now = S.state === 'replay' ? RP.
   const ry = p.mesh.rotation.y, rate = dt > 1e-4 && p._ry != null ? angDiff(ry, p._ry) / dt : 0, on = clamp(Math.abs(rate) / 2, 0, 1) * (1 - clamp((sp - 0.9) / 0.5, 0, 1)); if (dt > 0) { p._tph = (p._tph || 0) + Math.abs(rate) * dt * Math.PI / 0.5; p._tl = lerp(p._tl || 0, on, Math.min(1, dt * 16)); if (Math.abs(rate) > 0.5) p._tsd = rate > 0 ? 1 : -1; }
   const lf = p._tl || 0; if (lf < 0.01) return; const sn = Math.sin(p._tph || 0), first = sn > 0, lB = (m.legR.position.x > 0) === ((p._tsd || 1) > 0) ? 'R' : 'L', oB = lB === 'R' ? 'L' : 'R', B = first ? lB : oB, up = Math.abs(sn) * lf, LG = m['leg' + B], zs2 = LG.position.x < 0 ? -1 : 1;
   LG.rotation.x -= 0.16 * up; m['knee' + B].rotation.x += 0.5 * up; const z = zs2 * 0.1 * up * (first ? 1 : -0.4); p._qz = B === 'L' ? [z, 0] : [0, z]; }
+/*PRE2-BEGIN*/
+/* (v513, animation batch 3) ALIVE BEFORE THE SNAP, drawn only. Measured in v507: all 22 men did not move a joint for 8 s before the snap. Zach: "Players can move around slightly like breathing or standing until in qb view, then they bend over or get in position."
+   - p._ps, 0 to 1 = how far he is standing up out of his stance. 1 while you are in the overhead view before the snap; when your QB view starts each man bends down on his own short delay (0.05 to 0.5 s), so the line does not drop as one. Linemen use the v336 stand-up (p._upv); everyone else stands a little taller.
+   - pre2Idle (after rigPolish): breathing (chest, shoulders), a slow weight shift and a look around while standing. Once set, offensive linemen are still (anything else is a false start); the rest keep a faint breath. It fades with speed, so motion, shifts and disguise walks are untouched.
+   - The clock is performance.now (drawn only, no dice). Nothing here is read by the play: fw.js check identical. */
+const PRE2 = { on: 1, e0: 0, out: 0 };
+function pre2Step(p, dt) { const t = performance.now() / 1000, pre = S.state === 'presnap'; if (!pre) PRE2.out = t; if (!pre || S.presnapView === 'sky') PRE2.e0 = t;
+  if (!PRE2.on || p === qbP) { p._ps = 0; return 0; } const stand = pre && S.presnapView === 'sky';
+  if (stand && t - PRE2.out < 0.12) p._ps = 1; /* he walks up to the line standing: no rising out of a stance that he was never in */
+  else if (dt > 0) { const wait = 0.05 + 0.45 * guHash(p, 13), tg = stand ? 1 : 0; if (tg || !pre || t - PRE2.e0 >= wait) { const a = p._ps || 0, r = dt * (tg ? 3 : pre ? 3.4 : 7); p._ps = tg > a ? Math.min(tg, a + r) : Math.max(tg, a - r); } }
+  return smooth(p._ps || 0); }
+function pre2Idle(p, sp) { const a = smooth(p._ps || 0), M = p.m; if (!PRE2.on || S.state !== 'presnap' || p === qbP || !M.chest || M.simple) return;
+  const set = 1 - a, A = (p.role === 'OL' ? a : lerp(0.35, 1, a)) * clamp(1 - sp / 0.8, 0, 1); if (A <= 0) return;
+  const t = performance.now() / 1000, h1 = guHash(p, 11), h2 = guHash(p, 12), br = Math.sin(t * 6.283 / (3.1 + 1.3 * h1) + 6.283 * h2), w0 = Math.sin(t * 6.283 / (5.5 + 3.5 * h2) + 6.283 * h1), sw = w0 * Math.abs(w0), lk = Math.pow(Math.sin(t * 6.283 / (7 + 5 * h1) + 9 * h2), 3);
+  M.chest.rotation.x -= 0.02 * br * A; M.head.rotation.x += 0.012 * br * A; M.armL.rotation.z -= 0.014 * (br + 1) * A; M.armR.rotation.z += 0.014 * (br + 1) * A;
+  const B = A * a; M.chest.rotation.z += 0.035 * sw * B; M.head.rotation.z -= 0.02 * sw * B; M.head.rotation.y += 0.26 * lk * B; M.armL.rotation.x += 0.05 * sw * B; M.armR.rotation.x -= 0.05 * sw * B; }
+/*PRE2-END*/
 function animatePlayer(p, dt, sp) {
   const m = p.m, LEG = HIP, bk = p._bk, k9 = clamp(sp / 9, 0, 1), aL = Math.abs(p._ll || 0);
   const shT = m.jointed && sp > 0.6 ? clamp((aL - 0.62) / 0.25, 0, 1) * (1 - clamp((sp - (p === qbP ? 7.2 : 5.8)) / 1.2, 0, 1)) : 0; if (dt > 0) p._sh = lerp(p._sh || 0, shT, Math.min(1, dt * 10)); const sh = p._sh || 0; /* how much of a shuffle this is: moving across the way he faces, below a run */
@@ -14952,7 +15048,7 @@ function animatePlayer(p, dt, sp) {
   p._gst = step; p._gTs = Tsh; p._gsp = sp; if (!STF.off && p !== qbP && m.jointed && bk && sh < 0.5) p._fd += STF.hd * clamp((0.5 - sh) / 0.3, 0, 1) * clamp((sp - 0.7) / 0.8, 0, 1); /* (v507, Prompt 89B) a backpedal sits a little lower, so the planted foot can stay where it landed (stanceFeet) */
   p._dq = 0; p._qz = null; if (p === qbP) qbRunNote(dt); if (p === qbP && m.jointed) qbFeetPose(p, dt, sp);
   const up = p.crouch < 1 ? p._upv || 0 : 0, cr = lerp(p.crouch, 1, up); /* (v336) standing up out of his stance */
-  const baseLean = p.crouch < 1 ? lerp(p.role === 'OL' ? 0.45 : 0.35, 0.1, up) : (S.state === 'presnap' ? 0.12 : 0.04);
+  const baseLean = p.crouch < 1 ? lerp(p.role === 'OL' ? 0.45 : 0.35, 0.1, up) : (S.state === 'presnap' ? lerp(0.12, 0.03, smooth(p._ps || 0)) : 0.04);
   m.upper.rotation.x = lerp(bk ? baseLean + 0.05 : baseLean + clamp(sp * 0.018, 0, 0.16), baseLean + (qS ? 0.02 : 0.14), sh); // backpedal: chest over his toes, not leaning into a sprint; shuffle: low and balanced
   m.upper.position.y = HIP * cr + Math.abs(Math.sin(p.phase)) * 0.03 * amp - p._fd;
   if (p.crouch < 1 && sp < 1.6) { const w = clamp((1.6 - sp) / 0.6, 0, 1) * (1 - 0.8 * up); m.armL.rotation.x += (-0.9 - m.armL.rotation.x) * w; m.armR.rotation.x += (-0.9 - m.armR.rotation.x) * w; } /* a lineman's hands are up when he's set; they ease into his stride as he gets going (they used to snap) */
@@ -15288,9 +15384,11 @@ function flipStep(c, h, dead) { const F = S.flipCel, t = S.t - F.t0;
   if (F.ball >= 100) { endPlay('td', { r: c }); S.deadT = Math.max(S.deadT, 3.2); return; } // the ball breaks the plane: six
   if (t > 0.14 && t < 0.84) for (const d of S.defA) { if (d.stunUntil > S.t || Math.hypot(d.x - c.x, d.z - c.z) > 1.15) continue; // hit in the air
     const plane = (F.ball || 0) >= 100; // the ball was already over the line when he got hit
-    recAct(d, { type: 'tackle', t: S.t, dx: c.x - d.x, dz: c.z - d.z }); S.flipCel = null;
+    if (flipOver(c, d)) continue; /* (HJ) over the top of him: rare */
+    S.tkBy = d; S.tkSnap = { c, t: S.t, vx: c.vx, vz: c.vz, x: c.x, z: c.z, dx: d.x, dz: d.z };
+    recAct(d, { type: 'tackle', t: S.t, dx: c.x - d.x, dz: c.z - d.z }); S.hjF = { p: c, t: S.t, f: hjFrom() }; if (S.rec && S.rec.meta.flip) S.rec.meta.flip.te = S.t; S.flipCel = null;
     if (!plane && Math.random() < 0.35) { looseBall(c, d, 'Hit in the air on the flip'); return; }
-    recAct(c, { type: 'fall', t: S.t, dx: c.x - d.x, dz: c.z - d.z }); popText(plane ? 'BROKE THE PLANE' : 'ROCKED IN THE AIR', c.x, 2.6, c.z); endPlay(plane ? 'td' : 'catch', { r: c, why: plane ? 'Ball over the goal line' : 'Tackled' }); return; }
+    recAct(c, { type: 'fall', t: S.t, dx: c.x - d.x, dz: c.z - d.z }); popText(plane ? 'BROKE THE PLANE' : 'ROCKED IN THE AIR', c.x, 2.6, c.z); if (!plane) S.tkWhy = (c === qbP ? 'You were' : whoC(c, true) + ' was') + ' hit in the air on the flip by the ' + posName(d); endPlay(plane ? 'td' : c === qbP ? 'run' : 'catch', { r: c, why: plane ? 'Ball over the goal line' : 'Tackled' }); return; }
   if (t > 1.6) { S.flipCel = null; }
 }
 function looseBall(c, hitter, why) { // the ball's out: everybody near it goes for it, and the first man to get there has it
@@ -15323,7 +15421,7 @@ function tdRunOut(c) { const sp = Math.hypot(c.vx, c.vz); if (sp < 1.2) return n
   const a = Math.max(TD_EASE, sp * sp / (2 * room)); return { ux, uz, v: sp, a, T: Math.min(2.2, sp / a + 0.2) }; }
 function tdRunStep(h) { const R = S.td && S.td.run, c = S.td && S.td.c; if (!R || !c || R.v <= 0) return;
   if (c.act && (GROUND_ACTS[c.act.type] || c.act.type === 'dive')) { R.v = 0; return; }
-  R.v = Math.max(0, R.v - R.a * h); c.vx = R.ux * R.v; c.vz = R.uz * R.v; c.x += c.vx * h; c.z += c.vz * h; if (R.v > 0.4) c.heading = Math.atan2(R.ux, R.uz);
+  R.v = Math.max(0, R.v - R.a * h); c.vx = R.ux * R.v; c.vz = R.uz * R.v; c.x += c.vx * h; c.z += c.vz * h; if (R.v0 == null) R.v0 = R.v + R.a * h; if (R.v > Math.max(0.4, 0.6 * R.v0)) c.heading = Math.atan2(R.ux, R.uz); /* (v513) he used to be held square to his run until he had all but stopped, then swung round in a fifth of a second. Now he is let go at 60% of his speed and turns over his last steps (turnHeading, rate 4) */
   if (S.ball && S.ball.carried && S.carrier === c) { S.ball.x = c.x - 0.25; S.ball.z = c.z; } }
 function startTdCam(c) { if (!c) return; if (S.mode === 'drive' && !drive.hadTD) { drive.hadTD = true; TDS.n++; TDS.best = Math.max(TDS.best || 0, TDS.n); saveTDS(); }
   const tumble = (c.actQ && c.actQ.type === 'tumble') || (c.act && /dive|tumble|fall/.test(c.act.type)) || S.tdDive, dance = S.griddy ? null : pickDance();
@@ -15357,6 +15455,7 @@ function markCut(r, t0, sd, kind) { if (S.phase === 'pre' && !r.block) rcPushOff
   const c = Object.assign({ type: 'cut', t: Math.max(t0 - 0.13, S.t), side: sd, kind, i: ALL.indexOf(r), wp: r.wp }, CUT_K[kind]); r.cut = c;
   if (S.rec) { const L = S.rec.meta.cuts = S.rec.meta.cuts || [], j = L.findIndex(x => x.i === c.i && x.wp === c.wp); if (j >= 0) L[j] = c; else L.push(c); } }
 function recAct(p, act) { if (p === qbP && act && /^(fall|stumble)$/.test(act.type) && S.fall && S.fall.dive && !S.planning && (S.fall.hit || (S.qbDive && S.t - S.qbDive.t < DIVEV.tI && S.carrier === qbP))) return; /* (v509) hit in the air: he stays laid out */ if ((act.type === 'jump' || act.type === 'onehand') && act.bk == null && p.team === 'off') act.bk = actBk(p, act.dx, act.dz); /* (v384) going up for a ball behind his run: settled when the jump starts, saved with the act */
+  if (S.hjF && act.type === 'fall' && S.hjF.p === p && S.t - S.hjF.t < 0.05 && S.hjF.f) act.from = S.hjF.f; /* (HJ) */
   if (GROUND_ACTS[act.type] && act.up == null && !act.stay) act.up = { fall: 1.05, tumble: 1.2, wrap: 1.0 }[act.type] + 0.5 * (guHash(p, 7) - 0.5); /* (two men knocked down together don't get up together) */
   if (act.type === 'fall' && !act.dir && act.fw == null) act.fw = Math.cos(Math.atan2(act.dx, act.dz) - p.heading) >= 0 ? 1 : -1; /* face first or onto his back: settled at the hit */
   if (act.type === 'fall' && !act.dir && act.fs == null) { const px = act.dx * Math.cos(p.heading) - act.dz * Math.sin(p.heading), pz = act.dx * Math.sin(p.heading) + act.dz * Math.cos(p.heading); act.fs = Math.abs(px) > 1.1 * Math.abs(pz) ? (px > 0 ? -1 : 1) : 0; } /* knocked sideways: which side he goes down on */
@@ -15725,8 +15824,8 @@ function armAim(p, by, lift) { // arm angle (0 = hanging, -pi/2 = straight ahead
   const sh = (p.h || 72) / 36 * 0.82 + (lift || 0);
   return clamp(-(Math.PI / 2 + Math.atan2(by - sh, 0.38)), -3.1, -0.5);
 }
-const ACT_DUR = { surge: 1.25, hesi: 0.5, jam: 0.42, swim: 0.45, fall: 99, slide: 99, tumble: 99, wrap: 99, reach: 0.55, swat: 0.55, stretch: 0.6, leap: 0.75, stumble: 0.62, stiff: 0.55, spin: 0.5, juke: 0.4, cut: 0.4, stopgo: 0.5, brace: 3.6, hang: 99, toetap: 0.6, bobble: 0.85 };
-const MOVE_ACTS = { push: 1, surge: 1, stumble: 1, stiff: 1, spin: 1, juke: 1, swim: 1, hesi: 1, cut: 1, stopgo: 1, brace: 1 }; // made on the run: he keeps facing where he's going
+const ACT_DUR = { surge: 1.25, hesi: 0.5, jam: 0.42, swim: 0.45, fall: 99, slide: 99, tumble: 99, wrap: 99, reach: 0.55, swat: 0.55, stretch: 0.6, leap: 0.75, stumble: 0.62, stiff: 0.55, spin: 0.5, hurdle: 0.86, jpass: 0.82, juke: 0.4, cut: 0.4, stopgo: 0.5, brace: 3.6, hang: 99, toetap: 0.6, bobble: 0.85 };
+const MOVE_ACTS = { hurdle: 1, jpass: 1, push: 1, surge: 1, stumble: 1, stiff: 1, spin: 1, juke: 1, swim: 1, hesi: 1, cut: 1, stopgo: 1, brace: 1 }; // made on the run: he keeps facing where he's going
 const GROUND_ACTS = { fall: 1, tumble: 1, wrap: 1 };
 /* ---------- GETTING UP. A man on the turf gets back to his feet the way a player does: hands under him, a knee (or both feet) under, then standing, at a pace a person could manage.
    It ends at the same moment the old quick swing upright did, so nothing that waits on him changes; it just starts sooner and is built from real positions:
@@ -15991,6 +16090,7 @@ function applyAct(p, act, now, blend) {
     const a = Math.sin(Math.PI * k), sd = act.side > 0 ? 1 : -1, over = sd > 0 ? M.armR : M.armL, club = sd > 0 ? M.armL : M.armR;
     over.rotation.x = lerp(-2.8, -0.7, smooth(k)) * Math.min(1, k * 5); over.rotation.z = sd * (0.12 - 0.5 * a); club.rotation.x = -1.0 * a; M.upper.rotation.x += 0.2 * a; M.upper.rotation.z = -sd * 0.12 * a;
     if (J) { (sd > 0 ? M.elbowR : M.elbowL).rotation.x = -0.5 * a; (sd > 0 ? M.elbowL : M.elbowR).rotation.x = -1.0 * a; } }
+  else if (act.type === 'hurdle' || act.type === 'jpass') hjPose(p, act, now); /* (HJ) */
   else if (act.type === 'jolt') { const a = Math.sin(Math.PI * Math.min(1, k * 1.8)); M.upper.rotation.x = -0.4 * a; m.rotation.z = 0.18 * a * (act.side || 1); } // rocked by a hit, stays up
   else if (act.type === 'stumble') { // came down off balance: pitched forward, arms out, a couple of chopped steps to stay up
     const a = Math.sin(Math.PI * k), w = Math.sin((now - act.t) * 15);
@@ -16068,6 +16168,7 @@ function applyAct(p, act, now, blend) {
   else if (act.cv === 'cradle') { const a = Math.sin(Math.PI * Math.min(1, k * 1.4)), ax = lerp(act.by != null ? armAim(p, act.by, 0) : -1.6, -0.85, 0.65); /* (v383) a man on him: into the body, both arms folding over it, shoulders rounding over the ball */
     M.armL.rotation.x = M.armR.rotation.x = ax * a; M.upper.rotation.x = 0.05 + 0.2 * a; if (J) { M.armL.rotation.z = 0.3 * a; M.armR.rotation.z = -0.3 * a; M.elbowL.rotation.x = M.elbowR.rotation.x = -0.3 - 1.25 * a; } }
   else { const a = Math.sin(Math.PI * Math.min(1, k * 1.4)); M.armL.rotation.x = M.armR.rotation.x = (act.by != null ? armAim(p, act.by, 0) : -2.7) * a; M.upper.rotation.x = 0.05; if (J) { M.armL.rotation.z = 0.12 * a; M.armR.rotation.z = -0.12 * a; M.elbowL.rotation.x = M.elbowR.rotation.x = -0.35; } } // two hands, thumbs together
+  if (act.from) hjFall(m, act.from, now - act.t, M); /* (HJ) hit in the air: down from where he was */
   an2Post(p, act, now, k, dur); /* (anim batch 1) reworked poses, drawn only: see AN2 */
 }
 function otsArms(p, act, now) { // over the shoulder: still running, hands up and back, eyes up
@@ -16082,7 +16183,7 @@ const QT = { x: -3.0, z: 0.3, el: -1.66 }; // the cocked arm: shoulder pitch, ho
 const SIDEP = { cock: [0.62, -0.3, 1.4], foll: [-0.12, 0.5, 1.12] }, sideBone = s => (qbP.m.armR.position.x < 0 ? s : -s), /* (which of his two arm bones is on that side of him) */ _sw = new THREE.Vector3(), _sw2 = new THREE.Vector3();
 function sideArmPose(now, meta, hold) { const A = meta && meta.aim; if (!A || A.type !== 'side' || A.releaseT == null) return -1; const rel = A.releaseT, k = (now - (rel - 0.25)) / 0.55; if (k < 0 || k >= 1) return -1;
   const s = A.arm || 1, m = qbP.mesh, M = qbP.m, sc = m.scale.y || 1, y = A.yaw != null ? A.yaw : m.rotation.y, fx = Math.sin(y), fz = Math.cos(y), rx = -Math.cos(y), rz = Math.sin(y), R = m.position, kr = 0.4545;
-  const at = (P, out) => out.set(R.x + rx * s * P[0] * sc + fx * P[1] * sc, P[2] * sc, R.z + rz * s * P[0] * sc + fz * P[1] * sc);
+  const at = (P, out) => out.set(R.x + rx * s * P[0] * sc + fx * P[1] * sc, P[2] * sc + hjY(), R.z + rz * s * P[0] * sc + fz * P[1] * sc);
   let w = 1; if (k < 0.25) { at(SIDEP.cock, _sw); w = smooth(k / 0.25); } else if (k < kr) { at(SIDEP.cock, _sw); _sw2.set(A.x, A.y, A.z); _sw.lerp(_sw2, smooth((k - 0.25) / (kr - 0.25))); } else { _sw.set(A.x, A.y, A.z); at(SIDEP.foll, _sw2); _sw.lerp(_sw2, smooth((k - kr) / (1 - kr))); w = 1 - smooth(clamp((k - 0.82) / 0.18, 0, 1)); }
   const tw = k < 0.25 ? -0.55 * smooth(k / 0.25) : k < kr ? lerp(-0.55, 0.3, smooth((k - 0.25) / (kr - 0.25))) : lerp(0.3, 0.45, (k - kr) / (1 - kr)), dip = Math.sin(Math.PI * clamp(k / 0.8, 0, 1));
   M.upper.rotation.y += -s * tw * w; M.upper.rotation.z += s * 0.2 * dip * w; m.position.y -= 0.05 * dip * w; if (M.jointed) { M.kneeL.rotation.x += 0.25 * dip * w; M.kneeR.rotation.x += 0.25 * dip * w; }
@@ -16099,7 +16200,7 @@ function qbThrowBody(now, A) { if (!A || A.type === 'side' || A.releaseT == null
   const M = qbP.m, m = qbP.mesh, bs = sideBone(qbThrowS(A)), out = 1 - smooth(clamp((v - 0.55) / 0.45, 0, 1)), w = smooth(clamp(u / 0.2, 0, 1)) * out;
   const c = u < 0.5 ? smooth(u / 0.5) : u < 1 ? 1 - smooth((u - 0.5) / 0.5) : 0, f = smooth(clamp((u - 0.45) / 0.55, 0, 1)), g = v > 0 ? smooth(clamp(v / 0.5, 0, 1)) : 0;
   M.upper.rotation.y = clamp(M.upper.rotation.y + bs * (0.6 * c - 0.3 * f - 0.35 * g) * out, -1.5, 1.5); M.upper.rotation.x += (-0.07 * c + 0.1 * f + 0.14 * g) * out; qbRunLean(M, m, A, w);
-  if (!M.jointed) return; const sp = S.state === 'replay' ? qbP._psp || 0 : Math.hypot(qbP.vx, qbP.vz), wl = w * (1 - clamp((sp - 1.5) / 2.5, 0, 1)); if (wl < 0.01) return; /* on the move his legs keep running: the throw is all upper body */
+  if (!M.jointed) return; const sp = S.state === 'replay' ? qbP._psp || 0 : Math.hypot(qbP.vx, qbP.vz), wl = w * (1 - clamp((sp - 1.5) / 2.5, 0, 1)); if (wl < 0.01 || qbP._jyN === _ctN) return; /* on the move his legs keep running: the throw is all upper body */
   const FL = bs > 0 ? M.legL : M.legR, FK = bs > 0 ? M.kneeL : M.kneeR, BL = bs > 0 ? M.legR : M.legL, BK = bs > 0 ? M.kneeR : M.kneeL, st = smooth(clamp((u - 0.15) / 0.6, 0, 1)), lift = Math.sin(Math.PI * clamp((u - 0.1) / 0.6, 0, 1));
   FL.rotation.x = lerp(FL.rotation.x, -0.5 * st - 0.1 * lift, wl); FK.rotation.x = lerp(FK.rotation.x, 0.14 + 0.5 * lift, wl);
   BL.rotation.x = lerp(BL.rotation.x, lerp(0.32 * st, 0.05, g), wl); BK.rotation.x = lerp(BK.rotation.x, 0.16 + 0.22 * c + 0.5 * g, wl);
@@ -16108,7 +16209,7 @@ function qbThrowBody(now, A) { if (!A || A.type === 'side' || A.releaseT == null
 QTH.dip = 0.1;
 function qbThrowArm(now, A) { if (!A || A.type === 'side' || A.releaseT == null) return -1; const K = qbThrowK(now, A), u = K.u, v = K.v; if (u < 0 || v >= 1) return -1;
   const m = qbP.mesh, s = qbThrowS(A), bs = sideBone(s), sc = m.scale.y || 1, y = A.yaw != null ? A.yaw : m.rotation.y, fx = Math.sin(y), fz = Math.cos(y), rx = -Math.cos(y), rz = Math.sin(y), R = m.position;
-  const at = (P, o) => o.set(R.x + rx * s * P[0] * sc + fx * P[1] * sc, P[2] * sc, R.z + rz * s * P[0] * sc + fz * P[1] * sc);
+  const at = (P, o) => o.set(R.x + rx * s * P[0] * sc + fx * P[1] * sc, P[2] * sc + hjY(), R.z + rz * s * P[0] * sc + fz * P[1] * sc);
   let w = 1, sw = QTH.sw;
   if (v < 0) { at(QTH.cock, _tw); if (u < 0.5) w = smooth(u / 0.5); else { const q = (u - 0.5) / 0.5; _tw2.set(A.x, A.y, A.z); _tw.lerp(_tw2, q * q); sw = lerp(QTH.sw, QTH.sw2, q); } } /* load, then the arm comes through faster and faster */
   else { const q = clamp(v / 0.55, 0, 1); const e = 1 - (1 - q) * (1 - q), b0 = (1 - e) * (1 - e), b1 = 2 * e * (1 - e), b2 = e * e; at(QTH.via, _tw); at(QTH.foll, _tw2); _tw.set(b0 * A.x + b1 * _tw.x + b2 * _tw2.x, b0 * A.y + b1 * _tw.y + b2 * _tw2.y, b0 * A.z + b1 * _tw.z + b2 * _tw2.z); /* out in front of him and down, then across: the arm never cuts through his chest */ w = 1 - smooth(clamp((v - 0.7) / 0.3, 0, 1)); sw = QTH.sw2; } /* the follow-through: down and across his body */
@@ -16196,7 +16297,7 @@ function replayActs(now) { // re-apply recorded catch poses; leaps and dives sta
     if (rel != null && now < rel) qbH = [rel, meta]; // the ball rides in his throwing hand (pumps too) until it's out
   }
   { const N = RP.entry && RP.entry.rec.meta.nl, dc = N && ALL[N.i]; qbP._nlA = null; if (dc && dc.active && now >= N.t0 && now <= N.t1 + 0.25) { qbP._nlA = Math.atan2(dc.mesh.position.x - qbP.mesh.position.x, dc.mesh.position.z - qbP.mesh.position.z); qbP._nlW = clamp(Math.min((now - N.t0) / 0.15, (N.t1 + 0.25 - now) / 0.25), 0, 1); } } /* a no-look: his head stays on the decoy */
-  ALL.forEach(p => { if (p.active) { const A = cur.get(p) || null; rigPolish(p, A, A ? actNow(A, now) : now); } }); // chest, head, hips and feet follow the pose
+  ALL.forEach(p => { if (p.active) { const A = cur.get(p) || null; if (p.team === 'def') hjLowDraw(p, now, A); rigPolish(p, A, A ? actNow(A, now) : now); } }); // chest, head, hips and feet follow the pose
   { const tl = RP.entry && RP.entry.rec.meta.touches; if (tl) { tl.forEach(T => { const p = ALL[T.i]; if (!p || !p.active || !T.act || now < T.t - REACH.lo || now > T.t + REACH.hi) return; const nt = touchNear(tl, p, now, REACH.lo, REACH.hi); if (nt && nt !== T) return; const D = T.dk; if (D && D.length > 1 && now >= D[0][0] && now <= D[D.length - 1][0]) { let j = 1; while (j < D.length - 1 && D[j][0] < now) j++; const a = D[j - 1], b = D[j], f = clamp((now - a[0]) / ((b[0] - a[0]) || 1), 0, 1); p.mesh.position.set(p._rbx + lerp(a[1], b[1], f), lerp(a[2], b[2], f), p._rbz + lerp(a[3], b[3], f)); } else reachTrim(p, T, now, 'ro'); }); handFight(tl, now); } } // (a clip that recorded where he was drawn uses that; an older clip works it out again)
   acts.forEach(a => { if (a.type === 'hang' && ALL[a.i] && ALL[a.i].active) hangHold(ALL[a.i], a, now); });
   if (qbH && qbH[0] === 'side') { const am = qbH[1].aim, kk = (now - (am.releaseT - 0.25)) / 0.55; if (kk < 1) { poseCarry(qbP, sideBone(am.arm || 1)); sideArmPose(now, qbH[1], true); } } /* after the release: the empty hand follows through (after the chest settles, so the hand is where the ball left it) */
@@ -16209,7 +16310,7 @@ function replayActs(now) { // re-apply recorded catch poses; leaps and dives sta
   const gp = RP.entry && RP.entry.rec.meta.group, gOwn = gp && now >= gp.t0 ? groupCeleb(gp, now, false) : false;
   if (gOwn) { /* the group posed him and his ball */ }
   else if (gd && now >= gd.t0 && ALL[gd.i] && ballGroup.visible) { poseGriddy(ALL[gd.i], now - gd.t0); griddyBall(ALL[gd.i]); }
-  else if (fl && now >= fl.t0 && now - fl.t0 < 1.5 && ALL[fl.i] && ballGroup.visible) { poseFlip(ALL[fl.i], now - fl.t0); griddyBall(ALL[fl.i]); }
+  else if (fl && now >= fl.t0 && now - fl.t0 < 1.5 && !(fl.te && now >= fl.te) && ALL[fl.i] && ballGroup.visible) { poseFlip(ALL[fl.i], now - fl.t0); griddyBall(ALL[fl.i]); }
   else if (dn && now >= dn.t0 && ALL[dn.i] && ballGroup.visible && DANCES[dn.k]) { poseDance(ALL[dn.i], dn.k, now - dn.t0); celebBall(ALL[dn.i], dn.k, now - dn.t0); }
   else if (cr && now >= cr.t && ballGroup.visible && ALL[cr.i]) { placeCarriedBall(ALL[cr.i], cr.side, now - cr.t); if (ALL[cr.i] === qbP) qbTwoHands(cr.side, qbP._tf || 0); }
   else if (false && cr && now > cr.t - 0.1 && ballGroup.visible && ALL[cr.i]) { // (retired: catches now meet the ball on its path): ball and hands meet, so a freeze on the catch always shows it in his hands
@@ -16230,6 +16331,7 @@ function turnHeading(p, dt) { // which way he faces: where he's running, or into
   if (S.state === 'live' && S.phase === 'yac' && p.team === 'off' && p !== S.carrier) { const t = p.engagedD && p.engagedD.stunUntil > S.t ? p.engagedD : p.blockT; if (t && t.active && Math.hypot(t.x - p.x, t.z - p.z) < 2.6) want = Math.atan2(t.x - p.x, t.z - p.z); } /* blocking for the runner: square to his man */
   let rate = 10;
   if (p.act && !GROUND_ACTS[p.act.type] && !MOVE_ACTS[p.act.type] && p.act.type !== 'toetap' && p.act.type !== 'bobble' && S.t - p.act.t < (p.act.type === 'reach' ? 0.55 : 0.9)) { want = p.act.fa != null ? p.act.fa : Math.atan2(p.act.dx, p.act.dz); const lowC = p.act.type === 'crouch'; if (p.act.c != null && S.t > p.act.c + (lowC ? 0.3 : 0.1) && sp > 2.5) want = Math.atan2(p.vx, p.vz); rate = lowC ? 5 : p.act.turn ? 15 : 8; } // pivot into the catch (a full turn-around snaps), then back to running
+  if (S.state === 'dead' && S.td && S.td.c === p && S.td.run) rate = Math.min(rate, 4); /* (v513) easing up after a score: an unhurried turn */
   let dA = ((want - p.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   { const g = groundTurn(p); if (g === 0) return; if (g > 0) { const st = Math.min(1, dt * rate || 1) * dA, mx = g * (dt || 0); p.heading += clamp(st, -mx, mx); return; } } /* on the turf he can't spin: lying there he keeps his facing, and while he gets up he turns no faster than a man can */
   { const st = dA * Math.min(1, dt * rate || 1), mx = TURN_MAX * (dt || 1 / 60); p.heading += clamp(st, -mx, mx); } /* nobody turns faster than a man can pivot (a full turn-around takes about a quarter of a second): a catch decided ahead of time used to swing him round in a single step */
@@ -16258,7 +16360,7 @@ function syncMeshes(dt) { qbLiveT();
     if (p.actQ && S.t >= p.actQ.t) { recAct(p, p.actQ); p.actQ = null; p.vx *= 0.35; p.vz *= 0.35; } // a queued fall after a tough catch
     const sp = Math.hypot(p.vx, p.vz);
     if (!PRE.on) turnHeading(p, dt); // (a decided throw already carries each man's facing)
-    { const up = p.team === 'def' && p.crouch < 1 && p.dsgDrop && !p.rushing && S.state !== 'dead' && S.state !== 'result' ? 1 : 0; p._upv = dt > 0 ? lerp(p._upv || 0, up, Math.min(1, dt * 6)) : (p._upv || 0); } /* (v336, Prompt 21A3) a lineman who is going to drop into coverage stands up in a two-point stance: the real tell. Drawn only */
+    { const up = p.team === 'def' && p.crouch < 1 && p.dsgDrop && !p.rushing && S.state !== 'dead' && S.state !== 'result' ? 1 : 0; p._upv = dt > 0 ? lerp(p._upv || 0, up, Math.min(1, dt * 6)) : (p._upv || 0); const ps = pre2Step(p, dt); if (p.crouch < 1 && ps > p._upv) p._upv = ps; } /* (v513) standing before the QB view starts */ /* (v336, Prompt 21A3) a lineman who is going to drop into coverage stands up in a two-point stance: the real tell. Drawn only */
     if (p === qbP) { qbFeetNote(); p._qs = S.state === 'live' && S.phase === 'pre' && !S.crossed && !S.qbSlide && !S.qbDive && !S.fall && !curPlay().run && !S.rbCarry && S.rec && S.rec.meta.qh != null ? 1 : 0; }
     const vh = airFace(p, footFace(p, sp, dt), dt); footGait(p, p.vx, p.vz, sp, vh); /* (v327, Prompt 21F) the picture's own facing: square to the QB in a shuffle or backpedal, hips half-turned in a crossover or an open run. p.heading (what the play reads) is untouched */
     m.rotation.y = vh; m.rotation.x = 0; m.rotation.z = 0;
@@ -16280,7 +16382,7 @@ function syncMeshes(dt) { qbLiveT();
       if (act) { if (xp && act !== xp) actXf(p, xp, act, actNow(act, S.t)); else applyAct(p, act, actNow(act, S.t)); otsArms(p, act, S.t); }
       if (T) reachFix(p, T, S.t, T.px, T.pz, 'o', false, true);
       if (p === qbP && QL.T && (m.visible || syncMeshes.show)) qbThrowBody(S.t, QL.T); /* (v366) the throwing motion, live */
-      rigPolish(p, act, act ? actNow(act, S.t) : S.t); if (T) { reachTrim(p, T, S.t, 'o'); if (T.act && S.rec) { const D = T.dk || (T.dk = []); if (!D.length || S.t - D[D.length - 1][0] > 0.03) D.push([+S.t.toFixed(3), +(m.position.x - p.x).toFixed(3), +m.position.y.toFixed(3), +(m.position.z - p.z).toFixed(3)]); } } } // (where the picture put him around this catch is kept, so the replay puts him in exactly the same place)
+      if (p.goLow && S.phase !== 'pre') hjLowDraw(p, S.t, act); rigPolish(p, act, act ? actNow(act, S.t) : S.t); if (!act) pre2Idle(p, sp); if (T) { reachTrim(p, T, S.t, 'o'); if (T.act && S.rec) { const D = T.dk || (T.dk = []); if (!D.length || S.t - D[D.length - 1][0] > 0.03) D.push([+S.t.toFixed(3), +(m.position.x - p.x).toFixed(3), +m.position.y.toFixed(3), +(m.position.z - p.z).toFixed(3)]); } } } // (where the picture put him around this catch is kept, so the replay puts him in exactly the same place)
     if (p.posTag) {
       const pre = S.state === 'presnap', t = p.posTag, k = pre ? (S.presnapView === 'eye' ? 1.6 : 2.6) : 1; // big and readable before the snap, small foot tags during the play
       t.visible = (p.team === 'off' || pre) && !app.classList.contains('tdcam') && !(p.asQB && S.rbCarry && !pre) && !EXP.on; // the end zone camera and exported videos are clean; the quarterback handing you the ball doesn't need a tag in your face
@@ -16291,7 +16393,7 @@ function syncMeshes(dt) { qbLiveT();
   handFight(S.touches, S.t); syncMeshes.t = S.t;
   qbP.mesh.visible = !app.classList.contains('pov') || S.state === 'replay' || povBodyOn(); /* (v382) your own body, below the neck, in first person: povBodyPre */ qbLiveDraw(); if (S.state === 'live') paBack(); /* (v366) the ball in your hands and the throwing motion, live */
   const pov = app.classList.contains('pov') && S.state !== 'replay';
-  ALL.forEach(p => { if (p !== qbP && p.active) p.mesh.visible = !pov || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 1.05; }); // nobody blocks the lens
+  ALL.forEach(p => { if (p !== qbP && p.active) p.mesh.visible = !pov || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 1.05 || !!(S.hurdle && hurOver(p)); }); // nobody blocks the lens (HJ: the man you are over is under it)
   if (app.classList.contains('tdcam') && S.td && S.td.c && S.state === 'dead') { // touchdown camera: anyone standing between the lens and the scorer steps out of the shot
     const c = S.td.c, ax = camera.position.x, az = camera.position.z, bx = c.mesh.position.x - ax, bz = c.mesh.position.z - az, L2 = bx * bx + bz * bz || 1;
     ALL.forEach(p => { if (p === c || !p.active) return; const px = p.mesh.position.x - ax, pz = p.mesh.position.z - az, t = (px * bx + pz * bz) / L2;
@@ -16300,7 +16402,7 @@ function syncMeshes(dt) { qbLiveT();
 }
 function updateVisuals(dt) { try { zrTagFrame(); } catch (e) {}
   if (S.relo) reloStep(dt); if (S.state === 'snapping' && S.dsgShow) dsgStep(dt); // running to new spots before the snap; the disguise rotating as it's snapped
-  if (S.state !== 'replay') syncMeshes(dt);
+  if (S.state !== 'replay') syncMeshes((S.state === 'live' || S.state === 'dead') && !S.paused && frame.sc > 0 ? dt * frame.sc : dt); /* (v513) in slow motion the bodies moved slowly but their legs kept striding at full speed: after a touchdown the scorer ran in place at an invisible wall. Strides now slow down with the play */
   if (PLANE.mesh) { if (S.state === 'replay') { const pl = RP.entry && RP.entry.rec.meta.plane; PLANE.t0 = pl ? pl.t : null; planeDraw(RP.t); } else planeDraw(S.t); } /* the goal-line flash, live and in the replay */
   bodyLOD();
   updateOpenness(dt);
@@ -16808,7 +16910,7 @@ function updateHud() {
   const ch = $('#crosshair'); ch.style.color = ch.style.borderColor = CONFIG.throwTypes[S.throwType].color;
   const hint = $('#hint');
   if (S.state === 'presnap') { hint.style.opacity = 1; hint.textContent = S.presnapView === 'sky' ? 'Drag to look around · scroll to zoom · X resets view · Space for QB view' : 'Drag to look around (eyes return to center when you let go) · V for sky view' + (isPlayMode() ? ' · 4 reads the defense' : '') + ' · Space to snap'; }
-  else if (S.state === 'live' && !S.paused) { hint.style.opacity = 1; hint.textContent = 'Click: normal · Space: bullet · F: touch · Q: sidearm · Right click: no-look · Shift: pump fake'; clearTimeout(updateHud.t); updateHud.t = setTimeout(() => { if (S.state === 'live') hint.style.opacity = 0; }, 2600); }
+  else if (S.state === 'live' && !S.paused) { hint.style.opacity = 1; hint.textContent = 'Click: normal · Space: bullet · F: touch · Q: sidearm · V: jump pass · Right click: no-look · Shift: pump fake'; clearTimeout(updateHud.t); updateHud.t = setTimeout(() => { if (S.state === 'live') hint.style.opacity = 0; }, 2600); }
   else hint.style.opacity = 0;
   if (isTouch()) { if (S.state === 'presnap') hint.textContent = 'Drag to look around'; else hint.style.opacity = 0; } /* (v445) a phone has no scroll wheel, X or Space */
   $('#bBack').innerHTML = ICO('redo') + 'Redo play <kbd>R</kbd>';
@@ -16828,13 +16930,13 @@ function setThrowType(t) { S.throwType = t; updateHud(); }
 /* (Caps Lock does nothing) */
 { const sb = document.querySelector('#throwToggle button[data-t="side"]'); if (sb) sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (S.state === 'live') throwNow('side'); }); } // the sidearm button: a tap throws it (for touch screens)
 { const rt = document.getElementById('runToggle'); if (rt) rt.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.mv; // tappable, for touch screens
-    if (k === 'slide') { if (S.carrier === qbP && S.crossed) qbSlide(); } else if (k === 'spin') qbSpin(); else if (k === 'truck') qbTruck(); else if (k === 'dive') { if (S.carrier === qbP && S.crossed) qbDive(); }
+    if (k === 'slide') { if (S.carrier === qbP && S.crossed) qbSlide(); } else if (k === 'spin') qbSpin(); else if (k === 'truck') qbTruck(); else if (k === 'hurdle') qbHurdle(); else if (k === 'dive') { if (S.carrier === qbP && S.crossed) qbDive(); }
     else { const o = KEYS.a, o2 = KEYS.d, o3 = KEYS.w; KEYS.a = k === 'jl'; KEYS.d = k === 'jr'; if (k === 'hesi') { KEYS.a = KEYS.d = false; } qbJuke(); KEYS.a = o; KEYS.d = o2; KEYS.w = o3; } })); }
 function runHud() { // the moves strip: dim what isn't ready, and show the cooldown draining
   const rt = runHud.el || (runHud.el = document.getElementById('runToggle')); if (!rt) return; const live = S.state === 'live' && S.crossed && S.carrier === qbP;
   const ST = CONFIG.scramble.stamina, stam = S.mvStam == null ? 1 : S.mvStam, busy = !!(S.qbMove || S.qbSlide || S.qbDive), left = live ? clamp((S.mvReady - S.t) / CONFIG.scramble.cooldown, 0, 1) : 0, sl = live ? clamp((S.spinReady - S.t) / CONFIG.scramble.spin.cd, 0, 1) : 0, tl = live ? clamp(((S.trkReady || 0) - S.t) / CONFIG.scramble.truck.cd, 0, 1) : 0, key = (live ? 1 : 0) + ':' + (busy ? 1 : 0) + ':' + Math.round(left * 20) + ':' + Math.round(stam * 50) + ':' + Math.round(sl * 25) + ':' + Math.round(tl * 25);
   if (key === runHud.key) return; runHud.key = key;
-  rt.querySelectorAll('button').forEach(b => { const jk = b.dataset.mv === 'jl' || b.dataset.mv === 'jr' || b.dataset.mv === 'hesi'; const mv = b.dataset.mv, need = mv === 'hesi' ? ST.hesi : jk ? ST.juke : mv === 'dive' ? ST.dive : mv === 'spin' ? ST.spin : mv === 'truck' ? ST.truck : 0, sp = mv === 'spin', tk = mv === 'truck'; b.classList.toggle('cool', busy || (jk && left > 0) || (sp && (sl > 0 || left > 0)) || (tk && tl > 0) || stam < need); b.classList.toggle('rdy', (sp && live && !busy && sl <= 0 && left <= 0 && stam >= need) || (tk && live && !busy && tl <= 0 && stam >= need)); b.style.setProperty('--cd', sp ? sl.toFixed(2) : tk ? tl.toFixed(2) : jk ? left.toFixed(2) : '0'); });
+  rt.querySelectorAll('button').forEach(b => { const jk = b.dataset.mv === 'jl' || b.dataset.mv === 'jr' || b.dataset.mv === 'hesi'; const mv = b.dataset.mv, need = mv === 'hesi' ? ST.hesi : jk ? ST.juke : mv === 'dive' ? ST.dive : mv === 'spin' ? ST.spin : mv === 'truck' ? ST.truck : mv === 'hurdle' ? ST.hurdle : 0, hu = mv === 'hurdle', sp = mv === 'spin', tk = mv === 'truck'; b.classList.toggle('cool', busy || ((jk || hu) && left > 0) || (sp && (sl > 0 || left > 0)) || (tk && tl > 0) || stam < need); b.classList.toggle('rdy', (sp && live && !busy && sl <= 0 && left <= 0 && stam >= need) || (tk && live && !busy && tl <= 0 && stam >= need)); b.style.setProperty('--cd', sp ? sl.toFixed(2) : tk ? tl.toFixed(2) : jk || hu ? left.toFixed(2) : '0'); });
   const sb = rt.querySelector('.rt-stam b'); if (sb) sb.style.transform = 'scaleX(' + stam.toFixed(2) + ')';
 }
 function throwNow(type) { if (S.paused) return; if (S.state === 'live' && S.carrier === qbP && S.crossed) { if (type === 'normal') qbJuke(); else if (type === 'touch') qbDive(); else if (type === 'bullet') qbTruck(); else if (type === 'side') qbSpin(); return; } if (type === 'side' && S.state === 'live' && S.crossed) return; /* past the line you can't throw: the throw inputs are ball-carrier moves (click = juke / hesitation, F = dive, Space = truck, Q = spin). Slide is E */ const prev = S.throwType; S.throwType = type; requestThrow(); S.throwType = prev; } // Space / F / Q throw that type immediately; a click throws Normal (right click is the no-look)
@@ -16842,6 +16944,89 @@ function throwNow(type) { if (S.paused) return; if (S.state === 'live' && S.carr
 function losHud() { const el = losHud.el || (losHud.el = document.getElementById('losChip')); if (!el) return; let key = '';
   if (S.state === 'live' && !S.rbCarry && !curPlay().run) { if (S.phase === 'pre' && S.sprint && !S.pending && qbP.z > S.los - 5) key = 'b' + Math.max(0, Math.ceil((S.los + 0.15 - qbP.z) * 2) / 2).toFixed(1); else if (S.crossed && S.carrier === qbP && S.t - (S.runStart ? S.runStart.t : 0) < 1.2) key = 'p'; }
   if (key === losHud.key) return; losHud.key = key; el.classList.toggle('on', !!key); el.classList.toggle('past', key === 'p'); if (key === 'p') { el.innerHTML = '<b>RUN</b>'; el.style.opacity = ''; } else { el.textContent = ''; el.style.opacity = key ? (0.3 + 0.7 * clamp(1 - parseFloat(key.slice(1)) / 5, 0, 1)).toFixed(2) : ''; } } // the glow builds as he nears the line
+/*HJ-BEGIN*/
+/* HURDLE, JUMP PASS, FRONT FLIP (Zach, 2026-12-21: yes to all three; the flip is on HIS key, and clearing a man with it is rare). One key, V = leave your feet: behind the line it is a jump pass, past the line it is a hurdle. 2 = the flip.
+   HURDLE. The answer to a LOW tackle. A smaller man coming at a runner often drops his pads and goes for the legs (hjLow: decided about 10 yards out, so there is time to read it from who he is and where he stands, never from the dice, and you can see him bend); a big man stays up. Clear the low man, never the one standing tall.
+     Feet leave the turf S.hurdle.t + CONFIG.jump.hur.gather, up for air s (a true rise and fall for that height), no steering in the air. hurMeet = the man in front arrives: low and you are up over him = he dives at grass; low but you are barely off the ground or already coming down = clipped; standing = caught in the air (the worst hit there is, and the ball can come out). It costs a run-up (minV), a big piece of the stamina bar, speed on landing, and sometimes your footing (moveOut 'hurdle').
+     hurdleClears(d) is for a diver who flies on his own (CONFIG.goBy, d.gb): true = you were over him.
+   JUMP PASS. Same rules as any throw (behind the line, once). The ball leaves near the top, about 0.4 yd higher, so it goes over raised hands; no legs under it: less zip, a wider miss, and once you are up you can't steer or pull it back. He can't float over the line before it's out (jpGo caps the forward speed).
+   FLIP. 2 inside the 15 arms it (again: off); he takes off about 3.4 yards out. The ball over the line is six. Any man he meets first ends it (hit in the air, 35% fumble, the receivers' old rule); a man in FRONT is cleared CONFIG.jump.flip.clear of the time, more when he went low.
+   Per-snap state S.hurdle, S.jp, S.hurTip, S.jpCr, S.flipCam and d.goLow reset in setupSnap (hjReset). Drawn: acts 'hurdle' and 'jpass' (hjPose); the bend = rec.meta.lows (hjLowDraw), saved so the replay shows it (rule 105). */
+CONFIG.jump = {
+  hur: { gather: 0.08, rise: 0.5, dur: 0.86, minV: 4, keep: 0.88, meet: 1.3, low: { cb: 0.62, s: 0.5, lb: 0.36, dl: 0.1 }, see: 11, beat: [0.94, 0.9, 0.85, 0.8, 0.74], tall: [0.12, 0.1, 0.08, 0.06, 0.04], mob: 0.06, clip: 0.05, caught: 0.09, dive: 0.92 },
+  pass: { gather: 0.1, rise: 0.42, out: 0.3, dur: 0.82, spread: 1.2, zip: 0.92 },
+  flip: { from: 85, clear: [0.16, 0.13, 0.1, 0.08, 0.06], low: 2 } };
+const hjAirT = J => 2 * Math.sqrt(2 * J.rise / 10.7); /* seconds in the air for that height (gravity in yards) */
+function hjUp(J, u) { const T = hjAirT(J), x = (u - J.gather) / T; return x <= 0 || x >= 1 ? 0 : 4 * J.rise * x * (1 - x); }
+function hjRise() { if (S.state !== 'live' && S.state !== 'dead') return 0; return S.hurdle ? hjUp(CONFIG.jump.hur, S.t - S.hurdle.t) : S.jp ? hjUp(CONFIG.jump.pass, S.t - S.jp.t) : 0; } /* how far off the turf your feet are, live */
+const hjAir = () => { const H = S.hurdle, J = H ? CONFIG.jump.hur : S.jp ? CONFIG.jump.pass : null; if (!J || S.state !== 'live') return false; const u = S.t - (H || S.jp).t; return u >= J.gather && u < J.gather + hjAirT(J); };
+function hjReset() { S.hurdle = null; S.jp = null; S.hurTip = null; S.jpCr = null; S.flipCam = false; S.hjF = null; ALL.forEach(p => { p.goLow = null; }); }
+function qbJump() { /* V */ if (S.state !== 'live' || S.paused) return; if (S.crossed) qbHurdle(); else jumpPass(); }
+function jumpPass() { const J = CONFIG.jump.pass; if (S.phase !== 'pre' || S.pending || S.jp || S.rbCarry || isOpen() || isArcade()) return;
+  requestThrow(); if (!S.pending) return; /* (every rule about when you can throw is requestThrow's) */
+  S.pending.at = S.t + J.out; S.pending.jp = 1; S.jp = { t: S.t };
+  { const cap = Math.max(0, S.los + 0.02 - qbP.z) / (J.out + 0.05); qbP.vx *= 0.75; qbP.vz = Math.min(qbP.vz * 0.75, cap); } /* up more than forward: the ball is out before he crosses the line */
+  recAct(qbP, { type: 'jpass', t: S.t, dx: Math.sin(S.yaw), dz: Math.cos(S.yaw), arm: qbHandS() }); }
+function jpCredit(hp, v) { /* never guessed (rule 45): the same ball flown from where it would have left with his feet on the ground. Credit only when that one goes through a rusher's raised hands and this one did not */
+  const up = hjRise(); if (up < 0.1) return null; const B = CONFIG.bat, W = CONFIG.sideCredit; let best = null;
+  const thru = (y0, d) => { const b = { x: hp.x, y: y0, z: hp.z, vx: v.vx, vy: v.vy, vz: v.vz }, rc = B.reach * (d.h || 76) / 76; for (let k = 0; k < 120 && b.y > 0; k++) { ballStep(b, 1 / 120); if (Math.hypot(b.x - d.x, b.z - d.z) < W.W && b.y > rc - W.band && b.y < rc + 0.1) return true; if (Math.hypot(b.x - hp.x, b.z - hp.z) > 5.5) break; } return false; };
+  S.defA.forEach(d => { const s = Math.hypot(d.x - qbP.x, d.z - qbP.z); if (!d.active || s < 0.4 || s > 5 || !(d.rushing || s < 4)) return; if (thru(hp.y - up, d) && !thru(hp.y, d) && (!best || s < best.s)) best = { s, who: posName(d) }; }); return best; }
+function hjLow(d, c, dist) { /* does he go low on you? Settled once as he closes in front of you: small men on a runner coming downhill do it most. From where he stands, not the dice (guHash), so nothing else in the play moves */
+  const L = CONFIG.jump.hur; if (d.goLow != null || dist > L.see || dist < 1.2 || d.stunUntil > S.t || d.act && GROUND_ACTS[d.act.type]) return;
+  const cs = Math.hypot(c.vx, c.vz); if (cs < 3 || ((d.x - c.x) * c.vx + (d.z - c.z) * c.vz) / (cs * dist) < 0.45) return; const rx = c.x - d.x, rz = c.z - d.z; if (((d.vx - c.vx) * rx + (d.vz - c.vz) * rz) / dist < 2) return;
+  const r = d.role || '', p = (r.startsWith('CB') || r === 'NB' ? L.low.cb : r === 'SS' || r === 'FS' ? L.low.s : r.startsWith('LB') ? L.low.lb : L.low.dl) * clamp(bodyWt(c) / 215, 0.8, 1.15);
+  d.goLow = guHash(d, 23) < p ? 1 : 0; if (d.goLow) { d.lowT = S.t; if (S.rec && !S.planning) (S.rec.meta.lows = S.rec.meta.lows || []).push({ t: +(S.t + Math.max(0, (dist - 10) / 12)).toFixed(3), d: ALL.indexOf(d) }); } }
+function hjLowDraw(p, now, A) { /* the tell: pads down, hips sunk, from about 10 yards out */ const MT = S.state === 'replay' ? (RP.entry && RP.entry.rec.meta) : (S.rec && S.rec.meta); if (!MT || !MT.lows || !p.m.jointed) return; const i = ALL.indexOf(p);
+  for (const e of MT.lows) { if (e.d !== i) continue; const u = now - e.t; let w = smooth(clamp(u / 0.22, 0, 1)) * (1 - smooth(clamp((u - 1.4) / 0.3, 0, 1))); if (A && now >= A.t) w *= 1 - smooth(clamp((now - A.t) / 0.26, 0, 1)); /* into the dive from the bend, not from upright */ if (w <= 0.001) return; p.m.upper.rotation.x += 0.72 * w; p.mesh.position.y -= 0.24 * w; return; } }
+function qbHurdle() { if (!runMoveOK() || S.t < S.mvReady || S.flipCel) return; const L = CONFIG.jump.hur, cost = CONFIG.scramble.stamina.hurdle, sp = Math.hypot(qbP.vx, qbP.vz);
+  if (S.mvStam < cost) { if (S.t - (S.gasT || -9) > 1) { S.gasT = S.t; popText('GASSED', qbP.x, 2.5, qbP.z); } return; }
+  if (sp < L.minV) { S.hurTip = 'You need a run-up to hurdle: get to a run first.'; return; }
+  S.mvStam -= cost; S.mvReady = S.t + CONFIG.scramble.cooldown; S.qbMove = { type: 'hurdle', t: S.t, dur: L.dur }; S.hurdle = { t: S.t, used: 0, won: null, land: 0 }; S.hurTip = null; noteMove('hurdle'); qbP.vx *= L.keep; qbP.vz *= L.keep;
+  recAct(qbP, { type: 'hurdle', t: S.t, dx: qbP.vx, dz: qbP.vz, lead: S.t * 50 % 2 < 1 ? 1 : -1 }); }
+function hjTick() { /* landing */ const H = S.hurdle, L = CONFIG.jump.hur; if (!H || H.land || S.t - H.t < L.gather + hjAirT(L) || S.carrier !== qbP) return; H.land = 1; ctSlow(qbP, 'cut', null, 0.1);
+  if (H.won) { const d = H.won; moveOut(qbP, d, 'hurdle', H.q, S.defA.find(o => o !== d && !(o.stunUntil > S.t) && Math.hypot(o.x - qbP.x, o.z - qbP.z) < 2.2)); }
+  else if (!H.used) S.hurTip = 'Nobody was under you: that jump only cost you speed. Press V when a man who has dropped his pads is about 3 to 5 yards in front of you.'; }
+function hjFrom() { /* hit in the air: where the picture had him, so the fall starts there and comes down, never a jump cut to the turf. Saved with the act, so the replay does the same */
+  if (S.flipCel) { const t = S.t - S.flipCel.t0, k = clamp((t - 0.14) / 0.7, 0, 1), th = Math.PI * 2 * smooth(k); return k <= 0 || k >= 1 ? null : { y: +(Math.sin(Math.PI * k) * 1.25 + 0.9 - 0.9 * Math.cos(th)).toFixed(3), r: +(th > Math.PI ? th - Math.PI * 2 : th).toFixed(3), s: +(-0.9 * Math.sin(th)).toFixed(3) }; }
+  const y = hjRise(), L = CONFIG.jump.hur, u = S.hurdle ? S.t - S.hurdle.t : 0; return y > 0.03 ? { y: +y.toFixed(3), r: 0, s: 0, k: S.hurdle ? +(smooth(clamp((u - L.gather * 0.5) / 0.15, 0, 1)) * (1 - smooth(clamp((u - L.gather - hjAirT(L) + 0.17) / 0.17, 0, 1)))).toFixed(3) : 0 } : null; } /* k = how far his knees were up */
+function hjFall(m, F, u, M) { if (F.k) { const q = F.k * (1 - smooth(clamp(u / 0.32, 0, 1))); M.legL.rotation.x = lerp(M.legL.rotation.x, -1.75, q); M.legR.rotation.x = lerp(M.legR.rotation.x, -1.75, q); if (M.jointed) { M.kneeL.rotation.x = lerp(M.kneeL.rotation.x, 1.6, q); M.kneeR.rotation.x = lerp(M.kneeR.rotation.x, 1.6, q); } }  const T = Math.sqrt(2 * F.y / 10.7) + 0.06, x = clamp(u / T, 0, 1), w = 1 - smooth(clamp(u / Math.max(T, 0.3), 0, 1)); m.position.y += F.y * (1 - x * x); m.rotation.x += F.r * w; m.position.x += Math.sin(m.rotation.y) * F.s * w; m.position.z += Math.cos(m.rotation.y) * F.s * w; }
+function hjView() { /* your eyes on the hurdle: chin down at the man under you, so you see your knees come up and him go by; back up before you land */ const H = S.hurdle; if (!H || S.state !== 'live') return 0; const L = CONFIG.jump.hur, u = (S.t - H.t) / (L.gather + hjAirT(L)); return u <= 0 || u >= 1 || S.carrier !== qbP ? 0 : (settings.bob ? 0.5 : 0.25) * smooth(clamp(u / 0.3, 0, 1)) * (1 - smooth(clamp((u - 0.62) / 0.38, 0, 1))); }
+const hjFront = (d, c) => { const cs = Math.hypot(c.vx, c.vz) || 1, dd = Math.hypot(d.x - c.x, d.z - c.z) || 1; return ((d.x - c.x) * c.vx + (d.z - c.z) * c.vz) / (cs * dd); };
+function hurWin(d, q) { const H = S.hurdle, c = qbP; H.used = 1; H.won = d; H.q = q; d.stunUntil = S.t + 1.4; d.tackleTry = S.t; S.brkN = (S.brkN || 0) + 1; c.brokeT = S.t; flashPop('HURDLED HIM', 'gold'); whyAdd('miss', 9, 'You hurdled the ' + posName(d) + ': he went low and you went over him', d); dWhy(d, 'went for your legs and you went over the top of him'); S.hurTip = 'Good read: the ' + posName(d) + ' dropped his pads, so the way past him was over him.'; }
+function hurMeet(d, c, dist) { /* 0 = not his business, 1 = leave him out of the tackle roll this step, 2 = settled */
+  const H = S.hurdle, L = CONFIG.jump.hur; if (!H || H.land || c !== qbP || S.t - H.t > L.gather + hjAirT(L) || d === H.won) return d === (H && H.won) && S.t - H.t < L.dur ? 1 : 0;
+  if (H.used || d.gb || d.stunUntil > S.t || dist > 3 || hjFront(d, c) < 0.3) return 0; if (dist > L.meet) return 1; /* on his way: it is settled when he gets there */
+  const rx = c.x - d.x, rz = c.z - d.z, cl = Math.max(2, ((d.vx - c.vx) * rx + (d.vz - c.vz) * rz) / (dist || 1)), q = hjUp(L, S.t - H.t + Math.min(0.2, dist * 0.7 / cl)) / L.rise, D = clamp(settings.diff, 0, 4), low = !!d.goLow || (d.act && d.act.type === 'dive' && S.t - d.act.t < 0.4);
+  const p = q < 0.3 ? 0.03 : ((low ? L.beat[D] : L.tall[D]) + L.mob * (qbRatings().mob - 0.5) * 2 - (low ? 0.05 : 0.03) * qbSz()) * (low ? clamp(0.55 + (q - 0.3) * 1.5, 0, 1) : clamp((q - 0.5) * 2, 0, 1));
+  if (Math.random() < p) { const v = 3.2, dd = dist || 1; recAct(d, { type: 'dive', t: S.t - (low ? 0.15 : 0.08), dx: rx, dz: rz }); /* already bent: he is part way into it */ d.vx = rx / dd * v; d.vz = rz / dd * v; if (!low) d.goLow = 1; hurWin(d, q); return 2; }
+  H.used = 1; S.qbMove = null; const nm = posName(d), early = S.t - H.t > L.gather + hjAirT(L) / 2, clip = low; H.lost = clip ? 'clip' : 'tall';
+  whyTackle(c, true, { d, d2: null, lunge: low, jumpOn: false, fromBehind: false, blind: null, n3: 0, style: 'low' });
+  S.tkWhy = clip ? (q < 0.3 ? 'You ' + (early ? 'were already coming down' : 'had barely left the ground') + ' when the ' + nm + ' got there: he took your legs' : 'The ' + nm + ' went low and still got a piece of your foot') : 'You tried to hurdle the ' + nm + ', but he never went low: he caught you in the air';
+  S.hurTip = clip ? (q < 0.3 ? (early ? 'Too early' : 'Too late') + ': he has to be under you at the top of the jump. Press V when he is about 3 to 5 yards away.' : 'Right man, right time. A low tackler still gets a foot now and then.') : 'Hurdle the man who bends down to hit your legs. A man standing tall catches you in the air: juke him or truck him.';
+  S.hjF = { p: c, t: S.t, f: hjFrom() }; const L0 = Math.hypot(rx, rz) || 1; recAct(d, clip ? { type: 'dive', t: S.t - 0.04, dx: rx, dz: rz, up: 1.2 } : { type: 'wrap', t: S.t, dx: rx, dz: rz, low: 0, up: 0.95 }); recAct(c, clip ? { type: 'fall', t: S.t, dx: c.vx, dz: c.vz, dir: 1, up: 1.15 } : { type: 'fall', t: S.t, dx: rx, dz: rz, hi: 1, up: 1.3 });
+  if (!clip) { c.vx = rx / L0 * 1.2; c.vz = rz / L0 * 1.2; } else { c.vx *= 0.5; c.vz *= 0.5; } popText(clip ? 'CLIPPED' : 'CAUGHT IN THE AIR', c.x, 2.6, c.z);
+  if (c.z < 100 && Math.random() < (clip ? L.clip : L.caught) * CONFIG.hit.fum[D] * wxFumK()) { qbFumble(d, 'run', clip ? 'Upended on the hurdle: the ball came out' : 'Hit in the air on the hurdle: the ball came out'); return 2; }
+  endPlay('run', { r: c, why: 'Tackled' }); return 2; }
+function hurdleClears(d) { /* a diver in his own flight (d.gb) reached you: were you over him? */ const H = S.hurdle, L = CONFIG.jump.hur; if (!H || H.land || S.carrier !== qbP) return false; const q = hjUp(L, S.t - H.t) / L.rise; if (q < 0.4) return false; if (Math.random() > L.dive) return false; if (!H.won) hurWin(d, q); return true; }
+const hurOver = o => S.hurdle && S.hurdle.won === o && S.t - S.hurdle.t < CONFIG.jump.hur.dur; /* the man he is going over is not a wall */
+function flipKey() { /* 2: your call, any man with the ball inside the 15 */ const c = S.carrier; if (S.state !== 'live' || S.paused || !c || c.team !== 'off' || !S.ball || !S.ball.carried || S.phase !== 'yac' || S.griddy || S.flipCel || c.z < CONFIG.jump.flip.from && !S.griddyOffer) return false; if (c === qbP ? !S.crossed || S.qbDive || S.qbSlide || S.fin : S.tdDive || c.cDive) return false;
+  S.flipQ = !S.flipQ; { const g = $('#griddyTip'); if (g) g.hidden = true; } flashPop(S.flipQ ? 'FLIP CALLED' : 'FLIP OFF', S.flipQ ? 'gold' : ''); return true; }
+function flipOver(c, d) { /* he meets a man in the air. Over the top of one standing in front of him: rare */ const F = CONFIG.jump.flip; if (d.z < c.z - 0.2 || S.t - S.flipCel.t0 < 0.15) return false; if (Math.random() > F.clear[clamp(settings.diff, 0, 4)] * (d.goLow ? F.low : 1)) return false;
+  recAct(d, { type: 'dive', t: S.t - (d.goLow ? 0.15 : 0.08), dx: c.x - d.x, dz: c.z - d.z }); d.vx *= 0.2; d.vz *= 0.2; d.stunUntil = S.t + 1.6; flashPop('FLIPPED OVER HIM', 'gold'); whyAdd('miss', 10, (c === qbP ? 'You' : whoC(c, true)) + ' flipped right over the ' + posName(d), d); dWhy(d, 'went for the legs and the runner flipped over him'); return true; }
+function hjPose(p, act, now) { const m = p.mesh, M = p.m, J = M.jointed, u = now - act.t, e = x => smooth(clamp(x, 0, 1)), C = act.type === 'hurdle' ? CONFIG.jump.hur : CONFIG.jump.pass, up = hjUp(C, u), T = hjAirT(C), tl = C.gather + T, g = Math.sin(Math.PI * clamp(u / (C.gather * 1.6), 0, 1)), ld = Math.sin(Math.PI * clamp((u - tl + 0.03) / (C.dur - tl + 0.03), 0, 1));
+  m.position.y = up - 0.1 * g * (up > 0.05 ? 0 : 1) - 0.15 * ld;
+  if (act.type === 'hurdle') { /* like the photo: both knees snapped up to the chest, shins hanging, chest over them, ball tucked, the free hand down for balance */
+    const w = e((u - C.gather * 0.5) / 0.15) * (1 - e((u - tl + 0.17) / 0.17)), LL = act.lead > 0; M.upper.rotation.x = 0.12 + 0.36 * w + 0.28 * ld;
+    const A = LL ? M.legL : M.legR, AK = LL ? M.kneeL : M.kneeR, B = LL ? M.legR : M.legL, BK = LL ? M.kneeR : M.kneeL, za = A.position.x > 0 ? 1 : -1;
+    A.rotation.x = -0.5 * g * (1 - w) - 1.95 * w - 0.5 * ld; B.rotation.x = 0.45 * g * (1 - w) - 1.6 * w + 0.1 * ld; A.rotation.z = za * 0.12 * w; B.rotation.z = -za * 0.16 * w;
+    if (J) { AK.rotation.x = 0.7 * g * (1 - w) + 1.35 * w + 0.75 * ld; BK.rotation.x = 0.25 * g * (1 - w) + 1.85 * w + 0.55 * ld; }
+    for (let sd = -1; sd <= 1; sd += 2) { const Ar = sd > 0 ? M.armR : M.armL, El = sd > 0 ? M.elbowR : M.elbowL, z = Ar.position.x > 0 ? 1 : -1; Ar.rotation.x = lerp(Ar.rotation.x, -0.55, w); Ar.rotation.z = z * (0.12 + 0.55 * w); if (J) El.rotation.x = lerp(El.rotation.x, -0.55, w); } }
+  else { /* the jump pass: up off both feet, tall, one knee drawn up and the other leg long; the arm is the normal throw (qbThrowArm) */
+    const w = e((u - C.gather * 0.6) / 0.14) * (1 - e((u - tl + 0.14) / 0.16)), bs = sideBone(act.arm || 1), A = bs > 0 ? M.legL : M.legR, AK = bs > 0 ? M.kneeL : M.kneeR, B = bs > 0 ? M.legR : M.legL, BK = bs > 0 ? M.kneeR : M.kneeL;
+    M.upper.rotation.x = 0.2 * g * (1 - w) - 0.08 * w + 0.2 * ld; A.rotation.x = -0.45 * g * (1 - w) - 0.85 * w - 0.4 * ld; B.rotation.x = -0.4 * g * (1 - w) + 0.18 * w - 0.3 * ld; if (J) { AK.rotation.x = 0.8 * g * (1 - w) + 1.25 * w + 0.75 * ld; BK.rotation.x = 0.75 * g * (1 - w) + 0.5 * w + 0.6 * ld; }
+    p._jy = m.position.y; p._jyN = _ctN; } }
+const hjY = () => qbP._jyN === _ctN ? qbP._jy || 0 : 0; /* the throwing hands go up with him */
+/*HJ-END*/
 const runMoveOK = () => S.state === 'live' && !S.paused && S.carrier === qbP && S.crossed && !S.qbSlide && !S.qbDive && !S.qbMove && S.phase !== 'over'; // one move at a time, never mid-move
 /* your own spin, from your eyes: the view goes all the way round with you (the same way you spun) and ends facing where it started */
 function spinYaw() { const m = S.state === 'live' ? S.qbMove : null; if (!m || m.type !== 'spin') return 0; const u = clamp((S.t - m.t) / m.dur, 0, 1); return (m.side || 1) * Math.PI * 2 * (u * u * (3 - 2 * u)); }
@@ -17867,15 +18052,17 @@ function rkFrame() { if (!ROOK && RK.txt == null) return; const on = rkOn(), A =
     if (!ROOK.run && S.state === 'live' && S.sprint) { if (!RK.runT) RK.runT = now; if (now - RK.runT < 3200) txt = 'Out of the pocket: you can run. Your moves are at the bottom'; else { ROOK.run = 1; rkSave(); } } else if (RK.runT && !ROOK.run) { ROOK.run = 1; rkSave(); }
     if (ROOK.tt && ROOK.run && ROOK.r >= 3) { ROOK.done = 1; rkSave(); } }
   if (txt !== RK.txt) { RK.txt = txt; let e = document.getElementById('rkLine'); if (!e) { e = document.createElement('div'); e.id = 'rkLine'; e.setAttribute('role', 'status'); app.appendChild(e); } e.textContent = txt; e.classList.toggle('on', !!txt); if (!txt && ROOK && ROOK.done) { ROOK = null; RK.txt = null; app.classList.remove('rk-a'); } } }
-function fpDone(what) { PB.first = false; try { localStorage.setItem('pocketreads.seenAbout', '1'); } catch (e) {} const f = document.getElementById('firstPlay'); if (f) f.remove(); if (what === 'play') { PB.firstRep = true; rkStart(); startDrive(); try { if (PB.open && PB.ctx === 'call') callSelected(); } catch (e) { console.error(e); } /* (v443) straight to the field: the coach's pick is called for the first rep */ } else if (what === 'about') setMode('about'); }
+function fpDone(what) { PB.first = false; try { localStorage.setItem('pocketreads.seenAbout', '1'); } catch (e) {} const f = document.getElementById('firstPlay'); if (f) f.remove(); if (!what) { ROOK = null; try { localStorage.removeItem('pocketreads.rookie'); } catch (e) {} } /* skipped: no beginner tips, now or later */ if (what === 'play') { PB.firstRep = true; rkStart(); startDrive(); try { if (PB.open && PB.ctx === 'call') callSelected(); } catch (e) { console.error(e); } /* (v443) straight to the field: the coach's pick is called for the first rep */ } else if (what === 'about') setMode('about'); }
 /* (v445, Prompt 53) the play call on a phone held sideways: #pbGrid is one row of cards that snaps (CSS). pbSwipe() (after every render) puts the chosen card in the middle; when a swipe settles, the card in the middle becomes the chosen one (its own click handler), so the Call button always names the card you are looking at. */
 function pbSwipeOn() { try { return PB.open && PB.ctx === 'call' && matchMedia('(hover:none) and (orientation:landscape) and (max-height:520px)').matches; } catch (e) { return false; } }
 function pbSwipe() { const G = document.getElementById('pbGrid'); if (!G) return; if (!pbSwipeOn()) { G.onscroll = null; return; } const mid = c => c.offsetLeft + c.offsetWidth / 2 - G.clientWidth / 2, sel = G.querySelector('.pcard.sel'); if (sel) G.scrollLeft = mid(sel);
   G.onscroll = () => { clearTimeout(pbSwipe.t); pbSwipe.t = setTimeout(() => { if (!pbSwipeOn()) return; let best = null, bd = 1e9; G.querySelectorAll(':scope > .pcard').forEach(c => { const d = Math.abs(mid(c) - G.scrollLeft); if (d < bd) { bd = d; best = c; } }); if (best && !best.classList.contains('sel') && typeof best.onclick === 'function') best.onclick({ target: best, stopPropagation() {}, preventDefault() {} }); }, 140); }; }
 { const rp0 = renderPlaybook; renderPlaybook = function () { const r = rp0.apply(this, arguments); try { pbSwipe(); } catch (e) { console.error(e); } return r; }; } /* after the whole render: the render itself clears the grid's scroll handler */
 function firstPlay(menu) { let f = document.getElementById('firstPlay'); const want = PB.first && menu && PB.menu === 'drive'; if (!want) { if (f) f.remove(); return; } if (f) return;
-  f = document.createElement('div'); f.id = 'firstPlay'; f.innerHTML = '<div class="fp-box"><div class="fp-k">First-person quarterback trainer</div><h1>Miya\'s <span>Playbook</span></h1><p>Read the defense, find the open man, throw it on time. Your coach grades every rep.</p><button class="btn primary call pulse fp-go" id="fpGo" type="button">Play</button><div class="fp-row"><button type="button" id="fpAbout">How it works</button><button type="button" id="fpMenu">Look around the menu</button></div></div>';
-  document.getElementById('playbook').appendChild(f); f.querySelector('#fpGo').onclick = () => fpDone('play'); f.querySelector('#fpAbout').onclick = () => fpDone('about'); f.querySelector('#fpMenu').onclick = () => fpDone(); try { f.querySelector('#fpGo').focus(); } catch (e) {} }
+  f = document.createElement('div'); f.id = 'firstPlay'; f.innerHTML = '<div class="fp-box"><div class="fp-k">First-person quarterback trainer</div><h1>Miya\'s <span>Playbook</span></h1><p>Read the defense, find the open man, throw it on time. Your coach grades every rep.</p><button class="btn primary call pulse fp-go" id="fpGo" type="button">Play</button><button class="btn fp-skip" id="fpMenu" type="button">Skip, I\'ve played before</button><div class="fp-row"><button type="button" id="fpAbout">How it works</button></div></div>';
+  document.getElementById('playbook').appendChild(f); f.querySelector('#fpGo').onclick = () => fpDone('play'); f.querySelector('#fpAbout').onclick = () => fpDone('about'); f.querySelector('#fpMenu').onclick = () => fpDone(); f.tabIndex = -1; try { f.focus({ preventScroll: true }); } catch (e) {} }
+/* (v515) Zach: a regular on a new site pressed Space to get past the ball and it started a drive. Nothing is focused now, so Space (and Enter) do nothing here until he tabs to a button or clicks one. "Skip, I've played before" only shows the menu: no rookie tips. */
+addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; const f = document.getElementById('firstPlay'); if (!f || document.getElementById('intro') || document.getElementById('szIntro') || (e.target && e.target.closest && e.target.closest('#firstPlay button'))) return; const g = document.getElementById('gameDlg'); if (g && !g.hidden) return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
 function setMode(m) { const ch = PB.menu !== m; PB.menu = m; renderPlaybook(); if (ch) try { uiFade($('#playbook .pb-body')); } catch (e) {} }
 
 /* =====================================================================
@@ -18637,7 +18824,7 @@ const spdName = v => (v = +v || 1) >= 1.249 ? 'Jayden Daniels Mode (125%)' : Mat
 const SET_SECS = [['Map and weather', 'Where you play and what the sky is doing.', ['sMap']], ['Gameplay', 'Difficulty, the defense, speed and wind.', ['sDiff', 'sTime', 'sCov', 'sRev', 'sSpd', 'sWind', 'sGust', 'sBook', 'sDsg', 'sDM', 'sHide']],
   ['Quarterback', 'Who you play as, and your receivers.', ['__qb', 'sWR']], ['Help on the field', 'Hints and labels. Turn them off as your reads get better.', ['sGP', 'sCue', 'sPop', 'sHint', 'sOpen', 'sTraj', 'sNums', 'sRL', 'sCards', 'sPos', 'sDWC', 'sOval', 'sCA', 'sWrist']],
   ['Controls', '', ['sAim', 'sSens', 'sInv']], ['Camera and replays', '', ['sFol', 'sFD', 'sCam', 'sDBC', 'sRBD', 'sRQD', 'sIR', 'sBob', 'sFov', 'sShake', 'sRC']],
-  ['Look and feel', 'Graphics, the facemask and the little stuff.', ['sCB', 'sSnd', 'sVol', 'sMS', 'sMask', 'sIntro', 'sCrowd', 'sFw', 'sJN', 'sTrail', 'sGfx', 'sPS']], ['Uniforms and reset', '', ['__other']]]; /* (v488) was 'Reset': it holds every setting the other groups do not list, and the reset buttons */
+  ['Look and feel', 'Graphics, the facemask and the little stuff.', ['sCB', 'sSnd', 'sVol', 'sMS', 'sMask', 'sIntro', 'sCrowd', 'sFw', 'sJN', 'sTrail', 'sGfx', 'sPS']], ['Uniforms, my stats and reset', '', ['__other']]]; /* (v488) was 'Reset': it holds every setting the other groups do not list, and the reset buttons */
 const SET_MOVED = ['sDsg', 'sDM', 'sHide', 'sOval', 'sCA', 'sWrist', 'sFov', 'sShake', 'sRC', 'sMS', 'sGfx', 'sPS']; /* (v493) these sat in the catch-all last group, which Simple always shows whole: they still show in Simple from their new groups */
 const PREV_CROP = {};
 function tileLater(cv, key, i) { const go = () => { if (cv.isConnected) drawMapPreview(cv, key, MAPS[key] ? MAPS[key].wx || 'clear' : 'clear'); }; const wk = MAPS[key] ? (MAPS[key].stands ? (MAPS[key].wx === 'snow' ? 'snowbowl' : 'city') + (MAPS[key].night ? ':n' : '') : key) : null; if (!wk || PREV_CROP[wk]) go(); else setTimeout(go, 60 + i * 70); } // paint map thumbnails a few at a time so the menu opens instantly
@@ -18831,6 +19018,7 @@ function renderSettings() {
   html += '<div class="set"><label for="sShake">Screen shake on big hits</label>' + chk('sShake', settings.hitShake !== false) + '</div>';
   html += '<div class="set"><label for="sWrist">Wristband card when you call a play</label>' + chk('sWrist', settings.wrist !== false) + '</div>';
   if (hapOK()) html += '<div class="set"><label for="sHap">Phone vibration on touchdowns, picks and sacks</label>' + chk('sHap', settings.haptics !== false) + '</div>';
+  html += '<div class="set"><label>My stats</label><div class="sv-row"><button class="btn" id="sSvSave" type="button">Save to a file</button><button class="btn" id="sSvLoad" type="button">Load a file</button></div><div class="help">Everything saved in this browser: throws, clips, scrapbook, season, records, custom plays and settings. Load the file on another copy of the game to pick up where you left off. Loading adds to what is there.</div></div>';
   html += '<div class="set" style="border:0"><label>Reset drive</label><button class="btn" id="sReset" type="button">Start a new game</button></div>';
   html += '<div class="set"><label for="sRQD">Replay distance behind QB: <span id="sRQDl">' + (settings.replayQBDist || 5).toFixed(1) + ' yd</span></label>' + rangeT('sRQD', 1.5, 15, 0.5, settings.replayQBDist || 5, [[1.5, '1.5'], [5, '5'], [10, '10'], [15, '15']]) + '<div class="help">The Behind QB replay camera. Drag in the replay to swing around him; scroll to move closer or farther.</div></div>';
   $('#drawerBody').innerHTML = html; groupSettings();
@@ -18889,6 +19077,7 @@ function renderSettings() {
   bind('sMask', 'mask', e => +e.value, () => { $('#sMaskL').textContent = Math.round(settings.mask * 100) + '%'; renderMaskPrev(); });
   
   renderMaskPrev();
+  $('#sSvSave').onclick = () => svSave(); $('#sSvLoad').onclick = () => svLoad();
   $('#sReset').onclick = () => { Object.assign(drive, { down: 1, los: CONFIG.drive.start, marker: CONFIG.drive.start + 10, points: 0, tds: 0, drive: 1, plays: 0 }); backStack.length = 0; if (S.mode === 'drive') { newDefenseCall(); enterPresnapView(); } toast('New game started.'); };
 }
 // Keyboard map for the guide: lit keys do something, dark keys don't
@@ -18951,7 +19140,7 @@ function renderGuide() {
       'Cross the yellow line and you\'re a runner: no more passing, and teammates block for you. ' + K('E') + ' slides to end the run safely. Take a hit instead and you might fumble.',
       'Faster QBs (high <b>Mobility</b>) run faster and lose less accuracy on the move.'])) +
     sec('Controls', keyboardHTML() + '<div class="keys">' + [['grp', 'Before the snap'], ['Space', 'QB view, then Space again to snap'], ['Drag / scroll', 'Look around, zoom'], ['V', 'Sky view ↔ QB view'], ['X', 'Reset camera'], ['P', 'Change the play'], ['C', 'New defensive look'], ['4', 'Read the defense: safeties, then corners'], ['5', 'Hard count: make them show the real look (once a snap)'],
-      ['grp', 'During the play'], ['Mouse', 'Aim and turn'], ['Click', 'Throw'], ['Space', 'Bullet (fast, flat)'], ['F', 'Touch (soft, high)'], ['Q', 'Sidearm (low, round the line)'], ['Right click', 'No-look: lock your eyes on the man you\'re looking at, swing to the real one, and it goes when you settle (any throw while it\'s on: throw now; again: cancel)'], ['W A S D', 'Move (hold to build to a sprint; leave the pocket and you scramble on your own)'], ['Shift', 'Pump fake'], ['grp', 'Running past the line'], ['Click', 'Juke (hold A / D) or hesitation (W / nothing)'], ['Space', 'Truck: shoulder down just before he hits you'], ['Q', 'Spin: beats a man already reaching for you'], ['E', 'Slide: down safe, no fumble'], ['F', 'Dive for extra yards'], ['Esc', 'Pause (and free the mouse)'],
+      ['grp', 'During the play'], ['Mouse', 'Aim and turn'], ['Click', 'Throw'], ['Space', 'Bullet (fast, flat)'], ['F', 'Touch (soft, high)'], ['Q', 'Sidearm (low, round the line)'], ['Right click', 'No-look: lock your eyes on the man you\'re looking at, swing to the real one, and it goes when you settle (any throw while it\'s on: throw now; again: cancel)'], ['W A S D', 'Move (hold to build to a sprint; leave the pocket and you scramble on your own)'], ['Shift', 'Pump fake'], ['V', 'Jump pass: over the rushers\' hands'], ['grp', 'Running past the line'], ['Click', 'Juke (hold A / D) or hesitation (W / nothing)'], ['Space', 'Truck: shoulder down just before he hits you'], ['Q', 'Spin: beats a man already reaching for you'], ['V', 'Hurdle: over a man who goes low'], ['2', 'Front flip into the end zone (inside the 15)'], ['E', 'Slide: down safe, no fumble'], ['F', 'Dive for extra yards'], ['Esc', 'Pause (and free the mouse)'],
       ['grp', 'Anytime'], ['M', 'Main menu'], ['O', 'Settings'], ['H', 'History and replays'], ['I', 'Ask the coach (not during a play)'], ['K', 'All shortcuts'], ['G', 'This guide']].map(([a, b]) => a === 'grp' ? '<div class="grp">' + b + '</div>' : '<span>' + K(a) + '</span><span>' + b + '</span>').join('') + '</div>') +
     sec('Throwing', ul([
       '<b>Normal</b> throws arc and float, 10 to 45 yards (aim high for a 55 to 65 yard max-arm heave): good over linebackers and on deep balls. <b>Bullet</b> (press ' + K('Space') + ') is fast and flat, 5 to 25 yards: good for tight windows. <b>Touch</b> (press ' + K('F') + ') is soft and high, 5 to 30 yards. One press throws it right away: there is nothing to hold.',
@@ -19016,7 +19205,7 @@ function renderGuide() {
 }
 function renderKeys() {
   $('#drawerTitle').textContent = 'Keyboard shortcuts';
-  const k = [['grp', 'Moving'], ['W A S D', 'Move: W toward where you look, S backpedal, A / D slide sideways (arrow keys work too)'], ['Mouse', 'Turn your body; turn and hold W to roll out or run'], ['Hold W A S D', 'In the pocket you move under control; hold a direction to build to a sprint. Leave the pocket or sprint and you scramble on your own'], ['Opposite key', 'Plant: stop hard and get your accuracy back quickly'], ['grp', 'Past the line of scrimmage'], ['Click', 'Juke: hold A or D to cut that way. W or nothing is a hesitation, a stutter then a burst'], ['Q', 'Spin: beats a man already reaching for you or wrapping you up (inside about a yard). Farther out, juke instead. Costs more speed and stamina than a juke, and the ball is a bit more exposed'], ['Space', 'Truck: lower your shoulder a split second before contact to run through him. Works best when you are bigger and faster than him (DBs), rarely on linemen. Protects the ball. Too early and it is a normal tackle, with your shoulder down you are a bit slower and can\'t juke'], ['E', 'Slide: the play ends, no fumble risk'], ['F', 'Dive forward for extra yards (riskier if you are hit in the air)'],
+  const k = [['grp', 'Moving'], ['W A S D', 'Move: W toward where you look, S backpedal, A / D slide sideways (arrow keys work too)'], ['Mouse', 'Turn your body; turn and hold W to roll out or run'], ['Hold W A S D', 'In the pocket you move under control; hold a direction to build to a sprint. Leave the pocket or sprint and you scramble on your own'], ['Opposite key', 'Plant: stop hard and get your accuracy back quickly'], ['grp', 'Past the line of scrimmage'], ['Click', 'Juke: hold A or D to cut that way. W or nothing is a hesitation, a stutter then a burst'], ['Q', 'Spin: beats a man already reaching for you or wrapping you up (inside about a yard). Farther out, juke instead. Costs more speed and stamina than a juke, and the ball is a bit more exposed'], ['Space', 'Truck: lower your shoulder a split second before contact to run through him. Works best when you are bigger and faster than him (DBs), rarely on linemen. Protects the ball. Too early and it is a normal tackle, with your shoulder down you are a bit slower and can\'t juke'], ['V', 'Hurdle: over a man who drops his pads to hit your legs, pressed when he is about 3 to 5 yards away. You need a run-up, and a man standing tall catches you in the air. Behind the line, V is a jump pass: over raised hands, with less zip and accuracy'], ['2', 'Front flip into the end zone, any time inside the 15 (again: off). Clearing a defender with it is rare'], ['E', 'Slide: the play ends, no fumble risk'], ['F', 'Dive forward for extra yards (riskier if you are hit in the air)'],
     ['grp', 'Throwing'], ['Click', 'Throw a Normal pass (or resume when paused)'], ['Space', 'Throw a Bullet: fast and flat, 5 to 25 yards'], ['Shift', 'Pump fake (defenders may jump it on harder levels)'], ['F', 'Throw a Touch pass: softer and higher, 5 to 30 yards, over traffic'], ['Q', 'Throw a Sidearm: low and out to the side, round the rushers in front of you. 5 to 20 yards; the arm follows the way you are moving'], ['Right click', 'No-look: lock your eyes on the receiver you\'re looking at, swing to the real man, and the pass goes when your view settles. Any throw while it\'s on (click, Space, F, Q) sends that throw right away. Right click again to cancel'], ['Mouse', 'Look and aim with the center ring'],
     ['grp', 'Before the snap'], ['Space', 'Snap the ball / next play'], ['P', 'Call or switch plays (Drive and Practice)'], ['M', 'Main menu'], ['Drag', 'Look around (scroll to zoom)'], ['V', 'Switch between sky view and QB view'], ['X', 'Reset the camera (or double-click the field)'], ['C', 'New defensive call'], ['4', 'Read the defense before the snap: first the safeties (one deep = middle closed, two deep = middle open, none = blitz look), then each corner\'s cushion and shade. It shows the look, never the call'], ['5', 'Hard count before the snap: a disguised defense may move to its real look early, a lineman may jump (5 yards), or they hold. Once a snap, and it works less each time in a drive'],
     ['grp', 'Playbook'], ['Space', 'Call the selected play (Enter works too)'], ['Double-click', 'Call a play right away'], ['Esc', 'Back to the field'], ['/', 'Jump to search'],
@@ -19155,7 +19344,8 @@ window.addEventListener('keydown', e => {
   if (mv) { KEYS[mv] = true; if (S.state === 'live') { e.preventDefault(); return; } }
   if (k === 'shift' && S.state === 'live') { e.preventDefault(); if (!e.repeat) pumpFake(); return; } // (Prompt 20Z5) Shift: pump fake (scrambling is automatic now)
   if (false && k === '1' && S.state === 'dead') { /* retired: no Griddy after he's already in */ e.preventDefault(); S.griddy = { t0: S.t, x0: S.carrier.x, scored: true, scoreT: S.t, post: true }; S.griddyOffer = false; $('#griddyTip').hidden = true; S.deadT = Math.max(S.deadT, 2.8); if (S.rec) S.rec.meta.griddy = { i: ALL.indexOf(S.carrier), t0: S.t };  return; }
-  if (k === '2' && S.state === 'live' && (S.griddyOffer || S.flipQ) && S.carrier && S.carrier !== qbP && S.carrier.team === 'off' && S.ball && S.ball.carried && !S.flip && !S.griddy && !S.tdDive) { e.preventDefault(); if (!S.flipQ) { S.flipQ = true; $('#griddyTip').hidden = true; } return; }
+  if (k === '2' && S.state === 'live') { e.preventDefault(); if (!e.repeat) flipKey(); return; } /* (HJ) the flip is your call: any ball carrier, traffic or not */
+  if (k === 'v' && S.state === 'live') { e.preventDefault(); if (!e.repeat) qbJump(); return; } /* (HJ) V: jump pass behind the line, hurdle past it */
   if (k === '1' && S.state === 'live' && S.griddyOffer && !S.griddy && S.carrier) { e.preventDefault(); S.griddy = { t0: S.t, x0: S.carrier.x }; S.griddyOffer = false; $('#griddyTip').hidden = true; if (S.rec) S.rec.meta.griddy = { i: ALL.indexOf(S.carrier), t0: S.t };  return; }
   if ((k === ' ' || k === 'f') && S.state === 'live' && S.nl && S.nl.on && !S.nl.fired && !S.crossed) { e.preventDefault(); if (!e.repeat) nlCut(k === ' ' ? 'bullet' : 'touch'); return; } // (v311) a no-look on its way: Space throws a bullet, F a touch, right now, where you're aimed (right click still calls it off)
   if (k === ' ' && S.state === 'live') { e.preventDefault(); if (!e.repeat) throwNow('bullet'); return; } // one press: bullet, right now
@@ -19698,7 +19888,7 @@ function rcDetHTML() {
     rows.push(['Gained', (h.yds >= 0 ? '+' : '') + h.yds + ' yd']);
     rows.push(['Carried', dist.toFixed(1) + ' yd of running']);
     if (r.t != null) rows.push(['Left the pocket', r.t.toFixed(1) + 's after the snap']);
-    if (r.mv && r.mv.length) rows.push(['Moves', r.mv.map(m => ({ juke: 'Juke', hesi: 'Hesitation', slide: 'Slide', dive: 'Dive', spin: 'Spin', truck: 'Truck', stop: 'Stop and go' })[m.k] + (m.ok ? ' \u2713' : ' \u2717')).join(', ')]);
+    if (r.mv && r.mv.length) rows.push(['Moves', r.mv.map(m => ({ juke: 'Juke', hesi: 'Hesitation', slide: 'Slide', dive: 'Dive', spin: 'Spin', truck: 'Truck', hurdle: 'Hurdle', stop: 'Stop and go' })[m.k] + (m.ok ? ' \u2713' : ' \u2717')).join(', ')]);
     if (h.grade && h.grade.run) rows.push([h.grade.run === 'run' ? 'Run grade' : 'Scramble grade', h.grade.grade]);
     rows.push(['Finish', r.slide ? 'Slid' : r.dive ? 'Dove for it' : h.yds != null && (h.result || '').indexOf('Touch') === 0 ? 'In the end zone' : 'Tackled']);
   }
@@ -20423,7 +20613,7 @@ function frame(now) {
   if (menuCover !== frame.mc) { frame.mc = menuCover; renderer.domElement.style.visibility = menuCover ? 'hidden' : ''; }
   if (menuCover) { lowfxSync(); if (MEV.cine || MEV.el) { try { mevStop(); } catch (e) {} } doThumb(); return; } // this frame never reaches mevFrame, so clear the pop-up here
   if (S.state === 'replay') updateReplay(dt);
-  else if (!S.paused) simulate(dt, (S.slow || 1) * (+settings.gameSpeed || 1) * bpScale(dt));
+  else if (!S.paused) { const sc = (S.slow || 1) * (+settings.gameSpeed || 1) * bpScale(dt); frame.sc = sc; simulate(dt, sc); } /* (v513) the picture's clock runs at the play's speed: see syncMeshes in updateVisuals */
   if (!S.paused) updatePrecip(dt);
   updateFlashes(dt); _propTick(dt);
   if (routeGroup.visible) for (const o of routeGroup.children) if (o.isSprite) o.material.visible = camera.position.distanceToSquared(o.position) > 100; // a route label right next to the camera (the RB's check) would fill the screen
