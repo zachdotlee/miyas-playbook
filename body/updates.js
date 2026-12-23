@@ -4,6 +4,7 @@
   if (typeof VERSIONS === 'undefined') return;
   const W = 1000, H = 522;
   VERSIONS.push(
+    { v: '543', d: '2026-12-23', t: 'Smoother looking around, quicker runs', items: ['Looking around is smoother, and turning your shoulders to throw no longer pulls your aim to the side.', 'Lean forward and pump your arms to run sooner.', 'On the practice field, the Look button switches between three ways of looking around.'] },
     { v: '543', d: '2026-12-23', t: 'Throws measured from your whole body', items: ['Step, hips, shoulders, lean and arm all count. Harder is always farther, with no jump at 35 yards.', 'On the practice field, each throw shows what your step, hips, shoulders, arm and look up put into it, and one thing to change when it comes up short.'] },
     { v: '543', d: '2026-12-23', t: 'Your Mac shows what the phone sees', items: ['Between plays you see a green figure when you fit from head to feet, or one thing to change.', 'On the phone, pick Front, Back or Wide.'] },
     { v: '543', d: '2026-12-23', t: 'Run to the side, look up to throw higher', items: ['With the camera on, you can turn and run to the side while you look downfield.', 'Look up a little before you throw and the ball goes higher and a bit farther.', 'Your head is read more steadily.'] },
