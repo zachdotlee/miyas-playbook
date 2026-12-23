@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 if (!window.PHONE || typeof frame !== 'function') return;
-const KEY = 'pocketreads-try.phsave', $id = x => document.getElementById(x), SHARP = 1.2;
+const KEY = (/\/try\//.test(location.pathname) ? 'pocketreads-try' : 'pocketreads') + '.phsave', $id = x => document.getElementById(x), SHARP = 1.2;
 let on = false; try { on = localStorage.getItem(KEY) === '1'; } catch (e) {}
 
 /* ---------- is anything moving? ---------- */
