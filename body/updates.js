@@ -4,6 +4,7 @@
   if (typeof VERSIONS === 'undefined') return;
   const W = 1000, H = 522;
   VERSIONS.push(
+    { v: '543', d: '2026-12-23', t: 'The game on your iPhone', img: [['upd/phone-plays.webp', 'Every play in one list that scrolls', 956, 372], ['upd/phone-field.webp', 'Sticks and pass buttons on the phone', 956, 372]], items: ['Open the main link on your phone and hold it sideways. Plays save to your stats on that phone.', 'Find any play by scrolling, or pick a kind at the top.', 'Drag anywhere on the field before the snap to look around.'] },
     { v: '543', d: '2026-12-23', t: 'Smoother looking around, quicker runs', items: ['Looking around is smoother, and turning your shoulders to throw no longer pulls your aim to the side.', 'Lean forward and pump your arms to run sooner.', 'On the practice field, the Look button switches between three ways of looking around.'] },
     { v: '543', d: '2026-12-23', t: 'Throws measured from your whole body', items: ['Step, hips, shoulders, lean and arm all count. Harder is always farther, with no jump at 35 yards.', 'On the practice field, each throw shows what your step, hips, shoulders, arm and look up put into it, and one thing to change when it comes up short.'] },
     { v: '543', d: '2026-12-23', t: 'Your Mac shows what the phone sees', items: ['Between plays you see a green figure when you fit from head to feet, or one thing to change.', 'On the phone, pick Front, Back or Wide.'] },
