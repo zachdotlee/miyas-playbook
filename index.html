@@ -4977,18 +4977,20 @@ const REC_DEFS = [
   ['longComp', 'Longest completion', 'yd'], ['longTD', 'Longest TD pass', 'yd'], ['deep', 'Deepest ball caught', 'yd in the air'],
   ['yac', 'Longest run after catch', 'yd'], ['scramble', 'Longest QB scramble', 'yd'], ['perfect', 'Perfect throws', 'total'], ['escapes', 'Sacks escaped', 'total']
 ];
+const RECN = () => REC;
 function noteRecords(res) {
   if (S.mode === 'training' || S.planning) return;
   const caught = (res.kind === 'catch' || res.kind === 'td') && !S.qbRun, ctx = { play: res.play, cov: res.cov, date: Date.now() }, broke = [];
+  const REC = S.cam ? camSet().rec : RECN(); /* (v530) */
   const best = (k, v) => { if (v > 0 && (!REC[k] || v > REC[k].v)) { REC[k] = Object.assign({ v }, ctx); broke.push(k); } };
   if (caught) { best('longComp', res.yds); best('deep', res.air || 0); best('yac', res.yds - (res.air || 0)); if (res.kind === 'td') best('longTD', res.yds); }
   if (S.qbRun && (res.kind === 'run' || res.kind === 'td')) best('scramble', res.yds);
   if (caught && res.grade.cls === 'perfect') REC.perfect = { v: ((REC.perfect && REC.perfect.v) || 0) + 1 };
-  saveRec();
+  if (S.cam) camSave(); else saveRec();
   const big = broke.filter(k => REC[k].v >= 10);
   if (big.length) { const d = REC_DEFS.find(x => x[0] === big[0]); toast('New record! ' + d[1] + ': ' + REC[big[0]].v + ' yd'); }
 }
-function bumpRec(k) { if (S.mode === 'training' || S.planning) return; REC[k] = { v: ((REC[k] && REC[k].v) || 0) + 1 }; saveRec(); }
+function bumpRec(k) { if (S.mode === 'training' || S.planning) return; if (camOn()) { const R = camSet().rec; R[k] = { v: ((R[k] && R[k].v) || 0) + 1 }; camSave(); return; } REC[k] = { v: ((REC[k] && REC[k].v) || 0) + 1 }; saveRec(); }
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem('pocketreads.favs') || '[]'); } catch (e) {}
 function toggleFav(id) { favs = favs.includes(id) ? favs.filter(f => f !== id) : [...favs, id]; try { localStorage.setItem('pocketreads.favs', JSON.stringify(favs)); } catch (e) {} }
@@ -7975,7 +7977,7 @@ function setupCore() {
   if (S.mode === 'highlight') { S.covId = p.coverage; S.covWhy = 'Recreated look for this highlight. ' + COVERAGES[p.coverage].when; }
   PRE.on = false; PRE.arm = false; PRE.end = null; PRE.frames = []; PRE.ev = []; S.touches = []; S.lunges = []; S.jumpMiss = null; S.spdWin = null; S.early = []; S.fight = null; S.savedPk = null; S.jolts = []; S.fate = null; S.fitN = null; S.grazes = 0; S.catchCtx = null; S.hotRole = null; S.hotSay = null;
   S.t = 0; S.phase = 'pre'; S.pending = null; S.ball = null; S.catchP = null; S.carrier = null; S.result = null; S.track = null; S.paused = false; S.yacT = 0;
-  S.releaseT = 0; S.relPress = null; S.relDef = null; S.throwInfo = null; S.catchZ = null; S.intendedRole = null; $('#pause').hidden = true;
+  S.releaseT = 0; S.camThr = S.cam = false; S.relPress = null; S.relDef = null; S.throwInfo = null; S.catchZ = null; S.intendedRole = null; $('#pause').hidden = true;
   S.fall = null; S.slow = 1; S.chaseOn = false; S.chaseH = null; S.follow = null; app.classList.remove('chase'); S.blockT = -1; [...receivers, ...OL].forEach(o => { o.engagedD = null; o.blockT = null; o.blockStun = -1; }); if (app.classList.contains('wastedfx')) clearWasted();
   S.goalDone = false; S.fallG = null; S.fallFd = false; S.jumpLog = []; S.commit = null; S.tdDive = null; S.griddy = null; S.griddyOffer = false; S.griddyOffT = -9; if ($('#griddyTip')) $('#griddyTip').hidden = true; S.ricochet = false; S.td = null; S.flipCel = null; S.flipQ = false; if (CONFIG.jump) hjReset(); S.skipReplay = false; S.catchFlair = null; S.flairPend = false; S.mossOver = null; S.catchInfo = null; S.catchPt = null; S.jarBy = null; S.jarRec = null; S.hosp = null; S.bigHit = null; S.downAt = null; ALL.forEach(pl => { pl.fallT = null; pl.pushUntil = -1; }); /* (a shove out of bounds from the last play never carries into this one: the clock restarts at 0 each snap) */
   S.openBest = null; S.openAt = null; S.missT = null; S.recA && S.recA.forEach(r => { r._mo = null; r._mwT = null; }); S.lastThrow = null; S.readSnap = null;
@@ -10183,7 +10185,7 @@ function releaseBall() {
   S.sideCr = null; if (pd.type === 'side' && CONFIG.sideCredit.on && !S.planning) { try { S.sideCr = sideCredit(hp, v); } catch (e) { S.sideCr = null; } } /* (Prompt 28D) */
   S.jpCr = null; if (pd.jp && !S.planning) { try { S.jpCr = jpCredit(hp, v) || { none: 1 }; } catch (e) { S.jpCr = null; } } /* (HJ) */
   S.scrSeps = S.scramble && !S.planning ? Object.fromEntries(S.recA.filter(r => !r.block && r.active).map(r => [r.role, { sep: Math.min(99, ...S.defA.filter(d => !d.rushing && d.active).map(d => Math.hypot(d.x - r.x, d.z - r.z))), role: r.scrRole || r.scrWhy || null, sd: Math.sign(r.x - qbP.x) }])) : null; S.scrSideRel = S.scrSide || 0; /* (Prompt 20W) how open everyone was when you let it go on a scramble */
-  S.releaseT = S.t; S.phase = 'air'; S.throwInfo = { type: pd.type }; { let pd2 = 99; S.defA.forEach(d => { if (d.active && d.rushing) pd2 = Math.min(pd2, Math.hypot(d.x - qbP.x, d.z - qbP.z)); }); S.relPress = { d: pd2, blitz: BLITZ_IDS.includes(S.covId) }; S.relDef = S.defA.filter(d => d.active && !d.rushing).map(d => ({ d, x: d.x, z: d.z, sp: Math.hypot(d.vx, d.vz) })); } /* the pocket and the coverage the moment it left your hand: for the throw grade and the coach's breakdown */ S.commit = null;
+  S.releaseT = S.t; S.camThr = camArm(); /* (v530) */ S.phase = 'air'; S.throwInfo = { type: pd.type }; { let pd2 = 99; S.defA.forEach(d => { if (d.active && d.rushing) pd2 = Math.min(pd2, Math.hypot(d.x - qbP.x, d.z - qbP.z)); }); S.relPress = { d: pd2, blitz: BLITZ_IDS.includes(S.covId) }; S.relDef = S.defA.filter(d => d.active && !d.rushing).map(d => ({ d, x: d.x, z: d.z, sp: Math.hypot(d.vx, d.vz) })); } /* the pocket and the coverage the moment it left your hand: for the throw grade and the coach's breakdown */ S.commit = null;
   S.nlRel = null; if (S.nl && S.nl.on && !S.planning) { const N = S.nl; S.nlRel = { why: N.why, role: N.role, rp: N.r || (N.role ? S.recA.find(o => o.role === N.role) : null), deep: N.deep, prior: N.prior, jumper: N.jumper || null, t0: N.t0, cut: N.why2 === 'cut' ? N.cutT : null };
     if (N.jumper) { N.jumper.ballMode = true; N.jumper.late = 0; dWhy(N.jumper, 'read your body, not your eyes: he has seen your no-look'); } /* he was reading your body: he breaks on it the moment it leaves your hand */
     if (S.rec && N.r) S.rec.meta.nl = { i: ALL.indexOf(N.r), t0: N.t0, t1: S.t + 0.55 }; /* the replay: your head stays on him while the ball goes the other way */
@@ -11721,7 +11723,7 @@ function endPlay(kind, data) {
   stlPlay(kind); /* (v434) the crowd reacts (picture only) */ sndEnd(kind, data); rkRep(); /* (v442) pads, whistle, crowd */
   if ((kind === 'catch' || kind === 'td') && S.carrier && S.carrier.team === 'off' && S.carrier !== qbP) { if (S.flairPend && S.catchFlair) flashPop(S.catchFlair, 'gold'); } else { S.catchFlair = null; S.mossOver = null; } S.flairPend = false; // only my receivers get Moss'd / Odell
   if (S.planeQ != null) { const bx = S.planeQ; S.planeQ = null; brokePlane(bx); }
-  S.phase = 'over'; S.state = 'dead'; S.deadT = kind === 'inc' ? 0.9 : kind === 'td' ? 2.4 : kind === 'ground' || kind === 'pi' ? 1.9 : 0.75;
+  S.cam = S.releaseT ? !!S.camThr : camOn(); /* (v530) a camera play goes to its own stats */ S.phase = 'over'; S.state = 'dead'; S.deadT = kind === 'inc' ? 0.9 : kind === 'td' ? 2.4 : kind === 'ground' || kind === 'pi' ? 1.9 : 0.75;
   if ((kind === 'sack' && !/out of bounds|Slid/i.test(data.why || '')) || (kind === 'run' && (data.why === 'Tackled' || data.fumble)) || kind === 'fumble') {
     const hitter = data.d || S.defA.slice().sort((a, b) => Math.hypot(a.x - qbP.x, a.z - qbP.z) - Math.hypot(b.x - qbP.x, b.z - qbP.z))[0];
     let dx = hitter ? qbP.x - hitter.x : 0, dz = hitter ? qbP.z - hitter.z : -1; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -11837,13 +11839,14 @@ function endPlay(kind, data) {
   { const cc = closeCall(kind, endZ, data); S.result.review = cc && cc.review || null; if (S.rec && cc) { S.rec.meta.near = cc.near; if (cc.review) S.rec.meta.review = cc.review; } }
   if (!S.lockRep) noteRecords(S.result); /* (locked in: nothing counts) */
   if (S.mode === 'drive' && !S.lockRep) {
-    SESSION.plays++;
-    if (SESSION.lastDrive !== drive.drive) { SESSION.drives++; SESSION.lastDrive = drive.drive; }
-    if (kind === 'sack') SESSION.sacks++; else if (kind !== 'run' && kind !== 'fumble' && kind !== 'pi' && !(kind === 'td' && S.qbRun)) SESSION.att++;
-    if (kind === 'run' || (kind === 'td' && S.qbRun)) SESSION.ryds = (SESSION.ryds || 0) + yds;
-    if ((kind === 'catch' || kind === 'td') && !S.qbRun) { SESSION.comp++; SESSION.yds += yds; }
-    if (kind === 'int') SESSION.ints++;
-    if (kind === 'td') SESSION.tds++;
+    const SS = S.cam ? CSES : SESSION; /* (v526) */
+    SS.plays++;
+    if (SS.lastDrive !== drive.drive) { SS.drives++; SS.lastDrive = drive.drive; }
+    if (kind === 'sack') SS.sacks++; else if (kind !== 'run' && kind !== 'fumble' && kind !== 'pi' && !(kind === 'td' && S.qbRun)) SS.att++;
+    if (kind === 'run' || (kind === 'td' && S.qbRun)) SS.ryds = (SS.ryds || 0) + yds;
+    if ((kind === 'catch' || kind === 'td') && !S.qbRun) { SS.comp++; SS.yds += yds; }
+    if (kind === 'int') SS.ints++;
+    if (kind === 'td') SS.tds++;
   }
   if (S.mode === 'drive' && drive.cur && !S.lockRep) try { rtNote(kind, yds, S.qbRun ? null : S.result.target ? S.result.target.role : null); } catch (e) { console.error(e); }
   if (S.mode === 'drive' && drive.cur && !S.lockRep) (drive.cur.calls = drive.cur.calls || []).push(SESSCALLS[SESSCALLS.length] = { id: p.id, base: p.of || p.id, dd: downText(S.down, S.marker - S.los, S.marker), yds, kind, ok: (kind === 'catch' || kind === 'td' || kind === 'run') && yds > 3,
@@ -12190,7 +12193,7 @@ function coachTip(r) {
   if (g.cls === 'perfect') return 'Perfect placement: in stride, at the chest.';
   return 'Catchable ball. Aim for chest height, slightly in front of him.';
 }
-function applyDriveAndSave(res) { const o = applyDrive(res); SESSION.points = drive.points; saveSession(); return o; }
+function applyDriveAndSave(res) { const o = applyDrive(res); if (S.cam) CSES.points = Math.max(0, drive.points - PTS_OFF - SESSION.points); else SESSION.points = drive.points - PTS_OFF - CSES.points; saveSession(); if (S.cam) camSesSave(); return o; }
 // Drive report card: graded when a drive ends (touchdown, pick, safety or turnover on downs)
 // ---- TD streak: touchdowns on back-to-back drives. A drive that ends without one resets it; Redo puts the play back, so the streak lives on
 const TDS = (() => { try { return JSON.parse(localStorage.getItem('pocketreads.tdstreak') || 'null') || { n: 0, best: 0 }; } catch (e) { return { n: 0, best: 0 }; } })();
@@ -12732,7 +12735,7 @@ function endHalfOrGame(kind) {
 /* (v474, Prompt 78) HALFTIME ADJUSTMENTS: at halftime the CPU defense looks at the coverage you hurt most in the first half (THROWS since G.tH0, by covBase family,
    3+ throws and 7.5+ adjusted yards a throw, a pick counts -20) and leans off it toward its counter for the second half. The halftime card says what they changed and what beats it. */
 const HADJ = { on: 1, minN: 3, minY: 7.5, pick: -20, cut: 0.55, up: 1.4, counter: { c0: ['c3', 'c1'], c5: ['c3', 'c1'], c1: ['c2', 'c4'], c10: ['c2', 'c4'], c3: ['c4', 'c2'], c2: ['c3', 'c1'], c4: ['c3', 'c2'], c6: ['c3', 'c4'] } };
-function halfAdj(G) { if (!HADJ.on || !G) return null; const L = THROWS.filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season') && e.c), by = {};
+function halfAdj(G) { if (!HADJ.on || !G) return null; const L = allThrows().filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season') && e.c), by = {};
   L.forEach(e => { const c = covBase(e.c), b = by[c] || (by[c] = { n: 0, y: 0, cmp: 0 }); b.n++; b.y += e.k === 'int' ? HADJ.pick : (e.y || 0); if (e.k === 'catch' || e.k === 'td') b.cmp++; });
   let best = null; Object.keys(by).forEach(c => { const b = by[c], ypa = b.y / b.n; if (b.n >= HADJ.minN && ypa >= HADJ.minY && HADJ.counter[c] && (!best || ypa > best.ypa)) best = { cov: c, n: b.n, cmp: b.cmp, ypa }; });
   if (!best) return null; best.to = HADJ.counter[best.cov].slice(); return best; }
@@ -12755,7 +12758,7 @@ function bxScore(G, mid) { const [a, b] = bxCols(G), me = G.season && SEASON && 
   return '<div class="bp bs"><div style="--c:' + a + '"><span><b>' + (me ? esc(me) : 'You') + '</b>' + (me ? '<small>You</small>' : '') + '</span><s' + (G.me < G.cpu ? ' class="lo"' : '') + '>' + G.me + '</s></div><div class="r" style="--c:' + b + '"><span><b>' + esc(op) + '</b>' + (me ? '<small>Opponent</small>' : '') + '</span><s' + (G.cpu < G.me ? ' class="lo"' : '') + '>' + G.cpu + '</s></div><em>' + mid + '</em></div>'; }
 const bxTile = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
 function bxOpen(fn, cls, html, btns) { BXC.fn = fn; BXC.wide = true; gameDlg(html, btns); const c = $('#gameDlg .gd-card'); if (c) { c.classList.add('bx'); if (cls) c.classList.add(cls); c.classList.remove('cin'); fitDlg(); c.classList.add('cin'); } }
-function bxHalfHTML(G) { const s = G.st, L = THROWS.filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season')), b = halfBest(G), A = G.adj, nm = c => COVERAGES[c] ? COVERAGES[c].name : c, v0 = SP.view; let svg = ''; SP.view = 'dots'; try { svg = passChartSVG(L); } catch (e) { console.error(e); } SP.view = v0;
+function bxHalfHTML(G) { const s = G.st, L = allThrows().filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season')), b = halfBest(G), A = G.adj, nm = c => COVERAGES[c] ? COVERAGES[c].name : c, v0 = SP.view; let svg = ''; SP.view = 'dots'; try { svg = passChartSVG(L); } catch (e) { console.error(e); } SP.view = v0;
   return bxScore(G, 'Halftime') + '<div class="bg"><div class="bp bch"><h3>Your throws<span>' + (L.length ? L.filter(comp).length + ' of ' + L.length + ' complete' : 'No passes yet') + '</span></h3>' + svg + '<div class="bk"><span><i></i>Complete</span><span><i class="td"></i>TD</span><span><i class="no"></i>Incomplete</span><span><i class="x">✕</i>Pick</span></div></div>' +
     '<div class="bc"><div class="bp"><h3>Your first half</h3><div class="gd-stats">' + bxTile(s.comp + '/' + s.att, 'passing') + bxTile(s.yds, 'pass yards') + bxTile(s.td, s.td === 1 ? 'touchdown' : 'touchdowns') + bxTile(s.int, s.int === 1 ? 'interception' : 'interceptions') + '</div></div>' +
       (b ? '<button type="button" class="bp gr ht-clip" id="htClip"><h3>Best play of the half</h3>' + (b.thumb ? '<img src="' + b.thumb + '" alt="">' : '<div class="noimg">&#9654;</div>') + '<b>' + esc(b.clip ? b.clip.desc : b.htDesc) + '</b><span class="ht-p">' + esc(b.play) + (b.cov ? ' vs ' + esc(b.cov) : '') + '</span><em>&#9654; Watch it</em></button>'
@@ -12784,7 +12787,7 @@ function halftime() {
 const HTC = { back: false };
 function halfBest(G) { let b = null, g = null; history.forEach(h => { if (!(h.n > (G.hN0 || 0)) || h.mode !== 'Drive' || !h.rec) return; if (h.clip && h.clip.score > 0.2 && (!b || h.clip.score > b.clip.score)) b = h; if (!h.clip && /^(Complete|Touchdown|RB run|QB run)$/.test(h.result) && !h.fum && h.yds > 0 && (!g || h.yds > g.yds)) g = h; }); /* no tagged clip this half: the longest plain gain */
   if (!b && g) { g.htDesc = g.yds + ' yd ' + (/run/.test(g.result) ? 'run' : g.result === 'Touchdown' ? 'TD' : 'catch'); b = g; } return b; }
-function halfHTML(G) { const L = THROWS.filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season')), b = halfBest(G), v0 = SP.view; let svg = ''; SP.view = 'dots'; try { svg = passChartSVG(L); } catch (e) { console.error(e); } SP.view = v0;
+function halfHTML(G) { const L = allThrows().filter(e => e.t >= (G.tH0 || 0) && (e.m === 'game' || e.m === 'season')), b = halfBest(G), v0 = SP.view; let svg = ''; SP.view = 'dots'; try { svg = passChartSVG(L); } catch (e) { console.error(e); } SP.view = v0;
   const c = L.filter(comp).length, cap = L.length ? c + ' of ' + L.length + ' complete' : 'No passes yet';
   return '<div class="ht-row"><div class="ht-chart">' + svg + '<span>' + cap + '</span></div>' + (b ? '<button type="button" class="ht-clip" id="htClip">' + (b.thumb ? '<img src="' + b.thumb + '" alt="">' : '<div class="noimg">&#9654;</div>') + '<span class="ht-k">Best play of the half</span><b>' + esc(b.clip ? b.clip.desc : b.htDesc) + '</b><span class="ht-p">' + esc(b.play) + (b.cov ? ' vs ' + esc(b.cov) : '') + '</span><em>&#9654; Watch it</em></button>'
     : '<div class="ht-clip none"><span class="ht-k">Best play of the half</span><b>' + (L.length ? 'Nothing big yet' : 'No plays yet') + '</b><span class="ht-p">Catches, runs and touchdowns from this game show up here.</span></div>') + '</div>'; }
@@ -13163,12 +13166,16 @@ async function svSave() {
 function svKnown(L, F) { const id = o => o['pocketreads.runs0'] || '', mv = o => svParse(o['pocketreads.moved']) || []; return !!id(F) && (id(L) === id(F) || mv(L).includes(id(F)) || mv(F).includes(id(L))); }
 /* L, F: { key: text } as saved here and in the file. Gives the texts to write */
 function svMerge(L, F, takeSeason) {
+  F = Object.assign({}, F); { /* (v530) camera plays moved out of the normal stats here must not come back from an older file */ const g = o => camFix(svParse(o['pocketreads.cam'])), hv = new Set(g(F).mv.map(m => m.at)), mv = g(L).mv.filter(m => !hv.has(m.at)); mv.forEach(m => { const w = camSplit(F, camIds([m]), m.at); if (w) Object.assign(F, w); }); }
   const known = svKnown(L, F), out = {}, P = 'pocketreads.', A = x => Array.isArray(x) ? x : [], O = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, sum = (a, b) => known ? Math.max(a || 0, b || 0) : (a || 0) + (b || 0);
-  const log = (a, b, cap, t) => { const seen = new Set(), r = []; A(a).concat(A(b)).forEach(x => { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); r.push(x); } }); return r.sort((x, y) => (x[t] || 0) - (y[t] || 0)).slice(-cap); };
+  const svId = x => { if (!x || typeof x !== 'object' || !(x.nc || x.cam)) return JSON.stringify(x); const y = Object.assign({}, x); delete y.nc; delete y.cam; return JSON.stringify(y); }, onlyKeys = !F[P + 'body'], /* no camera settings in the file: it comes from a copy without a camera, so its plays are surely normal ones (nc) */
+    nrm = b => onlyKeys ? A(b).map(x => x && x.t && !x.cam && !x.nc ? Object.assign({}, x, { nc: 1 }) : x) : b;
+  const log = (a, b, cap, t) => { const seen = new Map(), r = []; A(a).concat(A(b)).forEach(x => { const s = svId(x); if (!seen.has(s)) { seen.set(s, x); r.push(x); } else if (x && (x.nc || x.cam)) { const y = seen.get(s); if (!y.nc && !y.cam) { const i = r.indexOf(y), z = Object.assign({}, y, x.nc ? { nc: 1 } : { cam: 1 }); r[i] = z; seen.set(s, z); } } }); return r.sort((x, y) => (x[t] || 0) - (y[t] || 0)).slice(-cap); };
   const byId = (a, b, k, join) => { const m = new Map(); A(b).concat(A(a)).forEach(x => { if (!x) return; m.set(x[k], m.has(x[k]) && join ? join(x, m.get(x[k])) : x); }); return [...m.values()]; }; /* same id twice: the one here wins, or join(here, file) */
   const grow = (a, b) => { if (a == null) return b; if (b == null) return a; if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b); if (typeof a === 'boolean' && typeof b === 'boolean') return a || b; if (Array.isArray(a) && Array.isArray(b)) return log(a, b, 1e6, '_'); if (typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) { const o = Object.assign({}, b); Object.keys(a).forEach(k => { o[k] = grow(a[k], b[k]); }); return o; } return a; };
   const R = {
-    throws: (a, b) => log(a, b, LOG_MAX, 't'), runs: (a, b) => log(a, b, LOG_MAX, 't'), snaps: (a, b) => log(a, b, LOG_MAX, 't'), games: (a, b) => log(a, b, 500, 't'),
+    throws: (a, b) => log(a, nrm(b), LOG_MAX, 't'), runs: (a, b) => log(a, nrm(b), LOG_MAX, 't'), snaps: (a, b) => log(a, nrm(b), LOG_MAX, 't'), camThrows: (a, b) => log(a, b, LOG_MAX, 't'), camRuns: (a, b) => log(a, b, LOG_MAX, 't'), camSnaps: (a, b) => log(a, b, LOG_MAX, 't'), games: (a, b) => log(a, b, 500, 't'),
+    cam: (a, b) => { a = camFix(a); b = camFix(b); const o = { sets: a.sets.map(s => Object.assign({}, s)), mv: a.mv.slice() }; b.sets.forEach(s => { const x = o.sets.find(q => q.from === s.from); if (!x) o.sets.push(s); else { x.ses = R.sessions(x.ses, s.ses); x.rec = R.records(x.rec, s.rec); } }); o.sets.sort((x, y) => x.from - y.from); const h = new Set(o.mv.map(m => m.at)); b.mv.forEach(m => { if (!h.has(m.at)) o.mv.push(m); }); o.mv.sort((x, y) => x.at - y.at); return o; },
     seasons: (a, b) => byId(a, b, 'id').sort((x, y) => (x.end || 0) - (y.end || 0)).slice(-30),
     scrap: (a, b) => byId(a, b, 'id', (x, y) => A(y.pages).length > A(x.pages).length ? y : x).sort((x, y) => (parseInt(x.id, 36) || 0) - (parseInt(y.id, 36) || 0)),
     cliptrash: (a, b) => byId(a, b, 'clipId').sort((x, y) => (x.trashedAt || 0) - (y.trashedAt || 0)).slice(-10),
@@ -13184,6 +13191,7 @@ function svMerge(L, F, takeSeason) {
     gopt: (a, b) => b, season: (a, b) => takeSeason ? b : a };
   Object.keys(F).forEach(k => { if (!k.startsWith(P) || SV_LOCAL.test(k) || k === P + 'runs0' || k === P + 'moved' || typeof F[k] !== 'string') return; if (L[k] == null) { out[k] = F[k]; return; } const f = R[k.slice(P.length)]; if (!f || SV_BODY.test(k)) return;
     const a = svParse(L[k]), b = svParse(F[k]); if (b == null) return; const v = a == null ? b : f(a, b); if (v != null) out[k] = JSON.stringify(v); });
+  ['throws', 'runs', 'snaps'].forEach(n => { const t = k => k in out ? out[k] : L[k], c = svParse(t(P + LG[n].cam)) || [], a = svParse(t(P + n)) || []; if (!c.length) return; const s = new Set(c.map(logId)), keep = a.filter(e => e.nc && !e.cam && !(F[P + LG[n].cam]) || !s.has(logId(e))); if (keep.length !== a.length) out[P + n] = JSON.stringify(keep); }); /* a play is in one set only: the camera's */
   const ids = new Set((svParse(L[P + 'moved']) || []).concat(svParse(F[P + 'moved']) || [])); if (F[P + 'runs0'] && F[P + 'runs0'] !== L[P + 'runs0']) ids.add(F[P + 'runs0']); if (ids.size) out[P + 'moved'] = JSON.stringify([...ids]); return out; }
 function svClips(b) { const have = new Set(clips.map(c => c.clipId)), add = (Array.isArray(b) ? b : []).filter(c => c && c.clipId && !have.has(c.clipId) && c.rec && Array.isArray(c.rec.frames)); return clips.concat(add).sort((x, y) => (y.when || 0) - (x.when || 0)); }
 async function svApply(o, takeSeason) {
@@ -13436,33 +13444,48 @@ function runGrade(res, rl) { // how good was the run: the yards, whether it move
   return { grade: L, cls: L[0] === 'A' ? 'perfect' : L[0] === 'B' || L[0] === 'C' ? 'good' : 'bad', text: bits.join(' \u00b7 '), run: rl.des ? 'run' : 'scramble', sc };
 }
 function logRun(res, rl, fum) { if (S.planning || !isPlayMode() || isOpen()) return; const p = curPlay(), dx = (rl.x0 != null ? rl.x0 : qbP.x) - (S.dropX || 0); // which side of the pocket he got out on (+x is the quarterback's left)
-  RUNS.push({ su: res.setup ? (res.setup.ok ? 1 : 0) : undefined, sn: S.game && S.game.season || undefined, rb: S.rbCarry ? 1 : 0, t: Date.now(), m: S.mode === 'drive' ? (S.game ? (S.game.season ? 'season' : 'game') : S.tm ? '2min' : 'drive') : S.mode, y: res.yds | 0, td: res.kind === 'td' ? 1 : 0, fum: fum ? 1 : 0, scr: rl.des ? 0 : 1, p: p.id, c: S.covId, dn: S.down, ds: Math.round(S.marker - S.los), l: Math.round(S.los),
+  (S.cam ? CAMR : RUNS).push({ cam: S.cam ? 1 : undefined, su: res.setup ? (res.setup.ok ? 1 : 0) : undefined, sn: S.game && S.game.season || undefined, rb: S.rbCarry ? 1 : 0, t: Date.now(), m: S.mode === 'drive' ? (S.game ? (S.game.season ? 'season' : 'game') : S.tm ? '2min' : 'drive') : S.mode, y: res.yds | 0, td: res.kind === 'td' ? 1 : 0, fum: fum ? 1 : 0, scr: rl.des ? 0 : 1, p: p.id, c: S.covId, dn: S.down, ds: Math.round(S.marker - S.los), l: Math.round(S.los),
     dir: dx > 2.5 ? 'L' : dx < -2.5 ? 'R' : 'M', col: S.colSide || 'none', esc: S.escapeT != null ? 1 : 0, mv: (rl.mv || []).map(m => [m.k, m.ok ? 1 : 0]), g: res.grade && res.grade.sc, q: settings.qb, f: WX.field, dv: S.mode === 'drive' ? drive.drive : null });
-  saveLater('runs', saveRuns); }
+  if (S.cam) saveLater('camRuns', () => logSave('camRuns')); else saveLater('runs', saveRuns); }
 let SNAPS = []; try { SNAPS = JSON.parse(localStorage.getItem('pocketreads.snaps') || '[]'); if (!Array.isArray(SNAPS)) SNAPS = []; } catch (e) { SNAPS = []; }
 function logSnap(r) { // every snap on a play (not just throws), so sacks can be tracked per play
   if (!isPlayMode() || !r || isOpen()) return; const p = curPlay(); if (!p || p.run) return;
-  SNAPS.push({ t: Date.now(), e: S.escapeT != null ? 1 : 0, st: +S.t.toFixed(2), ls: Math.abs(S.yaw) < 0.2 ? 'middle' : S.yaw > 0 ? 'left' : 'right', p: p.id, k: r.kind === 'sack' || (r.kind === 'fumble' && !S.releaseT) ? 'sack' : r.kind, m: S.mode === 'drive' ? (S.tm ? (S.tm.game ? 'game' : '2min') : 'drive') : S.mode });
-  saveLater('snaps', () => logSave('snaps'));
+  (S.cam ? CAMS : SNAPS).push({ cam: S.cam ? 1 : undefined, t: Date.now(), e: S.escapeT != null ? 1 : 0, st: +S.t.toFixed(2), ls: Math.abs(S.yaw) < 0.2 ? 'middle' : S.yaw > 0 ? 'left' : 'right', p: p.id, k: r.kind === 'sack' || (r.kind === 'fumble' && !S.releaseT) ? 'sack' : r.kind, m: S.mode === 'drive' ? (S.tm ? (S.tm.game ? 'game' : '2min') : 'drive') : S.mode });
+  { const k = S.cam ? 'camSnaps' : 'snaps'; saveLater(k, () => logSave(k)); }
 }
 /* =====================================================================
-   (v528) SAVED PLAYS: NOTHING IS DROPPED QUIETLY.
-   WHERE THEY LIVE. The big logs (LG: throws, runs, snaps) are kept in full in IndexedDB (the vault, key 'log.<name>', lots of room).
+   (v528) SAVED PLAYS: NOTHING IS DROPPED QUIETLY, AND CAMERA PLAYS HAVE THEIR OWN SET.
+   WHERE THEY LIVE. The big logs (LG: throws, runs, snaps, and the same three for camera plays) are kept in full in IndexedDB (the vault, key 'log.<name>', lots of room).
    localStorage holds a copy of the newest ones (LS_KEEP) so the page still starts with them at once. Before v528 a full localStorage made saveThrows cut the oldest THIRD of
    the throws without a word, and a second window of the game wrote its own older list over the newer one. Now:
    - logSave(name) first takes in plays another window saved (anything on disk this page has never held, LG.x.seen), then writes. logBoot() does the same with the vault at startup,
      so throws cut from localStorage come back. A play this page removed itself (My bad) is in seen, so it stays removed.
    - A full localStorage makes room by shortening the copies that are safe in the vault (lsRoom), and says so on screen if a save still fails (lsWarn). Never cut a log to make room.
    - One backup of everything as it was before v528, then one a day for four days, sits in the vault under 'bak' (bakList / bakRestore(i) in the console).
+   CAMERA PLAYS ("360 mode", his own site only). THROWS, RUNS, SNAPS, REC, sessions and SESSION are NORMAL plays only. A play thrown by the arm reader, or a sack or run while the arm reader was on, sets
+   S.cam (endPlay) and goes to CAMT, CAMR, CAMS and to CAM (day totals and records, saved as pocketreads.cam). camOn() = the arm reader is running now.
+   Which to read: accuracy, records, chart, play cards = one set, thrV() / runV() / snpV() (the set being looked at: STATSET.view on the Stats page, else what you are playing with).
+   What really happened, whoever threw it = both, allThrows() / allRuns() / allSnaps(): this game's chart, halftime adjustments, daily challenges, day streak, career milestones.
+   Season box scores, scores, QB IQ, playbook unlocks and what the defense remembers never look at the mark. Playbook stars use normal throws only.
+   START FRESH (STATSET.reset('cam')): CAM.sets gets a new set starting now; the older ones keep their totals, and their plays stay in the logs. undoReset() joins the last two.
+   OLD CAMERA THROWS: camFind() matches throws to the arm reader's own log (body.js cfg.thLog: the moment every arm throw ended, newest 200). camSplit(texts, ids) is a pure function that moves plays,
+   takes them out of the day totals and records, and is also run on an older stats file when it is loaded, so moved plays never come back twice. camBack() undoes a move.
    ===================================================================== */
 const LOG_MAX = 20000, LS_KEEP = 4000, logId = e => e.t + '|' + (e.p || '') + '|' + (e.k || '') + '|' + (e.y == null ? '' : e.y);
 const logLoad = k => { try { const a = JSON.parse(localStorage.getItem('pocketreads.' + k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-const LG = { throws: { get: () => THROWS, set: a => { THROWS = a; } }, runs: { get: () => RUNS, set: a => { RUNS = a; } }, snaps: { get: () => SNAPS, set: a => { SNAPS = a; } } };
+let CAMT = logLoad('camThrows'), CAMR = logLoad('camRuns'), CAMS = logLoad('camSnaps');
+const LG = { throws: { get: () => THROWS, set: a => { THROWS = a; }, cam: 'camThrows' }, runs: { get: () => RUNS, set: a => { RUNS = a; }, cam: 'camRuns' }, snaps: { get: () => SNAPS, set: a => { SNAPS = a; }, cam: 'camSnaps' },
+  camThrows: { get: () => CAMT, set: a => { CAMT = a; } }, camRuns: { get: () => CAMR, set: a => { CAMR = a; } }, camSnaps: { get: () => CAMS, set: a => { CAMS = a; } } };
 Object.keys(LG).forEach(k => { const L = LG[k]; L.seen = new Set(L.get().map(logId)); L.last = null; L.safe = false; });
+const CAM0 = () => ({ from: 0, ses: [], rec: {} }), camFix = c => { c = c && typeof c === 'object' ? c : {}; if (!Array.isArray(c.sets) || !c.sets.length) c.sets = [CAM0()]; if (!Array.isArray(c.mv)) c.mv = []; return c; };
+let CAM = camFix((() => { try { return JSON.parse(localStorage.getItem('pocketreads.cam') || 'null'); } catch (e) { return null; } })());
+const camSet = () => CAM.sets[CAM.sets.length - 1], camSave = () => { try { localStorage.setItem('pocketreads.cam', JSON.stringify(CAM)); } catch (e) {} };
+const newCses = () => ({ id: Date.now() + 1, start: Date.now(), points: 0, tds: 0, drives: 0, plays: 0, att: 0, comp: 0, yds: 0, ints: 0, sacks: 0, ryds: 0 });
+let CSES = newCses(), PTS_OFF = 0; /* this visit's camera plays; points already filed in an older set */
 let BAK0 = (() => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && k !== 'pocketreads.cliptrash' && k !== 'pocketreads.clips') o[k] = localStorage.getItem(k); } } catch (e) {} return o; })();
 /* takes plays from elsewhere (another window, the vault) into this page's list. True when something was new */
-function logTake(k, list) { const L = LG[k], a = L.get(), add = []; for (const e of a) L.seen.add(logId(e));
-  if (Array.isArray(list)) for (const e of list) { if (!e || !e.t) continue; const id = logId(e); if (L.seen.has(id)) continue; L.seen.add(id); add.push(e); }
+function logTake(k, list) { const L = LG[k], a = L.get(), add = []; let cs = null; for (const e of a) L.seen.add(logId(e));
+  if (Array.isArray(list)) for (const e of list) { if (!e || !e.t) continue; const id = logId(e); if (L.seen.has(id)) continue; if (L.cam && !e.nc) { cs = cs || new Set(LG[L.cam].get().map(logId)); if (cs.has(id)) continue; } L.seen.add(id); add.push(e); }
   if (!add.length) return false; L.set(a.concat(add).sort((x, y) => x.t - y.t)); return true; }
 function logLS(k) { const L = LG[k], a = L.get(); let n = LS_KEEP; for (;;) { try { const s = JSON.stringify(a.length > n ? a.slice(-n) : a); localStorage.setItem('pocketreads.' + k, s); L.last = s; return true; } catch (e) { if (n > 200 && L.safe) { n = 200; continue; } return false; } } }
 function logSave(k) { const L = LG[k]; try { const d = localStorage.getItem('pocketreads.' + k); if (d && d !== L.last) logTake(k, svParse(d)); } catch (e) {} const ok = logLS(k); logVault(k).then(v => { if (!v && !ok) lsWarn(); else if (v && !ok) logLS(k); }); }
@@ -13474,7 +13497,7 @@ function logVault(k) { const L = LG[k]; if (!CDB.ok) return Promise.resolve(fals
 function logBack(k, old, at) { const have = new Set(old.map(logId)), x = LG[k].get().filter(e => !have.has(logId(e)) && e.t < (at || 0)); return x.length ? old.concat(x).sort((a, b) => a.t - b.t) : old; }
 async function logBoot() { /* called once, when the vault is open */
   try { const bk = await cdbGet('bak'), B = Array.isArray(bk) ? bk : [], day = 864e5, l = B[B.length - 1]; if (BAK0 && Object.keys(BAK0).length && (!B.length || Date.now() - l.at > day)) { B.push({ at: Date.now(), v: VERSIONS[0].v, ls: BAK0 }); while (B.length > 5) B.splice(1, 1); await cdbPut('bak', B); } BAK0 = null; } catch (e) {}
-  for (const k of Object.keys(LG)) await logVault(k);
+  for (const k of ['camThrows', 'camRuns', 'camSnaps', 'throws', 'runs', 'snaps']) await logVault(k);
   try { if (navigator.storage && navigator.storage.persist && /Chrome|Safari/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); } catch (e) {} /* asks the browser not to clear the saves by itself */
   if (PB.open && PB.menu === 'stats') renderPlaybook(); }
 async function bakList() { return ((await cdbGet('bak')) || []).map((b, i) => [i, new Date(b.at).toLocaleString(), b.v, Object.keys(b.ls).length + ' things']); }
@@ -13488,7 +13511,92 @@ addEventListener('storage', e => { try { if (e.storageArea !== localStorage || !
   if (LG[k]) { logTake(k, svParse(e.newValue)); return; }
   if (k === 'sessions') { const a = svParse(e.newValue); if (Array.isArray(a)) sessions = a.filter(x => x && x.id !== SESSION.id).concat(sessions.filter(x => x.id === SESSION.id)); return; }
   if (k === 'records') { const o = svParse(e.newValue); if (o) REC = o; return; }
-  } catch (er) {} });
+  if (k === 'cam') { const id = CSES.id; CAM = camFix(svParse(e.newValue)); if (!CAM.sets.some(s => s.ses.some(x => x.id === id)) && CSES.plays) camSet().ses.push(Object.assign({}, CSES)); ['throws', 'runs', 'snaps'].forEach(n => { const s = new Set(LG[LG[n].cam].get().map(logId)); if (s.size) LG[n].set(LG[n].get().filter(x => x.nc || !s.has(logId(x)))); }); } } catch (er) {} });
+
+/* ----- which set ----- */
+const camOn = () => { try { const B = window.BODY, v = B && B.vid; return !!(B && !B.couch && B.cfg && B.cfg.throws && (B.testHold || (v && v.srcObject && v.srcObject.active))); } catch (e) { return false; } };
+const camArm = () => { try { return !!(window.BODY && BODY.TH && BODY.TH.pend); } catch (e) { return false; } }; /* the ball leaving now was thrown by the arm reader */
+const viewSet = () => { try { if (PB.open && PB.ctx === 'menu' && PB.menu === 'stats') return STATSET.view; } catch (e) {} return camOn() ? 'cam' : 'normal'; };
+const inSet = a => { const f = camSet().from; return f ? a.filter(e => e.t >= f) : a; };
+const thrV = () => viewSet() === 'cam' ? inSet(CAMT) : THROWS, runV = () => viewSet() === 'cam' ? inSet(CAMR) : RUNS, snpV = () => viewSet() === 'cam' ? inSet(CAMS) : SNAPS, recV = () => viewSet() === 'cam' ? camSet().rec : REC;
+const both = (() => { const M = {}; return (k, a, b) => { if (!b.length) return a; const l = x => x.length + ':' + ((x[x.length - 1] || {}).t || 0) + ':' + ((x[0] || {}).t || 0), key = l(a) + '|' + l(b), m = M[k]; if (m && m.key === key && m.a === a && m.b === b) return m.r; const r = a.concat(b).sort((x, y) => x.t - y.t); M[k] = { key, a, b, r }; return r; }; })();
+function allThrows() { return both('t', THROWS, CAMT); }
+function allRuns() { return both('r', RUNS, CAMR); }
+function allSnaps() { return both('s', SNAPS, CAMS); }
+const SES_K = ['points', 'tds', 'drives', 'plays', 'att', 'comp', 'yds', 'ryds', 'ints', 'sacks'];
+function sesRoll(list, cur) { const by = {}; list.filter(x => x && x.id !== cur.id && x.plays > 0).forEach(x => { const k = dayKey(x.start), d = by[k] || (by[k] = { id: 'day-' + k, start: x.start }); SES_K.forEach(f => d[f] = (d[f] || 0) + (x[f] || 0)); d.start = Math.min(d.start, x.start); }); const out = Object.values(by).sort((a, b) => a.start - b.start).slice(-365); if (cur.plays) out.push(Object.assign({}, cur)); return out; }
+function camSesSave() { const s = camSet(); s.ses = sesRoll(s.ses, CSES); camSave(); }
+
+/* ----- moving old camera throws ----- */
+const MD_DRIVE = ['drive', '2min', 'game', 'season'], MD_PTS = ['drive', '2min'], isC = e => e.k === 'catch' || e.k === 'td';
+const recName = e => ({ play: (PLAYS.find(p => p.id === e.p) || {}).name || e.p, cov: e.c && COVERAGES[e.c] ? COVERAGES[e.c].name : '', date: e.t });
+function recFrom(T, R) { /* the bests these plays hold */ const o = {}, best = (k, v, e) => { if (v > 0 && (!o[k] || v > o[k].v)) o[k] = Object.assign({ v }, recName(e)); };
+  T.forEach(e => { if (e.m === 'training' || !isC(e)) return; best('longComp', e.y, e); best('deep', e.a || 0, e); best('yac', e.y - (e.a || 0), e); if (e.k === 'td') best('longTD', e.y, e); }); R.forEach(e => { if (!e.fum) best('scramble', e.y, e); }); return o; }
+const recBest = (a, b) => { const o = Object.assign({}, a); Object.keys(b).forEach(k => { const x = o[k], y = b[k]; if (!y) return; o[k] = k === 'perfect' || k === 'escapes' ? { v: ((x && x.v) || 0) + y.v } : x && x.v >= y.v ? x : y; }); return o; };
+const REC_SUM = (T, S0) => ({ perfect: T.filter(e => isC(e) && e.g === 'perfect' && e.m !== 'training').length, escapes: S0.reduce((n, e) => n + (e.e || 0), 0) });
+function camSplit(o, ids, at) { /* o: { key: text } as saved, ids: { throws, runs, snaps: Set of logId }. Gives back only the texts that change, or null */
+  const P = 'pocketreads.', G = k => svParse(o[P + k]), out = {}, go = {}, stay = {}; let n = 0;
+  ['throws', 'runs', 'snaps'].forEach(k => { const a = G(k) || []; go[k] = []; stay[k] = []; a.forEach(e => { if (ids[k] && ids[k].has(logId(e))) { e = Object.assign({}, e, { cam: 1 }); delete e.nc; go[k].push(e); } else stay[k].push(e); }); n += go[k].length; });
+  if (!n) return null; const C = camFix(G('cam')), si = t => { let i = 0; C.sets.forEach((s, j) => { if (s.from <= t) i = j; }); return i; };
+  ['throws', 'runs', 'snaps'].forEach(k => { if (!go[k].length) return; const ck = LG[k].cam, have = G(ck) || [], hs = new Set(have.map(logId)); out[P + k] = JSON.stringify(stay[k]); out[P + ck] = JSON.stringify(have.concat(go[k].filter(e => !hs.has(logId(e)))).sort((a, b) => a.t - b.t)); });
+  // the day totals: what these plays added comes out of that day's row and goes to the camera's
+  const D = {}, row = e => { const k = si(e.t) + '/' + dayKey(e.t); return D[k] || (D[k] = Object.assign({ i: si(e.t), day: dayKey(e.t), start: e.t }, Object.fromEntries(SES_K.map(f => [f, 0])))); };
+  go.throws.forEach(e => { if (!MD_DRIVE.includes(e.m)) return; const d = row(e); d.plays++; d.att++; if (isC(e)) { d.comp++; d.yds += e.y || 0; } if (e.k === 'int') d.ints++; if (e.k === 'td') { d.tds++; if (MD_PTS.includes(e.m)) d.points += 7; } });
+  go.runs.forEach(e => { if (!MD_DRIVE.includes(e.m)) return; const d = row(e); d.plays++; if (!e.fum) d.ryds += e.y || 0; if (e.td) { d.tds++; if (MD_PTS.includes(e.m)) d.points += 7; } });
+  go.snaps.forEach(e => { if (e.k !== 'sack' || !MD_DRIVE.includes(e.m)) return; const d = row(e); d.plays++; d.sacks++; });
+  const ses = (G('sessions') || []).map(x => Object.assign({}, x)), rows = [];
+  Object.values(D).forEach(d => { const M = Object.assign({}, d); SES_K.forEach(f => { let left = d[f]; const cand = ses.filter(x => dayKey(x.start) === d.day).concat(ses.filter(x => x.start < d.start && d.start - x.start < 864e5 && dayKey(x.start) !== d.day)); if (f === 'ryds') { if (cand[0]) cand[0][f] = (cand[0][f] || 0) - left; else M[f] = 0; return; } cand.forEach(x => { const u = Math.min(left, x[f] || 0); x[f] = (x[f] || 0) - u; left -= u; }); M[f] = d[f] - left; }); rows.push(M); /* never below zero, and only what was really there moves */
+    const s = C.sets[d.i], id = 'day-' + d.day; let x = s.ses.find(q => q.id === id); if (!x) { x = { id, start: d.start }; s.ses.push(x); } SES_K.forEach(f => { x[f] = (x[f] || 0) + M[f]; }); });
+  if (o[P + 'sessions'] != null) out[P + 'sessions'] = JSON.stringify(ses);
+  // records: a best set by one of these plays goes back to the best of the plays that stay
+  const R = G('records') || {}, rec0 = {}, T0 = go.throws.concat(go.runs), hit = r => r && r.date && T0.some(e => Math.abs(e.t - r.date) < 1500), F = recFrom(stay.throws, stay.runs), sm = REC_SUM(go.throws, go.snaps);
+  REC_DEFS.forEach(([k]) => { if (k === 'perfect' || k === 'escapes' || !hit(R[k])) return; rec0[k] = R[k]; if (F[k]) R[k] = F[k]; else delete R[k]; });
+  ['perfect', 'escapes'].forEach(k => { if (!R[k]) { sm[k] = 0; return; } sm[k] = Math.min(sm[k], R[k].v); R[k] = { v: R[k].v - sm[k] }; if (!R[k].v) delete R[k]; });
+  out[P + 'records'] = JSON.stringify(R);
+  C.sets.forEach((s, i) => { const f = e => si(e.t) === i, T = go.throws.filter(f), U = go.runs.filter(f), N = go.snaps.filter(f); if (!T.length && !U.length && !N.length) return; const q = REC_SUM(T, N), add = recFrom(T, U); if (q.perfect) add.perfect = { v: q.perfect }; if (q.escapes) add.escapes = { v: q.escapes }; s.rec = recBest(s.rec, add); });
+  C.mv.push({ at: at || Date.now(), ids: { throws: go.throws.map(logId), runs: go.runs.map(logId), snaps: go.snaps.map(logId) }, rows, rec0, sum: sm });
+  out[P + 'cam'] = JSON.stringify(C); return out; }
+const camIds = list => { const o = { throws: new Set(), runs: new Set(), snaps: new Set() }; list.forEach(m => Object.keys(o).forEach(k => (m.ids[k] || []).forEach(x => o[k].add(x)))); return o; };
+function setsFrom(W) { /* the changed texts become what this page holds, then everything is saved */ const P = 'pocketreads.', g = k => svParse(W[P + k]);
+  Object.keys(LG).forEach(k => { if (W[P + k] != null) LG[k].set(g(k)); }); if (W[P + 'records'] != null) REC = g('records'); if (W[P + 'cam'] != null) CAM = camFix(g('cam'));
+  if (W[P + 'sessions'] != null) { const off0 = SESSION.points; sessions = g('sessions'); const r = sessions.find(x => x.id === SESSION.id); if (r) { SES_K.forEach(f => { SESSION[f] = r[f] || 0; }); PTS_OFF += off0 - SESSION.points; } }
+  S.mb = null; try { saveRec(); camSave(); saveSession(); } catch (e) {} Object.keys(LG).forEach(logSave); }
+const setsNow = () => { try { flushLater(true); saveSession(); saveRec(); camSesSave(); } catch (e) {} const P = 'pocketreads.', o = { [P + 'sessions']: JSON.stringify(sessions), [P + 'records']: JSON.stringify(REC), [P + 'cam']: JSON.stringify(CAM) }; Object.keys(LG).forEach(k => { o[P + k] = JSON.stringify(LG[k].get()); }); return o; };
+function camFind() { /* old plays that were thrown with the camera. sure: matched to the arm reader's own log. maybe: visits from before that log starts (it keeps the newest 200) */
+  const R = { ids: { throws: new Set(), runs: new Set(), snaps: new Set() }, n: 0, comp: 0, runs: 0, sacks: 0, maybe: [] }; let L = []; try { L = (JSON.parse(localStorage.getItem('pocketreads.body') || '{}').thLog || []).map(x => x.d).filter(Boolean).sort((a, b) => a - b); } catch (e) {} if (!L.length) return R;
+  const near = t => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m] < t - 700) a = m + 1; else b = m; } return a < L.length && L[a] <= t + 60; }, isCam = new Set();
+  THROWS.forEach(e => { if (!e.nc && near(e.t)) { isCam.add(e); R.ids.throws.add(logId(e)); R.n++; if (isC(e)) R.comp++; } });
+  const all = THROWS.map(e => [e.t, isCam.has(e)]), cams = CAMT.map(e => [e.t, true]), seq = all.concat(cams).sort((a, b) => a[0] - b[0]);
+  const mid = t => { let i = 0, j = seq.length; while (i < j) { const m = (i + j) >> 1; if (seq[m][0] <= t) i = m + 1; else j = m; } const a = seq[i - 1], b = seq[i]; const ka = a && t - a[0] < 6e5, kb = b && b[0] - t < 6e5; return (ka || kb) && (!ka || a[1]) && (!kb || b[1]); }; /* a sack or a run counts as camera when the throws around it (10 minutes) all were */
+  SNAPS.forEach(e => { if (e.nc) return; if (e.k === 'sack' ? mid(e.t) : near(e.t)) { R.ids.snaps.add(logId(e)); if (e.k === 'sack') R.sacks++; } }); RUNS.forEach(e => { if (!e.nc && mid(e.t)) { R.ids.runs.add(logId(e)); R.runs++; const s = SNAPS.find(q => Math.abs(q.t - e.t) < 60); if (s) R.ids.snaps.add(logId(s)); } });
+  if (L.length >= 200) { const t1 = L[0] - 700, t0 = CAM_FIRST; let g = null; THROWS.forEach(e => { if (e.nc || e.t < t0 || e.t >= t1) return; if (!g || e.t - g.t1 > 18e5) { g = { t0: e.t, t1: e.t, n: 0, comp: 0, throws: [] }; R.maybe.push(g); } g.t1 = e.t; g.n++; if (isC(e)) g.comp++; g.throws.push(logId(e)); }); }
+  return R; }
+const CAM_FIRST = Date.UTC(2026, 11, 22, 0, 28); /* no arm throw is older than the first copy with the camera (his own site) */
+function camMove(F, groups) { const ids = { throws: new Set(F.ids.throws), runs: new Set(F.ids.runs), snaps: new Set(F.ids.snaps) }; (groups || []).forEach(g => { g.throws.forEach(x => ids.throws.add(x)); [['snaps', SNAPS], ['runs', RUNS]].forEach(([k, a]) => a.forEach(e => { if (!e.nc && e.t >= g.t0 - 100 && e.t <= g.t1 + 100) ids[k].add(logId(e)); })); });
+  const W = camSplit(setsNow(), ids); if (!W) return 0; setsFrom(W); return CAM.mv[CAM.mv.length - 1].ids.throws.length; }
+function camBack() { /* undo the last move: every play, day total and record goes back */ const M = CAM.mv[CAM.mv.length - 1]; if (!M) return 0; setsNow(); const ids = camIds([M]), T = []; let U = [], N = [];
+  ['throws', 'runs', 'snaps'].forEach(k => { const c = LG[LG[k].cam], b = c.get().filter(e => ids[k].has(logId(e))).map(e => { e = Object.assign({}, e, { nc: 1 }); delete e.cam; return e; }), hs = new Set(b.map(logId)); if (k === 'throws') T.push(...b); else if (k === 'runs') U = b; else N = b; c.set(c.get().filter(e => !ids[k].has(logId(e)))); LG[k].set(LG[k].get().filter(e => !hs.has(logId(e))).concat(b).sort((x, y) => x.t - y.t)); });
+  M.rows.forEach(d => { let x = d.day === dayKey(SESSION.start) && SESSION.plays ? SESSION : sessions.find(q => q.id !== SESSION.id && dayKey(q.start) === d.day); if (!x) { x = { id: 'day-' + d.day, start: d.start }; sessions.push(x); } SES_K.forEach(f => { x[f] = (x[f] || 0) + d[f]; }); if (x === SESSION) PTS_OFF -= d.points;
+    const s = CAM.sets[Math.min(d.i, CAM.sets.length - 1)]; let c = s.ses.filter(q => dayKey(q.start) === d.day); SES_K.forEach(f => { let left = d[f]; if (f === 'ryds') { if (c[0]) c[0][f] = (c[0][f] || 0) - left; return; } c.forEach(q => { const u = Math.min(left, q[f] || 0); q[f] = (q[f] || 0) - u; left -= u; }); }); });
+  REC = recBest(REC, M.rec0); ['perfect', 'escapes'].forEach(k => { if (M.sum[k]) REC[k] = { v: ((REC[k] && REC[k].v) || 0) + M.sum[k] }; });
+  CAM.sets.forEach((s, i) => { const f = e => e.t >= s.from && (!CAM.sets[i + 1] || e.t < CAM.sets[i + 1].from), n = recFrom(CAMT.filter(f), CAMR.filter(f)), q = REC_SUM(T.filter(f), N.filter(f)); ['perfect', 'escapes'].forEach(k => { const v = ((s.rec[k] && s.rec[k].v) || 0) - q[k]; if (v > 0) n[k] = { v }; }); s.rec = n; });
+  CAM.mv.pop(); S.mb = null; saveRec(); camSave(); saveSession(); Object.keys(LG).forEach(logSave); return T.length; }
+/* ----- the switch on the Stats page, and what any other Stats page can call ----- */
+const STATSET = { view: 'normal', pick(k) { STATSET.view = k === 'cam' ? 'cam' : 'normal'; SP.ai = null; renderPlaybook(); }, count: k => k === 'cam' ? inSet(CAMT).length : THROWS.length, has: () => !!window.BODY || CAMT.length > 0 || CAM.sets.length > 1,
+  reset(k) { if (k !== 'cam') return; camSesSave(); PTS_OFF += CSES.points; CSES = newCses(); CAM.sets.push({ from: Date.now(), ses: [], rec: {} }); S.mb = null; camSave(); },
+  canUndoReset: () => CAM.sets.length > 1, undoReset() { if (CAM.sets.length < 2) return; const b = CAM.sets.pop(), a = camSet(); a.ses = a.ses.concat(b.ses.filter(x => x.id !== CSES.id)); a.rec = recBest(a.rec, b.rec); S.mb = null; camSesSave(); },
+  cleanCount: () => { const F = camFind(); return F.n + F.maybe.reduce((n, g) => n + g.n, 0); }, canPutBack: () => CAM.mv.length > 0, putBack() { const n = camBack(); toast(n.toLocaleString() + ' throws are back with your normal stats.'); renderPlaybook(); }, clean() { camAsk(); } };
+function camAsk() { const F = camFind(), W = (n, w) => n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's'), when = g => new Date(g.t0).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' to ' + new Date(g.t1).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); if (!F.n && !F.maybe.length) { toast('No old camera throws left in your normal stats.'); return; }
+  const picks = [], txt = F.n ? 'Your camera\'s own record shows ' + W(F.n, 'throw') + ' in your normal stats that you threw with your arm (' + F.comp + ' complete)' + (F.sacks || F.runs ? ', plus ' + [F.sacks ? W(F.sacks, 'sack') : '', F.runs ? W(F.runs, 'run') : ''].filter(Boolean).join(' and ') + ' in between' : '') + '. They move to the 360 mode page. Game scores and season results stay the same. A backup file downloads first, and you can put them back any time.' : 'Your camera\'s own record only goes back 200 throws. These visits are older, so tick the ones where you threw with your arm. A backup file downloads first, and you can put them back any time.';
+  rcConfirm('Move old camera throws?', txt, 'Move them', async () => { const G = F.maybe.filter((g, i) => picks[i].checked); if (!F.n && !G.length) { toast('Nothing was ticked, so nothing moved.'); return; } await svSave(); const n = camMove(F, G); toast('Moved ' + W(n, 'throw') + ' to 360 mode.'); renderPlaybook(); });
+  if (F.maybe.length) { const box = document.createElement('div'); box.style.cssText = 'margin-top:12px;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:8px;color:var(--ink)'; if (F.n) { const h = document.createElement('div'); h.textContent = 'The record only goes back 200 throws. Tick any of these older visits where you were using the camera:'; box.append(h); }
+    F.maybe.forEach(g => { const l = document.createElement('label'); l.style.cssText = 'display:flex;gap:10px;align-items:flex-start;cursor:pointer'; const c = document.createElement('input'); c.type = 'checkbox'; picks.push(c); const s = document.createElement('span'); s.textContent = when(g) + ': ' + W(g.n, 'throw') + ', ' + Math.round(g.comp / g.n * 100) + '% complete'; l.append(c, s); box.append(l); }); $('#ldP').append(box); }
+  $('#ldStay').firstChild.textContent = 'Cancel '; const st = $('#ldStay').onclick; $('#ldStay').onclick = () => { st(); $('#ldStay').firstChild.textContent = 'Keep playing '; }; }
+function setBarHTML() { if (!STATSET.has()) return ''; const c = STATSET.view === 'cam', b = (k, l) => '<button type="button" data-set="' + k + '" class="' + (STATSET.view === k ? 'on' : '') + '">' + l + '</button>', B = (id, l) => '<button type="button" class="btn" id="' + id + '">' + l + '</button>'; let n = 0; try { n = STATSET.cleanCount(); } catch (e) {}
+  return '<div class="ms-ctl stset"><span class="seg">' + b('normal', 'Normal') + b('cam', '360 mode') + '</span><span style="color:var(--muted);font-size:13px">' + (c ? 'Thrown with your arm.' : 'Thrown with the mouse and keys.') + '</span>' + (n ? B('stClean', 'Move old camera throws') : '') + (c ? B('stFresh', 'Start fresh') + (STATSET.canUndoReset() ? B('stUnfresh', 'Undo start fresh') : '') + (STATSET.canPutBack() ? B('stBack', 'Put moved throws back') : '') : '') + '</div>'; }
+function setBarBind(C) { C.querySelectorAll('[data-set]').forEach(b => b.onclick = () => STATSET.pick(b.dataset.set)); const on = (id, f) => { const e = C.querySelector('#' + id); if (e) e.onclick = f; }; on('stClean', () => camAsk());
+  on('stFresh', () => rcConfirm('Start 360 mode fresh?', 'This page goes back to zero and counts from now. Your ' + STATSET.count('cam').toLocaleString() + ' camera throws so far stay saved, and you can undo it. Your normal stats don\'t change.', 'Start fresh', () => { STATSET.reset('cam'); toast('360 mode starts from zero.'); renderPlaybook(); }));
+  on('stUnfresh', () => { STATSET.undoReset(); toast('Your earlier camera throws are back on this page.'); renderPlaybook(); }); on('stBack', () => rcConfirm('Put the moved throws back?', 'The camera throws you moved last go back to your normal stats.', 'Put them back', () => STATSET.putBack())); }
 
 /* Coach's read on a play: plain-language patterns from your own throws and sacks */
 function playInsights(id, A) {
@@ -13510,24 +13618,25 @@ function playInsights(id, A) {
     const tt = {}; all.forEach(e => { if (e.tt) (tt[e.tt] = tt[e.tt] || []).push(e); }); const tr = Object.entries(tt).filter(([, E]) => E.length >= 3).map(([k, E]) => ({ k, r: E.filter(comp).length / E.length, n: E.length })).sort((a, b) => b.r - a.r);
     if (tr.length >= 2 && tr[0].r - tr[tr.length - 1].r >= 0.3) out.push(['good', 'Your ' + tr[0].k + ' throws work best here (' + Math.round(tr[0].r * 100) + '% vs ' + Math.round(tr[tr.length - 1].r * 100) + '% ' + tr[tr.length - 1].k + ').']);
   }
-  const SN = SNAPS.filter(e => e.p === id), SK = SN.filter(e => e.k === 'sack');
+  const SN = snpV().filter(e => e.p === id), SK = SN.filter(e => e.k === 'sack');
   if (SN.length >= 3 && SK.length >= 2) { const sides = {}; SK.forEach(e => { if (e.ls) sides[e.ls] = (sides[e.ls] || 0) + 1; }); const sd = Object.keys(sides).sort((a, b) => sides[b] - sides[a])[0], st = SK.filter(e => e.st != null), avg = st.length ? st.reduce((t, e) => t + e.st, 0) / st.length : null;
     out.splice(1, 0, ['fix', 'Sacked ' + SK.length + ' of ' + SN.length + ' snaps' + (avg ? ', after ~' + avg.toFixed(1) + 's' : '') + (sd && sides[sd] >= 2 ? ': ' + sides[sd] + ' came while you were locked on the ' + sd + (sd === 'middle' ? '' : ' side') + '. If it\'s not there by ~2.5s, come off it or check it down.' : '. Get to your checkdown sooner.')]); }
   else if (SN.length >= 6 && !SK.length) out.push(['good', 'Clean pocket: ' + SN.length + ' snaps, no sacks. You get it out on time.']);
   return out.slice(0, 6);
 }
-function sackLine(id) { const A = SNAPS.filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode)), sk = A.filter(e => e.k === 'sack').length; return { snaps: A.length, sk, rate: A.length ? sk / A.length : null }; }
+function sackLine(id) { const A = snpV().filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode)), sk = A.filter(e => e.k === 'sack').length; return { snaps: A.length, sk, rate: A.length ? sk / A.length : null }; }
 function logThrow(r) {
   const k = r.kind, qbRun = k === 'run' || (k === 'td' && S.qbRun);
   if (qbRun || !['catch', 'td', 'inc', 'int', 'ground'].includes(k) || !S.releaseT || isOpen()) return;
   const sp = S.airPt || { x: 0, z: S.los }, p = curPlay();
-  THROWS.push({ sn: S.game && S.game.season || undefined, t: Date.now(), m: S.mode === 'drive' ? (S.tm ? (S.tm.game ? (S.tm.season ? 'season' : 'game') : '2min') : 'drive') : S.mode, k, y: r.yds | 0, a: r.air == null ? null : Math.round(r.air), x: +sp.x.toFixed(1), d: +(sp.z - S.los).toFixed(1),
+  const LT = S.cam ? CAMT : THROWS; /* (v530) */
+  LT.push({ cam: S.cam ? 1 : undefined, sn: S.game && S.game.season || undefined, t: Date.now(), m: S.mode === 'drive' ? (S.tm ? (S.tm.game ? (S.tm.season ? 'season' : 'game') : '2min') : 'drive') : S.mode, k, y: r.yds | 0, a: r.air == null ? null : Math.round(r.air), x: +sp.x.toFixed(1), d: +(sp.z - S.los).toFixed(1),
     p: p.id, c: S.mode === 'training' ? null : S.covId, r: r.target ? r.target.role : null, g: r.grade ? r.grade.cls : null, tt: r.type || null, w: WX.kind, f: WX.field, q: settings.qb, dn: S.down, ds: Math.round(S.marker - S.los), l: Math.round(S.los), qx: S.relInfo ? +S.relInfo.x.toFixed(1) : 0, qd: S.relInfo ? +(S.relInfo.z - S.los).toFixed(1) : -7, dv: S.mode === 'drive' ? drive.drive : null, sx: S.snapAt ? S.snapAt.x : null, sz: S.snapAt ? S.snapAt.z : null, scr: !!S.scramble, rt: S.releaseT ? +S.releaseT.toFixed(2) : null, yac: r.air != null && (k === 'catch' || k === 'td') ? Math.max(0, (r.yds | 0) - r.air) : null, to: r.target && S.openAt && S.openAt[r.target.role] != null ? S.openAt[r.target.role] : null, op: S.openBest ? S.openBest.role : null, oo: S.openBest ? S.openBest.o : null, ox: S.openBest ? S.openBest.x : null, oz: S.openBest ? S.openBest.z : null, gl: r.grade ? r.grade.grade : null, ex: (k === 'catch' || k === 'td') && S.carrier ? +S.carrier.x.toFixed(1) : null, ez: (k === 'catch' || k === 'td') && r.endZ != null ? +r.endZ.toFixed(1) : null, why: k === 'inc' ? String(r.why || '').slice(0, 40) : undefined, gg: r.grade ? r.grade.grade : null, ld: r.grade && r.grade.lead != null ? +r.grade.lead.toFixed(2) : undefined, ht: r.grade && r.grade.hgt != null ? +r.grade.hgt.toFixed(2) : undefined, rt: S.releaseT ? +S.releaseT.toFixed(2) : null });
-  { const T = S.tm; if (T && (!T.game || ((T.q === 2 || T.q >= 4) && T.clock <= 120))) THROWS[THROWS.length - 1].tw = 1; } // the 2-minute drill, or the last two minutes of a half in a game
-  if (r.setup) THROWS[THROWS.length - 1].su = r.setup.ok ? (r.setup.how === 'pump' ? 2 : 1) : 0;
-  if (S.plan && S.plan.top && r.target) THROWS[THROWS.length - 1].rr = r.target.role === S.plan.top.role ? 1 : 0; /* (Prompt 72) threw to the read computePlan picked */
-  S.lastThrow = THROWS[THROWS.length - 1];
-  saveLater('throws', saveThrows);
+  { const T = S.tm; if (T && (!T.game || ((T.q === 2 || T.q >= 4) && T.clock <= 120))) LT[LT.length - 1].tw = 1; } // the 2-minute drill, or the last two minutes of a half in a game
+  if (r.setup) LT[LT.length - 1].su = r.setup.ok ? (r.setup.how === 'pump' ? 2 : 1) : 0;
+  if (S.plan && S.plan.top && r.target) LT[LT.length - 1].rr = r.target.role === S.plan.top.role ? 1 : 0; /* (Prompt 72) threw to the read computePlan picked */
+  S.lastThrow = LT[LT.length - 1];
+  if (S.cam) saveLater('camThrows', () => logSave('camThrows')); else saveLater('throws', saveThrows);
 }
 const offSpot = t => t.sx != null && (!!t.scr || Math.abs(t.qx - t.sx) > 3 || (t.l + (t.qd ?? -7)) > t.sz + 1); // a drop-back is not a scramble: lateral movement, climbing the pocket or a flushed QB is
 const ttLabel = k => (CONFIG.throwTypes[k] || {}).label || (k ? k[0].toUpperCase() + k.slice(1) : '—');
@@ -13535,7 +13644,7 @@ const SP = { range: 7, mode: 'all', res: 'all', tt: 'all', view: 'dots', q: '', 
 const comp = e => e.k === 'catch' || e.k === 'td';
 const sideOf = e => -e.x < -6 ? 'left' : -e.x > 6 ? 'right' : 'middle', depthOf = e => e.d < 0 ? 'behind' : e.d < 10 ? 'short' : e.d < 20 ? 'intermediate' : 'deep';
 const moved = e => comp(e) && (e.k === 'td' || e.y >= (e.ds || 99)), ORD = ['', '1st', '2nd', '3rd', '4th'];
-function spBase() { const now = Date.now(); return THROWS.filter(e => (!SP.range || now - e.t <= SP.range * 864e5) && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down) && (SP.tt === 'all' || e.tt === SP.tt)); }
+function spBase() { const now = Date.now(); return thrV().filter(e => (!SP.range || now - e.t <= SP.range * 864e5) && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down) && (SP.tt === 'all' || e.tt === SP.tt)); }
 function spFilterRes(L) { return SP.res === 'all' ? L : L.filter(e => SP.res === 'comp' ? comp(e) : SP.res === 'inc' ? (e.k === 'inc' || e.k === 'ground') : e.k === SP.res); }
 function passLine(L) {
   const att = L.length, c = L.filter(comp).length, yds = L.reduce((s, e) => s + (comp(e) ? e.y : 0), 0), td = L.filter(e => e.k === 'td').length, int = L.filter(e => e.k === 'int').length;
@@ -13587,18 +13696,18 @@ function masterStatsHTML() {
     '<div class="ms-top"><div class="ms-chart">' + passChartSVG(L, hi) + '<div class="ms-leg"><span><i class="lg-c"></i>Complete</span><span><i class="lg-i"></i>Incomplete</span><span><i class="lg-x">✕</i>Interception</span><span><i class="lg-t"></i>Touchdown</span></div></div>' +
     '<div class="ms-side"><div class="ms-tiles">' + tile(P.c + '/' + P.att, 'Comp/Att') + tile(P.att ? Math.round(P.pct * 100) + '%' : '—', 'Comp %') + tile(P.yds, 'Yards') + tile(P.td + '/' + P.int, 'TD/INT') + tile(P.att ? P.air.toFixed(1) : '—', 'Avg air yd') + tile(P.att ? P.rate.toFixed(1) : '—', 'Passer rating') + '</div>' +
     (SP.ai ? '<div class="ms-ai"><b>' + esc(SP.ai.title) + '</b>' + (SP.ai.note ? '<p>' + esc(SP.ai.note) + '</p>' : '') + (Q.length ? '<div class="tablewrap"><table class="hist"><thead><tr><th>Date</th><th>Play</th><th>Throw</th><th>Result</th><th>Yds</th><th>Air</th></tr></thead><tbody>' + qRows + '</tbody></table></div>' : '<p>No throws match that yet.</p>') + '<button class="btn" type="button" id="msClear">Back to the full chart</button></div>'
-      : (THROWS.length ? '' : '<p class="ms-empty">Every pass you throw from now on lands here: drives, practice, challenges and the 2-Minute Drill. Go throw a few.</p>') +
+      : (thrV().length ? '' : '<p class="ms-empty">' + (viewSet() === 'cam' ? 'Every pass you throw with your arm from now on lands here. Turn the camera on and throw a few.' : 'Every pass you throw from now on lands here: drives, practice, challenges and the 2-Minute Drill. Go throw a few.') + '</p>') +
         '<h4>Placement</h4><div class="ms-place"><span class="grade perfect">Perfect ' + gp('perfect') + '</span><span class="grade good">Good ' + gp('good') + '</span><span class="grade bad">Off ' + gp('bad') + '</span></div>' +
         (longest.length ? '<h4>Longest completions</h4><ol class="ms-long">' + longest.map(e => '<li><b>' + e.y + ' yd</b> ' + pl(e.p) + (e.k === 'td' ? ' · TD' : '') + '<span>' + md(e.t) + '</span></li>').join('') + '</ol>' : '')) +
     '</div></div></div>' +
     (!SP.ai && base.length ? '<div class="pcard" style="cursor:default;padding:12px"><h4 style="margin:0 0 6px">vs coverage</h4><table class="hist"><thead><tr><th>Defense</th><th>C/A</th><th>%</th><th>Y/A</th></tr></thead><tbody>' + covRows + '</tbody></table></div>' +
       '<div class="pcard" style="cursor:default;padding:12px;grid-column:span 2"><h4 style="margin:0 0 6px">By down</h4>' + byDownTable(base) + '</div>' + situCardHTML(base) +
       '<div class="pcard" style="cursor:default;padding:12px"><h4 style="margin:0 0 6px">By play type</h4><table class="hist"><thead><tr><th>Type</th><th>C/A</th><th>%</th><th>TD/INT</th></tr></thead><tbody>' + typeRows + '</tbody></table></div>' +
-      (ttRows ? '<div class="pcard" style="cursor:default;padding:12px;grid-column:span 2"><h4 style="margin:0 0 6px">By throw</h4><table class="hist"><thead><tr><th>Throw</th><th>C/A</th><th>%</th><th>Y/A</th><th>Avg air</th><th>TD/INT</th></tr></thead><tbody>' + ttRows + '</tbody></table></div>' : '') : '') + (SP.ai ? '' : rushCardHTML() + setupCardHTML() + seasonStatsCardHTML());
+      (ttRows ? '<div class="pcard" style="cursor:default;padding:12px;grid-column:span 2"><h4 style="margin:0 0 6px">By throw</h4><table class="hist"><thead><tr><th>Throw</th><th>C/A</th><th>%</th><th>Y/A</th><th>Avg air</th><th>TD/INT</th></tr></thead><tbody>' + ttRows + '</tbody></table></div>' : '') : '') + (SP.ai ? '' : rushCardHTML() + setupCardHTML() + (viewSet() === 'cam' ? '' : seasonStatsCardHTML()));
 }
 function rushAgg() { // everything about running the ball, from the rushing log
-  const R = RUNS.filter(r => !r.rb), B = RUNS.filter(r => r.rb), n = R.length, sum = (a, f) => a.reduce((x, r) => x + f(r), 0), scr = R.filter(r => r.scr), des = R.filter(r => !r.scr);
-  const snaps = SNAPS.filter(x => x.t >= RUN_T0), thr = THROWS.filter(t => t.t >= RUN_T0 && t.sx != null), out = thr.filter(offSpot), outC = out.filter(t => t.k === 'catch' || t.k === 'td').length;
+  const R = runV().filter(r => !r.rb), B = runV().filter(r => r.rb), n = R.length, sum = (a, f) => a.reduce((x, r) => x + f(r), 0), scr = R.filter(r => r.scr), des = R.filter(r => !r.scr);
+  const snaps = snpV().filter(x => x.t >= RUN_T0), thr = thrV().filter(t => t.t >= RUN_T0 && t.sx != null), out = thr.filter(offSpot), outC = out.filter(t => t.k === 'catch' || t.k === 'td').length;
   const mv = {}; R.forEach(r => (r.mv || []).forEach(([k, ok]) => { const m = mv[k] = mv[k] || { n: 0, ok: 0 }; m.n++; m.ok += ok; }));
   const by = (key, name) => { const g = {}; scr.forEach(r => { const k = key(r); if (k == null) return; const o = g[k] = g[k] || { n: 0, y: 0 }; o.n++; o.y += r.y; }); return Object.keys(g).map(k => ({ k, name: name ? name(k) : k, n: g[k].n, avg: g[k].y / g[k].n })).sort((a, b) => b.avg - a.avg); };
   return { rb: { n: B.length, yds: sum(B, r => r.y), long: B.length ? Math.max.apply(null, B.map(r => r.y)) : 0, td: sum(B, r => r.td), fum: sum(B, r => r.fum) }, n, yds: sum(R, r => r.y), long: n ? Math.max.apply(null, R.map(r => r.y)) : 0, td: sum(R, r => r.td), fum: sum(R, r => r.fum), scrN: scr.length, scrY: sum(scr, r => r.y), desN: des.length, desY: sum(des, r => r.y),
@@ -13606,7 +13715,7 @@ function rushAgg() { // everything about running the ball, from the rushing log
     plays: by(r => r.p, k => (PLAYS.find(q => q.id === k) || {}).name || k).filter(x => x.n >= 2).slice(0, 4), col: by(r => r.col, k => ({ L: 'Left side gave way', R: 'Right side gave way', M: 'Up the middle', none: 'Nobody free yet' })[k] || k), dir: by(r => r.dir, k => ({ L: 'Out to the left', R: 'Out to the right', M: 'Up the middle' })[k] || k) };
 }
 function setupCardHTML() { /* complementary plays: how often the setup paid off */
-  let n = 0, ok = 0, rt = 0, pm = 0, rn = 0; THROWS.forEach(e => { if (e.su == null) return; n++; if (e.su) { ok++; e.su === 2 ? pm++ : rt++; } }); RUNS.forEach(e => { if (e.su == null) return; n++; if (e.su) { ok++; rn++; } });
+  let n = 0, ok = 0, rt = 0, pm = 0, rn = 0; thrV().forEach(e => { if (e.su == null) return; n++; if (e.su) { ok++; e.su === 2 ? pm++ : rt++; } }); runV().forEach(e => { if (e.su == null) return; n++; if (e.su) { ok++; rn++; } });
   if (!n) return '';
   const tile = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
   return '<div class="pcard" style="cursor:default;padding:12px;grid-column:span 2"><h4 style="margin:0 0 6px">Complementary plays</h4><p style="margin:0 0 8px;font-size:12px;color:var(--muted)">Calls that answer a play the defense already saw, and how often you used what changed.</p><div class="ms-tiles rush-tiles">' + tile(ok + ' of ' + n, 'Set-ups that worked') + tile(Math.round(ok / n * 100) + '%', 'Rate') + tile(rt, 'Hit the new route') + tile(pm, 'Pump fake, then elsewhere') + tile(rn, 'Run complements') + '</div></div>';
@@ -13654,7 +13763,7 @@ function bindMasterStats(root) {
 // a question becomes a filter we run on your real log, so every number shown is computed here, never made up
 function applyStatSpec(sp, q) {
   const now = Date.now(), name = s => String(s || '').toLowerCase();
-  let L = THROWS.filter(e => {
+  let L = thrV().filter(e => {
     if (sp.days && now - e.t > sp.days * 864e5) return false;
     if (sp.kinds && sp.kinds.length && !sp.kinds.includes(e.k === 'ground' ? 'inc' : e.k)) return false;
     if (sp.mode && e.m !== sp.mode) return false;
@@ -13705,7 +13814,7 @@ function localStatSpec(q) {
 async function askStats(q) {
   if (!sampleFn) { applyStatSpec(localStatSpec(q), q); renderPlaybook(); return; }
   SP.busy = true; renderPlaybook();
-  const used = [...new Set(THROWS.map(e => e.p))].map(id => { const p = PLAYS.find(x => x.id === id); return p ? id + '=' + p.name : id; }).join('; ');
+  const used = [...new Set(thrV().map(e => e.p))].map(id => { const p = PLAYS.find(x => x.id === id); return p ? id + '=' + p.name : id; }).join('; ');
   const prompt = 'Turn a football player\'s question about their own passing stats into a filter. Today is ' + new Date().toDateString() + '. Question: "' + q + '"\n' +
     'Each logged throw has: date, mode (drive, 2min, practice, highlight), result (catch, td, inc, int), yards gained, air yards, play, play type (Quick, Intermediate, Deep, Double move, Trick), throw type (normal, bullet, touch), coverage (' + COV_IDS.map(c => c + '=' + COVERAGES[c].name).join(', ') + '), target (X, Z, H, Y, RB), side (left, middle, right), depth (behind, short 0-9, intermediate 10-19, deep 20+), weather (clear, rain, snow), throw grade for accuracy (Perfect, Good, Catchable, Behind, Overthrown, Too far ahead, High, Low, Wide, Off target), down (1-4), red zone (inside the 20), map (' + Object.keys(MAPS).join(', ') + ').\nPlays they have thrown: ' + used + '\n' +
     'Reply with only JSON: {"days":number or null for all time,"kinds":["catch","td","inc","int"] subset or null,"mode":string or null,"play":play id or null,"playType":string or null,"throwType":string or null,"coverage":id or null,"target":string or null,"side":string or null,"depth":string or null,"weather":string or null,"minYds":number or null,"minAir":number or null,"grades":[grade names] or null,"down":1-4 or null,"redzone":true or null,"map":map id or null,"sort":"yds_desc" or "yds_asc" or "air_desc" or "accuracy" (most accurate first) or "worst" (least accurate first) or "recent","limit":number or null,"title":"short heading for the result, no numbers you would have to compute"}. "Completions" means kinds catch and td. "Last 2 weeks" means days 14.';
@@ -13862,6 +13971,7 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '530', d: '2026-12-22', img: [['upd/v530-1.webp', 'The switch at the top of Stats: 360 mode has its own page', 1000, 500], ['upd/v530-2.webp', 'It counts your old camera throws and asks before it moves them', 1000, 500]], t: 'Camera throws have their own stats page', items: ['On your own site, throws you make with your arm no longer count in your normal stats. Switch between Normal and 360 mode at the top of Stats.', 'Move old camera throws takes the ones already mixed in out of your normal stats. It shows the count first, downloads a backup file, and can be undone.', 'Start fresh sets the 360 page back to zero whenever you\'re ready. The old numbers stay saved, and you can undo it.', 'Season games, scores, QB IQ, daily challenges and your playbook still count every play.'] },
   { v: '529', d: '2026-12-22', img: [['upd/v529-1.webp', 'Halftime: every throw on a big chart, their adjustment and the scoring', 1000, 522], ['upd/v529-2.webp', 'The final score board', 1000, 522]], t: 'Halftime and final score, big and easy to read', items: ['Halftime of a full game is now one wide board: the score in both teams\' colors, a big chart of your throws, your numbers, your best play, what they will change, and the scoring.', 'The final score uses the same board. Small windows and phones keep the old cards.'] },
   { v: '528', d: '2026-12-22', t: 'Your throws can\'t get lost', items: ['Your throws, runs and snaps are now kept in a bigger, safer place. When the browser ran out of room, the game used to delete the oldest third of your throws without saying so. It never does that anymore.', 'Two windows of the game open at once no longer write over each other\'s throws and clips.', 'When clips don\'t fit, the game tells you. It used to delete your oldest ones to make room.', 'It keeps up to five backups of your stats by itself, the first one from before this update.'] },
   { v: '527', d: '2026-12-22', img: [['upd/v527-1.webp', 'Before and after you pick a play', 1000, 264]], t: 'No pop-up after you pick a play', items: ['The little card at the bottom that repeated your play is gone. Your play is at the top left, as always.', 'If you want it back, it is in Settings under Help on the field.'] },
@@ -14354,7 +14464,7 @@ function leadersHTML(rows) {
     board('Big-play makers', 'Completions of 20+ yards', rows.filter(r => r.big).sort((a, b) => b.big - a.big || b.long - a.long), r => r.big + ' · long ' + r.long) +
     board('Red zone', 'Inside the 20: completion %', rows.filter(r => r.rz >= 2).sort((a, b) => b.rzPct - a.rzPct || b.rzTd - a.rzTd), r => pct0(r.rzPct) + (r.rzTd ? ' · ' + r.rzTd + ' TD' : '')) +
     board('Moved the chains', 'First downs or TDs per throw' + (SP.down ? ' on ' + ORD[SP.down] + ' down' : ''), rows.filter(r => r.third >= 2).sort((a, b) => b.convPct - a.convPct || b.third - a.third), r => r.conv + '/' + r.third) +
-    (() => { const all = [...new Set(SNAPS.filter(e => SP.mode === 'all' || e.m === SP.mode).map(e => e.p))].map(id => Object.assign({ id, name: pName(id) }, sackLine(id))).filter(r => r.snaps >= 3 && PLAYS.some(p => p.id === r.id));
+    (() => { const all = [...new Set(snpV().filter(e => SP.mode === 'all' || e.m === SP.mode).map(e => e.p))].map(id => Object.assign({ id, name: pName(id) }, sackLine(id))).filter(r => r.snaps >= 3 && PLAYS.some(p => p.id === r.id));
       return board('Sacked the most', 'Sack rate, 3+ snaps', all.filter(r => r.sk).sort((a, b) => b.rate - a.rate || b.sk - a.sk), r => r.sk + ' of ' + r.snaps + ' · ' + pct0(r.rate)) +
         board('Clean pocket', 'Most snaps without a sack', all.filter(r => !r.sk).sort((a, b) => b.snaps - a.snaps), r => r.snaps + ' snaps, 0 sacks'); })() +
     board('Needs work', 'Lowest completion %, 3+ attempts', rows.filter(min).sort((a, b) => a.pct - b.pct || b.int - a.int), r => pct0(r.pct) + ' · ' + r.c + '/' + r.att + (r.int ? ' · ' + r.int + ' INT' : ''));
@@ -14400,7 +14510,7 @@ function playCompareHTML(cmp) { const L = SP._L || [], G = groupPlays(L), rows =
     '<table class="hist cmp3t"><thead><tr><th></th>' + rows.map(r => '<th data-playrow="' + r.id + '">' + esc(r.name) + '</th>').join('') + '</tr></thead><tbody>' + lines.map(([lab, k, f, lo]) => '<tr><td>' + lab + '</td>' + rows.map(r => cell(r, k, f(r), lo)).join('') + '</tr>').join('') + '</tbody></table>'; }
 function playPanelHTML(id) {
   const p = PLAYS.find(x => x.id === id); if (!p) return statsDetailHTML();
-  const now = Date.now(), inR = (days, e) => !days || now - e.t <= days * 864e5, mine = THROWS.filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down));
+  const now = Date.now(), inR = (days, e) => !days || now - e.t <= days * 864e5, mine = thrV().filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down));
   const cmp = !!SP.cmpOn, excl = SP.cmpA && (!SP.cmpB || SP.cmpB > SP.cmpA), A = mine.filter(e => inR(SP.cmpA, e)), B = mine.filter(e => inR(SP.cmpB, e) && !(excl && inR(SP.cmpA, e))), PA = passLine(A), PB2 = passLine(B), opt = { comp: SP.showC, inc: SP.showI, arcs: SP.arcs, heat: SP.heat, best: SP.best };
   const sel = (idd, v) => '<select id="' + idd + '">' + RANGES.map(([d, l]) => '<option value="' + d + '"' + (+v === d ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
   const tog = (k, l) => '<button type="button" data-ptog="' + k + '" class="' + (SP[k] ? 'on' : '') + '">' + l + '</button>';
@@ -14450,13 +14560,13 @@ function playFilterHTML() {
 }
 function playCardsStatsHTML(rows) {
   const f = PLAY_FILTERS.find(x => x[0] === (SP.pf || 'pct')), mn = SP.pmin || 3;
-  rows.forEach(r => { const C = THROWS.filter(e => e.p === r.id && comp(e)); r.avgc = C.length ? C.reduce((a, e) => a + e.y, 0) / C.length : 0; });
+  rows.forEach(r => { const C = thrV().filter(e => e.p === r.id && comp(e)); r.avgc = C.length ? C.reduce((a, e) => a + e.y, 0) / C.length : 0; });
   const L = rows.filter(r => r.att >= mn && PLAYS.some(p => p.id === r.id)).sort((a, b) => f[2](b) - f[2](a)); SP.order = L.map(r => r.id);
   if (!L.length) return '<div class="empty" style="grid-column:1/-1">No plays with ' + mn + '+ throws in this range yet. Lower the minimum or pick a longer range.</div>';
   return L.map((r, i) => { const p = PLAYS.find(x => x.id === r.id); return playCardHTML(p, '#' + (i + 1) + ' · ' + f[3](r) + ' · ' + r.att + ' throws').replace('class="pcard' + (PB.sel === p.id ? ' sel' : ''), 'class="pcard' + (SP.play === p.id ? ' sel' : '')); }).join('');
 }
 // play-call helpers: how you've done with each play
-function myPlayStat(id, days, filt) { const now = Date.now(), A = THROWS.filter(e => (e.p === id) && (!days || now - e.t <= days * 864e5) && (!filt || filt(e))); return A; }
+function myPlayStat(id, days, filt) { const now = Date.now(), A = thrV().filter(e => (e.p === id) && (!days || now - e.t <= days * 864e5) && (!filt || filt(e))); return A; }
 
 function goalShort(h) {
   const who = h.target ? (hlNamesFor(h)[h.target] || h.targetName) : 'anyone';
@@ -17732,13 +17842,13 @@ function bindSpot(root) {
 }
 const STAT_KEYS = ['points', 'tds', 'drives', 'plays', 'att', 'comp', 'yds', 'ryds', 'ints', 'sacks'];
 /* Part 13: today's throws scanned from the end (log is chronological) instead of a Date per entry; career TD count kept incrementally */
-function throwsOnDay(dk) { const out = []; for (let i = THROWS.length - 1; i >= 0; i--) { const e = THROWS[i], k = dayKey(e.t); if (k === dk) out.push(e); else if (k < dk) break; } return out.reverse(); }
+function throwsOnDay(dk) { const T = allThrows(), out = []; for (let i = T.length - 1; i >= 0; i--) { const e = T[i], k = dayKey(e.t); if (k === dk) out.push(e); else if (k < dk) break; } return out.reverse(); }
 const TDC = { n: 0, td: 0, last: null };
-function tdCount() { const A = THROWS; if (A.length < TDC.n || (TDC.n && A[TDC.n - 1] !== TDC.last)) { TDC.n = 0; TDC.td = 0; } for (let i = TDC.n; i < A.length; i++) if (A[i].k === 'td') TDC.td++; TDC.n = A.length; TDC.last = A[TDC.n - 1] || null; return TDC.td; }
+function tdCount() { const A = allThrows(); if (A.length < TDC.n || (TDC.n && A[TDC.n - 1] !== TDC.last)) { TDC.n = 0; TDC.td = 0; } for (let i = TDC.n; i < A.length; i++) if (A[i].k === 'td') TDC.td++; TDC.n = A.length; TDC.last = A[TDC.n - 1] || null; return TDC.td; }
 const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function statDays() { // every visit rolled up into one row per calendar day
-  const cur = Object.assign({}, SESSION, { points: drive.points }), by = {};
-  [cur, ...sessions.filter(x => x.id !== SESSION.id)].forEach(x => {
+  const cv = viewSet() === 'cam', cur = cv ? Object.assign({}, CSES) : Object.assign({}, SESSION, CSES.plays || PTS_OFF ? {} : { points: drive.points }), by = {};
+  [cur, ...(cv ? camSet().ses.filter(x => x.id !== CSES.id) : sessions.filter(x => x.id !== SESSION.id))].forEach(x => {
     if (!x.plays) return;
     const k = dayKey(x.start), d = by[k] || (by[k] = { key: k, start: x.start, visits: 0 }); d.visits++;
     STAT_KEYS.forEach(f => d[f] = (d[f] || 0) + (x[f] || 0)); d.start = Math.min(d.start, x.start);
@@ -17761,7 +17871,7 @@ function statsHTML() {
 }
 function recordsHTML() {
   const md = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return REC_DEFS.map(([k, label, unit]) => { const r = REC[k];
+  const RV = recV(); return REC_DEFS.map(([k, label, unit]) => { const r = RV[k];
     return '<div class="pcard rec' + (r ? '' : ' unset') + '" style="cursor:default"><div class="rv">' + (r ? r.v : '—') + '<small>' + (r ? unit : '') + '</small></div><div class="rl">' + label + '</div><div class="rs">' + (r && r.play ? esc(r.play) + ' vs ' + esc(r.cov) + ' · ' + md(r.date) : r ? 'All-time' : 'Not set yet') + '</div></div>'; }).join('');
 }
 function statsDetailHTML() {
@@ -17964,7 +18074,7 @@ function ranLine(id) { /* (v394) every play you have run this session in drives 
   const cur = S.mode === 'drive' && drive.cur && drive.cur.calls ? drive.cur.calls : [], inDrv = cur.some(c => c.id === id || c.base === id), ago = SESSCALLS.length - 1 - last;
   return '<div class="pc-ran">You ran it ' + (n === 1 ? 'once' : n + ' times') + ' · ' + (ago === 0 ? 'last play' : inDrv ? 'earlier this drive' : ago + (ago === 1 ? ' play ago' : ' plays ago')) + '</div>'; }
 function recentLine(id) { // your last ~20 throws on this play
-  const A = THROWS.filter(e => e.p === id && e.k !== 'run').slice(-20); if (A.length < 3) return '';
+  const A = thrV().filter(e => e.p === id && e.k !== 'run').slice(-20); if (A.length < 3) return '';
   const c = A.filter(e => e.k === 'catch' || e.k === 'td').length, y = A.reduce((t, e) => t + ((e.k === 'catch' || e.k === 'td') ? (e.y | 0) : 0), 0), pct = Math.round(c / A.length * 100);
   return '<div class="pc-rec" title="Your last ' + A.length + ' throws on this play"><span>Last ' + A.length + '</span><b class="' + (pct >= 65 ? 'g' : pct < 45 ? 'r' : '') + '">' + pct + '%</b><span>' + c + '/' + A.length + ' · ' + (y / A.length).toFixed(1) + ' y/a</span></div>';
 }
@@ -18172,7 +18282,7 @@ function renderPlaybookInner() {
     { const tb = $('#clipTrashBtn'); if (tb) tb.onclick = () => { PB.clipTrash = true; renderPlaybook(); }; }
   } else if (PB.menu === 'stats') {
     SP.tab = 'overview'; const cards = SP.pview === 'cards';
-    C.innerHTML = msControlsHTML();
+    C.innerHTML = setBarHTML() + msControlsHTML(); setBarBind(C);
     const prow = playRows(spBase()); if (SP.play && !PLAYS.some(p => p.id === SP.play)) SP.play = null;
     const minA = SP.minAtt || 1, prowM = prow.filter(r => r.att >= minA), tog = '<div class="pvtog" style="grid-column:1/-1"><span>Show your plays as</span><span class="seg"><button type="button" data-pview="list" class="' + (cards ? '' : 'on') + '">List</button><button type="button" data-pview="cards" class="' + (cards ? 'on' : '') + '">Cards</button></span><label class="pv-min">At least <select id="spMin">' + [1, 3, 5, 10, 20, 50].map(n => '<option value="' + n + '"' + (n === minA ? ' selected' : '') + '>' + n + '</option>').join('') + '</select> throws</label></div>';
     G.innerHTML = masterStatsHTML() + groupHead('Your plays · click one to see its history') + leadersHTML(prow) + tog + (cards ? '<div style="grid-column:1/-1">' + playFilterHTML() + '</div>' + playCardsStatsHTML(prowM) : playListHTML(prowM.filter(r => PLAYS.some(p => p.id === r.id)))) + statsHTML(); { const mn = $('#spMin'); if (mn) mn.onchange = () => { SP.minAtt = +mn.value; renderPlaybook(); }; }
@@ -20448,7 +20558,7 @@ function pvLabel(txt, sub, col, best) { const c = document.createElement('canvas
   fit(txt, 34, c.width - 18, z => 'italic 900 ' + z + 'px sans-serif'); g.fillText(txt, 110, 42);
   if (sub) { fit(sub, 24, c.width - 18, z => 'bold ' + z + 'px sans-serif'); g.fillStyle = best ? '#ffc83d' : '#c9d3e4'; g.fillText(sub, 110, 80); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(3.6, 3.6 * c.height / 220, 1); s.renderOrder = 5; return s; }
-const pvThrows = (id, days) => { const now = Date.now(); return THROWS.filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down) && (!days || now - e.t <= days * 864e5) && e.x != null && e.d != null); };
+const pvThrows = (id, days) => { const now = Date.now(); return thrV().filter(e => e.p === id && (SP.mode === 'all' || e.m === SP.mode) && (!SP.down || e.dn === SP.down) && (!days || now - e.t <= days * 864e5) && e.x != null && e.d != null); };
 const pvKind = e => e.k === 'int' ? 'int' : (e.k === 'ground' || !e.r) ? 'bad' : (e.k === 'catch' || e.k === 'td') ? 'comp' : 'inc';
 /* builds a viewer into host; returns a handle. full = every control; mini = date range, completion %, drag to look */
 function pvMount(host, id, full) {
@@ -20602,7 +20712,7 @@ function doAudible(i) {
 /* ---------- broadcast-style stat pop-ins between plays ---------- */
 function statPopIn() {
   if (S.mode !== 'drive' || !settings.statPops) return; S.popN = (S.popN || 0) + 1;
-  const q = curQB(), today = dayKey(Date.now()), T = THROWS.filter(e => dayKey(e.t) === today && ['drive', '2min', 'game'].includes(e.m)), comp = e => e.k === 'catch' || e.k === 'td', facts = [];
+  const q = curQB(), today = dayKey(Date.now()), T = thrV().filter(e => dayKey(e.t) === today && ['drive', '2min', 'game'].includes(e.m)), comp = e => e.k === 'catch' || e.k === 'td', facts = [];
   if (T.length >= 3) { const c = T.filter(comp), yd = c.reduce((t, e) => t + (e.y | 0), 0); facts.push([q.last + ' today', c.length + '/' + T.length + ' · ' + yd + ' yds · ' + T.filter(e => e.k === 'td').length + ' TD']); }
   if (S.streak >= 3) facts.push(['On fire', S.streak + ' straight completions']);
   const dc = drive.cur; if (dc && dc.plays >= 3) facts.push(['This drive', dc.plays + ' plays · ' + dc.yds + ' yds' + (dc.firsts ? ' · ' + dc.firsts + ' first downs' : '')]);
@@ -20625,9 +20735,9 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // ---------- Main menu fun: a daily play streak, today's throw goal ring, a welcome-back card once a day, confetti, and a football that flies by to be caught
 const FUN = (() => { let st = {}; try { st = JSON.parse(localStorage.getItem('pocketreads.fun') || '{}'); } catch (e) {} const save = () => { try { localStorage.setItem('pocketreads.fun', JSON.stringify(st)); } catch (e) {} };
-  const GOAL = 20, playedDays = () => { const s = new Set(); THROWS.forEach(e => s.add(dayKey(e.t))); SNAPS.forEach(e => e.t && s.add(dayKey(e.t))); return s; };
+  const GOAL = 20, playedDays = () => { const s = new Set(); allThrows().forEach(e => s.add(dayKey(e.t))); allSnaps().forEach(e => e.t && s.add(dayKey(e.t))); return s; };
   const streak = () => { const s = playedDays(), d = new Date(); let n = 0, today = s.has(dayKey(d)); if (!today) d.setDate(d.getDate() - 1); while (s.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); } return { n, today }; };
-  const todayThrows = () => { const k = dayKey(Date.now()); return THROWS.filter(e => dayKey(e.t) === k).length; };
+  const todayThrows = () => { const k = dayKey(Date.now()); return allThrows().filter(e => dayKey(e.t) === k).length; };
   // confetti: one canvas, a short burst, then it goes idle
   const cv = document.createElement('canvas'); cv.id = 'funFx'; document.body.appendChild(cv); const cx = cv.getContext('2d'); let parts = [], raf = 0;
   const confetti = (x, y, n) => { cv.width = innerWidth; cv.height = innerHeight; const cols = ['#ffc83d', '#ff5d7e', '#5ce1ff', '#7cff6b', '#ffffff', getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#ffc83d'];
@@ -20702,11 +20812,11 @@ const FUN = (() => { let st = {}; try { st = JSON.parse(localStorage.getItem('po
   const qbFact = () => { const d = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), f = QBF[d % QBF.length]; return '<p class="fw-fact"><em>QB fact of the day · ' + f[0] + '</em><br>' + f[1] + '</p>'; };
   // milestones: today's throws and TDs, and all-time totals
   const banner = (big, small) => { let b = document.getElementById('funMs'); if (b) b.remove(); b = document.createElement('div'); b.id = 'funMs'; b.innerHTML = FLAME + '<div><b>' + big + '</b><span>' + small + '</span></div>'; document.body.appendChild(b); requestAnimationFrame(() => b.classList.add('in')); confetti(innerWidth / 2, 90, 140); setTimeout(() => { b.classList.remove('in'); setTimeout(() => b.remove(), 500); }, 3800); };
-  function check() { const dk = dayKey(Date.now()), T = throwsOnDay(dk), td = T.filter(e => e.k === 'td').length, all = THROWS.length, allTd = tdCount(); st.ms = st.ms || {};
+  function check() { const dk = dayKey(Date.now()), T = throwsOnDay(dk), td = T.filter(e => e.k === 'td').length, all = allThrows().length, allTd = tdCount(); st.ms = st.ms || {};
     const M = [[T.length >= 50, 'd50:' + dk, '50 throws today', 'Your arm is warmed up'], [T.length >= 100, 'd100:' + dk, '100 throws today', 'Iron man session'], [td >= 5, 't5:' + dk, '5 TDs today', 'Red zone machine'], [td >= 10, 't10:' + dk, '10 TDs today', 'Unstoppable'], [td >= 25, 't25:' + dk, '25 TDs today', 'Hall of Fame day'],
       ...[100, 250, 500, 1000, 2500, 5000].map(n => [all >= n, 'a' + n, n.toLocaleString() + ' career throws', 'All-time milestone']), ...[10, 25, 50, 100, 250, 500].map(n => [allTd >= n, 'at' + n, n + ' career TDs', 'All-time milestone'])];
     const hit = M.find(([ok, k]) => ok && !st.ms[k]); if (!hit) return; M.forEach(([ok, k]) => { if (ok) st.ms[k] = 1; }); save(); banner(hit[2], hit[3]); try { header(); } catch (e) {} }
-  if (!st.ms) { st.ms = {}; const all = THROWS.length, allTd = THROWS.filter(e => e.k === 'td').length; [100, 250, 500, 1000, 2500, 5000].forEach(n => { if (all >= n) st.ms['a' + n] = 1; }); [10, 25, 50, 100, 250, 500].forEach(n => { if (allTd >= n) st.ms['at' + n] = 1; }); save(); } // don't replay old milestones on first load
+  if (!st.ms) { st.ms = {}; const all = allThrows().length, allTd = allThrows().filter(e => e.k === 'td').length; [100, 250, 500, 1000, 2500, 5000].forEach(n => { if (all >= n) st.ms['a' + n] = 1; }); [10, 25, 50, 100, 250, 500].forEach(n => { if (allTd >= n) st.ms['at' + n] = 1; }); save(); } // don't replay old milestones on first load
   return { header, welcome, confetti, fly, check, qbFact, daily, dailyCheck };
 })();
 
@@ -21744,7 +21854,7 @@ function mbCapture() {
   const ls = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketreads.') && !MB_SKIP.test(k)) ls[k] = localStorage.getItem(k); }
   const J = o => o == null ? null : JSON.stringify(o);
   S.mb = { ls, mode: S.mode, drive: J(drive), game: J(S.game), tm: S.game ? null : J(S.tm), TDS: J(TDS), REC: J(REC), sessions: J(sessions), hl: J(hlProgress), DPLAY: J(DPLAY), ARC: J(ARC_BEST), SEASON: J(SEASON),
-    DRVEND: J(DRVEND), REDODRV: J(REDODRV), IQ: J(IQ), hist: history.slice(), clips: clips.slice(), at: Date.now(), THROWS: THROWS.slice(), RUNS: RUNS.slice(), SNAPS: SNAPS.slice(), bs: backStack.slice(), snap: snapshot(), mem: memSnap(),
+    DRVEND: J(DRVEND), REDODRV: J(REDODRV), IQ: J(IQ), hist: history.slice(), clips: clips.slice(), at: Date.now(), CAM: J(CAM), CSES: J(CSES), PTS_OFF, CAMT: CAMT.slice(), CAMR: CAMR.slice(), CAMS: CAMS.slice(), THROWS: THROWS.slice(), RUNS: RUNS.slice(), SNAPS: SNAPS.slice(), bs: backStack.slice(), snap: snapshot(), mem: memSnap(),
     prevCall: S.prevCall, prac: S.prac ? Object.assign({}, S.prac) : null, flipSeen: S.flipSeen, streak: S.streak, streakUndo: S.streakUndo, redoPending: S.redoPending, dsgPick: S.dsgPick, jit: S.jit ? JSON.parse(JSON.stringify(S.jit)) : null, peek: S.peek, peekUsed: S.peekUsed, iqTwist: S.iqTwist, covId: S.covId, covWhy: S.covWhy, hlIdx: S.hlIdx, goalDone: S.goalDone, arc: S.arc ? J(S.arc) : null, used: false };
 }
 const mbReady = () => !!S.mb && !S.mb.used && !LOCK && S.mode === S.mb.mode && S.state !== 'replay' && (S.state === 'presnap' ? !S.hotSeq : !$('#result').hidden) && drawerKind == null && $('#leaveDlg').hidden && $('#pause').hidden && !PB.open && (!$('#gameDlg') || $('#gameDlg').hidden); // (v311) from the end of the play until you snap the next one: the result card, then the whole pre-snap
@@ -21757,7 +21867,7 @@ function myBad() {
   mbObj(drive, M.drive); if (S.game && M.game) mbObj(S.game, M.game); else if (S.tm && M.tm) mbObj(S.tm, M.tm);
   mbObj(TDS, M.TDS); REC = JSON.parse(M.REC || '{}'); sessions = JSON.parse(M.sessions || '[]'); hlProgress = JSON.parse(M.hl || '{}'); DPLAY = JSON.parse(M.DPLAY || '{}'); ARC_BEST = JSON.parse(M.ARC || '{}'); SEASON = M.SEASON ? JSON.parse(M.SEASON) : null;
   mbObj(DRVEND, M.DRVEND); mbObj(REDODRV, M.REDODRV); IQ = JSON.parse(M.IQ);
-  history.length = 0; M.hist.forEach(h => history.push(h)); clips = M.clips; THROWS = logBack('throws', M.THROWS, M.at); RUNS = logBack('runs', M.RUNS, M.at); SNAPS = logBack('snaps', M.SNAPS, M.at); /* (v528) */ backStack.length = 0; M.bs.forEach(b => backStack.push(b));
+  history.length = 0; M.hist.forEach(h => history.push(h)); clips = M.clips; THROWS = logBack('throws', M.THROWS, M.at); RUNS = logBack('runs', M.RUNS, M.at); SNAPS = logBack('snaps', M.SNAPS, M.at); CAMT = logBack('camThrows', M.CAMT, M.at); CAMR = logBack('camRuns', M.CAMR, M.at); CAMS = logBack('camSnaps', M.CAMS, M.at); CAM = camFix(JSON.parse(M.CAM)); CSES = JSON.parse(M.CSES); PTS_OFF = M.PTS_OFF; /* (v528) */ backStack.length = 0; M.bs.forEach(b => backStack.push(b));
   restore(M.snap); memRestore(M.mem); mbObj(drive, M.drive); // (the drive last: exactly as it was)
   Object.assign(S, { prevCall: M.prevCall, prac: M.prac, flipSeen: M.flipSeen, streak: M.streak, streakUndo: M.streakUndo, redoPending: M.redoPending, dsgPick: M.dsgPick, jit: M.jit, peek: M.peek, peekUsed: M.peekUsed, iqTwist: M.iqTwist, covId: M.covId, covWhy: M.covWhy, hlIdx: M.hlIdx, goalDone: M.goalDone,
     result: null, lastEntry: null, recapPend: false, redoNext: false, isRedo: false, td: null });
