@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Phone speed test</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<style>
+@font-face{font-family:BC;src:url(BarlowCondensed-ExtraBoldItalic.ttf);font-weight:800;font-style:italic}@font-face{font-family:BC;src:url(BarlowCondensed-Bold.ttf);font-weight:700}
+:root{color-scheme:dark;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}html,body{height:100%;background:#090b11;color:#f3efe6;font:700 23px/1.3 BC,sans-serif;-webkit-text-size-adjust:100%}
+#stage{position:fixed;inset:0;background:#0c1510}#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#bar{position:fixed;left:var(--l);top:var(--t);z-index:3;max-width:calc(100% - var(--l) - var(--r));background:#090b11;padding:10px 22px 14px 16px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}#bar b{display:block;font:italic 800 24px/1.05 BC;text-transform:uppercase}#bar i{position:absolute;left:0;bottom:0;height:4px;width:100%;transform-origin:0 0;transform:scaleX(0);background:#ffc94a;transition:transform .4s}
+main{position:relative;z-index:2;min-height:100%;padding:var(--t) var(--r) var(--b) var(--l);display:flex;flex-direction:column;justify-content:center;gap:14px}
+h1{font:italic 800 clamp(36px,13vmin,66px)/.95 BC;text-transform:uppercase}ol{padding:0;list-style:none;counter-reset:n;display:grid;gap:10px}li{counter-increment:n;display:flex;gap:12px;align-items:baseline}li::before{content:counter(n);font:italic 800 26px/1 BC;color:#ffc94a;min-width:16px}
+button{font:italic 800 28px/1 BC;text-transform:uppercase;color:#14110a;background:#d9a941;border:0;padding:0 30px;min-height:60px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);touch-action:manipulation}p{color:#cfd4df}
+table{border-collapse:collapse;width:100%;font-size:21px}th{font-size:17px;color:#cfd4df;text-align:right;vertical-align:bottom;padding:0 0 6px 12px}td{text-align:right;padding:8px 0 8px 12px;border-top:1px solid #2c313d;font-variant-numeric:tabular-nums}:is(td,th):first-child{text-align:left;padding-left:0}tr.big td{color:#ffc94a}
+#end h1{font-size:40px}#copy{flex:none}.top{display:grid;gap:12px}td{white-space:nowrap}
+textarea{flex:none;width:100%;height:120px;background:#10131b;color:#f3efe6;border:1px solid #2c313d;font:16px/1.4 ui-monospace,monospace;padding:10px}.two{display:grid;gap:18px}
+@media (orientation:landscape){.two{grid-template-columns:1fr 1.15fr;align-items:center;gap:36px}.top{grid-template-columns:1fr auto;align-items:center}}
+</style></head><body>
+<div id="stage" hidden></div><div id="bar" hidden aria-live="polite"><b id="say"></b><i id="pr"></i></div>
+<main id="start"><div class="two"><div><h1>Can this phone run it and read you?</h1><p id="why" style="margin-top:12px">About 5 minutes. Your saves can't be read or changed here, and no picture leaves this phone.</p></div>
+<div><ol><li>Unplug it and turn off Low Power Mode.</li><li>Prop it up sideways, screen facing you.</li><li>Press Start and allow the camera.</li><li>Step back until your whole body fits, and throw like you are playing.</li></ol><button id="go" style="margin-top:20px;width:100%;min-height:68px;font-size:34px">Start</button></div></div></main>
+<main id="end" hidden style="justify-content:flex-start"><div class="top"><div><h1 id="head">Result</h1><p id="line"></p></div><button id="copy">Copy the result</button></div><div id="res"></div><textarea id="txt" readonly aria-label="The result"></textarea></main>
+<script>{
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), F = +Q.get('f') || 1; /* ?f=0.1 = a short run and ?h=1 = one warm part, for testing the test */
+const H = +Q.get('h') || 10, ST = [
+  { k: 'w', say: 'Warming up', sec: 5, pr: 1.5, skip: 1 },
+  { k: 'a', say: 'The game alone', sec: 15, pr: 1.5 }, { k: 'al', say: 'The game alone, lighter', sec: 12, pr: 1 },
+  { k: 'cw', say: 'Step back and throw', sec: 6, pr: 1, cam: 1, skip: 1 },
+  { k: 'bh', say: 'Reading your body and head', sec: 15, pr: 1.5, cam: 1, head: 1 }, { k: 'b', say: 'Reading your body', sec: 15, pr: 1.5, cam: 1 }, { k: 'bl', say: 'Reading your body, lighter', sec: 15, pr: 1, cam: 1 },
+  ...Array.from({ length: H }, (_, i) => ({ k: 'h' + i, say: 'Does it slow down when warm? ' + (i + 1) + ' of ' + H, sec: 12, pr: 1, cam: 1 }))];
+const NM = { a: 'Game alone', al: 'Game alone, lighter', bh: 'Body and head', b: 'Body', bl: 'Body, lighter' };
+let fr = null, E = [], notes = [], lock = null, dog = 0;
+const n0 = x => x == null ? '' : x.toFixed(0);
+function finish(d, err) {
+  clearTimeout(dog); if (fr) fr.remove(); fr = null; try { lock && lock.release(); } catch (e) {} $('stage').hidden = $('bar').hidden = true; $('end').hidden = false; $('res').textContent = '';
+  const get = k => E.find(e => e.k === k), hot = E.filter(e => /^h\d/.test(e.k)), av = (a, f) => a.length ? a.reduce((x, e) => x + (e[f] || 0), 0) / a.length : 0, h1 = hot.slice(0, 2), h2 = hot.slice(-2);
+  const rows = Object.keys(NM).map(k => get(k) && [NM[k], get(k)]).filter(Boolean); if (hot.length > 3) rows.push(['Warm, start', { fps: av(h1, 'fps'), reads: av(h1, 'reads'), late: av(h1, 'late') }], ['Warm, end', { fps: av(h2, 'fps'), reads: av(h2, 'reads'), late: av(h2, 'late') }]);
+  const T = document.createElement('table'), tr = (c, t) => { const r = T.insertRow(); c.forEach(x => { const q = document.createElement(t); q.textContent = x; r.append(q); }); }; tr(['', 'Pictures a second', 'Body readings a second', 'Delay'], 'th'); rows.forEach(([n, e]) => tr([n, n0(e.fps), n0(e.reads), e.late == null ? '' : n0(e.late) + ' ms'], 'td')); if (rows.length) $('res').append(T);
+  $('head').textContent = err ? 'The test stopped' : 'Done'; $('line').textContent = err ? err + '. Copy what it has and send it anyway.' : 'Copy the result and paste it to Claude.';
+  $('txt').value = ['Phone speed test' + (err ? ' STOPPED: ' + err : ''), 'screen ' + innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio + (navigator.standalone ? ', from the Home Screen' : ', in the browser'), ...E.map(e => (NM[e.k] || 'warm ' + (+e.k.slice(1) + 1)) + ': ' + e.fps.toFixed(1) + ' pictures a second, slow ones ' + n0(e.slow) + ' ms' + (e.reads == null ? '' : ', ' + e.reads.toFixed(1) + ' body readings a second (seen ' + n0(e.seen * 100) + '%), delay ' + (e.late == null ? 'unknown' : n0(e.late) + ' ms')) + ', drawn ' + e.w + ' x ' + e.h), d ? 'camera ' + d.cam + ', ' + d.thread + ', ' + d.gpu : '', navigator.userAgent, ...notes].filter(Boolean).join('\n');
+}
+const arm = () => { clearTimeout(dog); dog = setTimeout(() => finish(null, 'nothing happened for 90 seconds'), 90000); };
+addEventListener('message', e => { if (!fr || e.source !== fr.contentWindow || e.origin !== location.origin || !e.data || e.data.sp !== 2) return; const d = e.data; arm();
+  if (d.ready) fr.contentWindow.postMessage({ sp: 'run', stages: ST.map(s => Object.assign({}, s, { sec: s.sec * F })) }, location.origin); if (d.stage) { $('say').textContent = d.stage; if (d.at != null) $('pr').style.transform = 'scaleX(' + d.at + ')'; } if (d.part) E.push(d.part); if (d.note && notes.length < 5) notes.push('note: ' + d.note); if (d.err) finish(null, d.err); if (d.done) finish(d); });
+$('go').onclick = async () => {
+  $('go').disabled = true; E = []; notes = [];
+  try { /* ask for the camera while you are still next to the phone, then let it go again: the first part runs without it */
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); s.getTracks().forEach(t => t.stop());
+  } catch (x) { $('why').textContent = 'The camera is off for this page. Allow it, then press Start again.'; $('go').disabled = false; return; }
+  try { lock = await navigator.wakeLock.request('screen'); } catch (x) {}
+  $('start').hidden = true; $('stage').hidden = $('bar').hidden = false; $('say').textContent = 'Loading the game'; arm();
+  try { /* the live game page itself, with the guard in front and the counter behind it, so this always tests what is live */
+    const [g, G, R] = await Promise.all(['../index.html', 'guard.js', 'run.js'].map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ' did not load'); return r.text(); })));
+    const i = g.indexOf('<script'), j = g.lastIndexOf('</body>'), q = s => s + '</' + 'script>'; let h = g.slice(0, i) + '<base href="../">' + q('<script>' + G) + g.slice(i, j < 0 ? g.length : j) + q('<script>' + R) + (j < 0 ? '' : g.slice(j));
+    for (const f of ['setup', 'handsigns', 'rec', 'saw', 'updates', 'replaycam']) h = h.replace('<script src="body/' + f + '.js"></' + 'script>', '');
+    fr = document.createElement('iframe'); fr.allow = 'camera'; fr.title = 'The game, playing by itself'; $('stage').append(fr); const D = fr.contentDocument; D.open(); D.write(h); D.close();
+  } catch (x) { finish(null, String(x.message || x)); }
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (x) { $('txt').focus(); $('txt').select(); $('copy').textContent = 'Hold the text to copy'; } };
+}</script></body></html>
