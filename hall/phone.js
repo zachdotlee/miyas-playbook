@@ -9,12 +9,17 @@ if (typeof HLW === 'undefined' || typeof TW === 'undefined') return;
 const root = document.documentElement, $id = i => document.getElementById(i);
 const side = () => { const L = innerWidth > innerHeight; root.classList.add('ph'); root.classList.toggle('phL', L); let t = $id('phTurnMe'); if (!t && document.body) { t = document.createElement('div'); t.id = 'phTurnMe'; t.innerHTML = '<i></i><b>Turn your phone</b><span>Nothing happens? Turn off the rotation lock in Control Center.</span>'; document.body.appendChild(t); } if (t) t.hidden = L; };
 side(); addEventListener('resize', side);
+/* Safari with its bars showing: the page is exactly the part you can see (--vh; 100vh is taller than that there), and it never scrolls, bounces or zooms under your thumbs. Lists that scroll still do */
+{ const fit = () => { root.style.setProperty('--vh', innerHeight + 'px'); if (scrollX || scrollY) scrollTo(0, 0); }; fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 350)); addEventListener('scroll', () => { if ((scrollX || scrollY) && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) scrollTo(0, 0); });
+  ['gesturestart', 'gesturechange', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  const rolls = e => { for (let x = e; x && x !== document.body && x.nodeType === 1; x = x.parentElement) { if (x.type === 'range' || x.tagName === 'SELECT') return true; const s = getComputedStyle(x); if (/auto|scroll/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 1 || /auto|scroll/.test(s.overflowX) && x.scrollWidth > x.clientWidth + 1) return true; } return false; };
+  let ok = false; document.addEventListener('touchstart', e => { ok = e.touches.length === 1 && rolls(e.target); }, { passive: true, capture: true }); document.addEventListener('touchmove', e => { if (!ok && e.cancelable) e.preventDefault(); }, { passive: false }); }
 
 /* ---------- styles ---------- */
 const BTN = 'border:1px solid rgba(255,255,255,.34);background:rgba(7,8,12,.86);color:#fff;border-radius:0;font:italic 800 18px/1 var(--display);letter-spacing:.03em;text-transform:uppercase';
 const CSS = `
 html.ph{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--gl:max(14px,var(--sl));--gr:max(14px,var(--sr));--gt:max(8px,var(--st));--gb:max(10px,var(--sb));--hh:calc(var(--gt) + 52px);overscroll-behavior:none}
-html.ph body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+html.ph,html.ph body{touch-action:manipulation}html.ph body{position:fixed;inset:0;width:100%;height:auto;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.ph #twUI{touch-action:none}
 html.ph #hlRoom{touch-action:auto}
 /* the main room */
@@ -91,7 +96,7 @@ html.ph #hlrStatsMain{display:block!important;overflow-y:auto;overflow-x:hidden;
 html.ph #hlrStatsMain>*{margin-bottom:12px;width:auto!important;height:auto!important;max-height:none!important}html.ph #hlRoom.stats .hlrStats-col{overflow:visible}
 html.ph #hlRoom.stats .hlrStats-p{overflow-x:auto;scrollbar-width:none}html.ph #hlRoom.stats .tablewrap{overflow-x:auto}
 html.ph #hlrStatsMain.wide>.hlrStats-p{overflow-y:visible;padding:12px}
-html.ph #hlRoom.stats .chart{overflow:hidden;min-height:0;height:min(520px,calc(100vh - var(--hh) - 130px))!important}
+html.ph #hlRoom.stats .chart{overflow:hidden;min-height:0;height:min(520px,calc(var(--vh,100vh) - var(--hh) - 130px))!important}
 html.ph #hlRoom.stats .chart .ms-empty{bottom:24px}
 
 
@@ -99,7 +104,7 @@ html.ph #hlRoom.stats .chart .ms-empty{bottom:24px}
 html.phL #hlRoom.stats{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
 html.phL #hlrStatsTop{grid-column:1;padding-right:16px}html.phL #hlrStatsTop h1{display:none}html.phL #hlrStatsTabs{grid-column:2;padding:var(--gt) 10px 0 5px;margin-right:calc(var(--gr) + 48px)}
 html.phL #hlrStatsBar{grid-column:1/-1;grid-row:2}html.phL #hlrStatsMain{grid-column:1/-1;grid-row:3}
-html.phL #hlrStatsMain.over{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;align-content:start;grid-template-rows:none!important}html.phL #hlrStatsMain.over>*{margin:0;min-height:max-content!important}html.phL #hlrStatsMain.over{grid-auto-rows:max-content}html.phL #hlrStatsMain.over>:nth-child(2){grid-row:1/3;grid-column:2}html.phL #hlRoom.stats .chart{height:calc(100vh - var(--hh) - 74px - var(--gb))!important}
+html.phL #hlrStatsMain.over{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;align-content:start;grid-template-rows:none!important}html.phL #hlrStatsMain.over>*{margin:0;min-height:max-content!important}html.phL #hlrStatsMain.over{grid-auto-rows:max-content}html.phL #hlrStatsMain.over>:nth-child(2){grid-row:1/3;grid-column:2}html.phL #hlRoom.stats .chart{height:calc(var(--vh,100vh) - var(--hh) - 74px - var(--gb))!important}
 html.ph #hlRoom.stats{background-color:#090b11}html.ph #hlrStatsShade{background:rgba(5,6,10,.84)!important}
 /* Challenges */
 html.ph #hlRoom.highlight .crm .cr-notes,html.ph #hlRoom.highlight .crm .cr-shoot{display:none}
@@ -110,7 +115,9 @@ html.ph #hlRoom.highlight .crm.flow .cr-tabs,html.ph #hlRoom.highlight .crm.flow
 html.phL #hlRoom.highlight .crm.flow .cr-in{flex-direction:row}html.phL #hlRoom.highlight .crm.flow .cr-l{flex:0 0 46%;padding:16px 14px 14px 18px}html.phL #hlRoom.highlight .crm.flow .cr-r{flex:1;padding:12px 12px 12px 0;align-self:stretch}html.phL #hlRoom.highlight .crm.flow .cr-cols{grid-template-columns:1fr 1fr}
 html.phL #hlRoom.highlight .crm.flow{padding-top:var(--gt)}html.phL #hlRoom.highlight .crm.flow .cr-bar{position:sticky;top:0;z-index:6;flex-direction:row;flex:none;height:44px;align-items:center;padding:0 60px 0 calc(var(--gl) - max(2px,calc(var(--sl) - 12px)) + 54px)}html.phL #hlRoom.highlight .crm.flow .cr-tabs{flex:0 0 auto}html.phL #hlRoom.highlight .crm.flow .cr-tab{padding:0 12px}html.phL #hlRoom.highlight .crm.flow .cr-wks{flex:1 1 0;min-width:0;height:44px}html.phL #hlRoom.highlight .crm.flow .cr-wks span,html.phL #hlRoom.highlight .crm.flow .cr-prog{display:none}
 html.ph #hlRoom.highlight .crm .cr-num{display:none}
-html.phL #hlRoom.highlight .crm.flow .cr-in:has(.cr-l){min-height:calc(100vh - var(--gt) - 44px - 12px - var(--gb))}html.phL #hlRoom.highlight .crm.flow .cr-l{padding:12px 12px 12px 16px}html.phL #hlRoom.highlight .crm.flow .cr-stage h2{font-size:25px!important;margin-bottom:6px}html.phL #hlRoom.highlight .crm.flow .cr-row{margin:6px 0}html.phL #hlRoom.highlight .crm.flow .cr-mid{gap:12px;margin-bottom:4px}html.phL #hlRoom.highlight .crm.flow .duo.big .helm{width:52px}html.phL #hlRoom.highlight .crm.flow :is(.cr-why,.cr-goal){font-size:16px;line-height:1.25;margin-bottom:6px}html.phL #hlRoom.highlight .crm.flow .cr-btns{flex-wrap:nowrap;padding-top:6px}html.phL #hlRoom.highlight .crm.flow .cr-play{font-size:23px;padding:8px 12px;min-height:48px}html.phL #hlRoom.highlight .crm.flow .cr-more{font-size:16px;padding:0 12px}
+@media (max-height:352px){html.phL #hlRoom.highlight .crm.flow .cr-field{min-height:84px!important}html.phL #hlRoom.highlight .crm.flow .cr-r{padding:8px 12px 8px 0!important}html.phL #hlRoom.highlight .crm.flow .cr-l .cr-k{display:none}html.phL #hlRoom.highlight .crm.flow .cr-l{padding-top:8px!important;padding-bottom:8px!important}html.phL #hlRoom.highlight .crm.flow .duo.big .helm{width:40px!important}html.phL #hlRoom.highlight .crm.flow .cr-btns .btn{height:44px;min-height:0}}
+@media (max-width:900px){html.phL #hlRoom.season .hlrSeason-p.teams{grid-template-columns:1fr 1fr!important}}
+html.phL #hlRoom.highlight .crm.flow .cr-in:has(.cr-l){min-height:calc(var(--vh,100vh) - var(--gt) - 44px - 12px - var(--gb))}html.phL #hlRoom.highlight .crm.flow .cr-l{padding:12px 12px 12px 16px}html.phL #hlRoom.highlight .crm.flow .cr-stage h2{font-size:25px!important;margin-bottom:6px}html.phL #hlRoom.highlight .crm.flow .cr-row{margin:6px 0}html.phL #hlRoom.highlight .crm.flow .cr-mid{gap:12px;margin-bottom:4px}html.phL #hlRoom.highlight .crm.flow .duo.big .helm{width:52px}html.phL #hlRoom.highlight .crm.flow :is(.cr-why,.cr-goal){font-size:16px;line-height:1.25;margin-bottom:6px}html.phL #hlRoom.highlight .crm.flow .cr-btns{flex-wrap:nowrap;padding-top:6px}html.phL #hlRoom.highlight .crm.flow .cr-play{font-size:23px;padding:8px 12px;min-height:48px}html.phL #hlRoom.highlight .crm.flow .cr-more{font-size:16px;padding:0 12px}
 html.phL #hlRoom.highlight .crm.flow .cr-field{aspect-ratio:auto;flex:1 1 0;min-height:130px}
 /* Training */
 html.ph #hlRoom.training{--hy:var(--hh)}
@@ -147,7 +154,7 @@ html.ph #hlRoom.hlp .hlp-kw{columns:1}html.phL #hlRoom.hlp .hlp-kw{columns:2}
 
 html.ph #hlRoom.hlp[data-pg=settings] #drawer #setFind{top:var(--gt);right:calc(var(--gr) + 54px);width:168px;height:44px;font-size:16px}
 html.ph #hlRoom.hlp .setpane{padding:12px 14px 4px}html.ph #hlRoom.hlp #drawer .sethelp{display:none}
-html.phL #hlRoom.hlp .hlp-main,html.phL #hlRoom.hlp #drawer #drawerBody{grid-template-columns:230px minmax(0,1fr);gap:12px}html.phL #hlRoom.hlp #drawer .setnav .guidelink{margin:10px 14px 0}html.phL #hlRoom.hlp .why{grid-template-columns:1fr 1fr;gap:14px 0}
+html.phL #hlRoom.hlp .hlp-main,html.phL #hlRoom.hlp #drawer #drawerBody{grid-template-columns:230px minmax(0,1fr);gap:12px}html.phL #hlRoom.hlp[data-pg=updates] .hlp-main{grid-template-columns:minmax(0,1fr)}html.phL #hlRoom.hlp #drawer .setnav .guidelink{margin:10px 14px 0}html.phL #hlRoom.hlp .why{grid-template-columns:1fr 1fr;gap:14px 0}
 /* My locker */
 html.ph #hlRoom.clips.sm .hlrC-st{padding-top:var(--hh);padding-bottom:var(--gb)}html.ph #hlRoom.clips.sm .hlrC-top h1{position:absolute;left:calc(var(--gl) + 56px);top:var(--gt);height:44px;align-items:center;font-size:27px}html.ph #hlRoom.clips.sm .hlrC-top h1 small{display:none}
 html.ph #hlRoom.clips.sm .hlrC-r{top:var(--gt);right:calc(var(--gr) + 54px)}html.ph #hlRoom.clips.sm .hlrC-r .hlrC-b{min-height:44px}html.ph #hlRoom.clips.sm .hlrC-f button{min-height:44px;padding:0 14px}

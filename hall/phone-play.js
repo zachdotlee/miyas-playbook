@@ -57,6 +57,14 @@ html.pp #crosshair{--chS:34px!important;border-width:3px;z-index:57}
 #pp .row b{font:italic 800 28px/1 var(--display);padding:12px 16px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pp .row span{font:600 17px/1.25 var(--body);text-transform:none;color:#cfd4df;padding:0 16px 12px;white-space:nowrap}
 #ppField{position:absolute;inset:0;pointer-events:auto;touch-action:none}
 #pp .tag{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;display:grid;place-items:center;font:italic 800 23px/1 var(--display);color:#14110a;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(8,12,20,.75);will-change:transform}#pp .tag.on{background:#fff;box-shadow:0 0 0 2px rgba(8,12,20,.75),0 0 0 6px var(--c)}#pp .tag.off{opacity:.3}
+#ppSit{position:absolute;display:flex;gap:10px;pointer-events:auto}#ppSit[hidden]{display:none}#ppSit.set{left:calc(var(--gl) + 168px);right:calc(var(--gr) + 232px);justify-content:center;bottom:var(--gb);gap:8px}#pp #ppSit.set button{flex:0 1 auto;padding:0 9px;font-size:20px;min-width:62px}#pp #ppSit.set small{font-size:13px;white-space:nowrap}#ppSit.pick{right:calc(var(--gr) + 118px);top:var(--gt)}#pp #ppSit button{display:grid;place-content:center;justify-items:center;gap:3px;height:58px;padding:0 16px;font-size:23px}#ppSit small{font:600 14px/1 var(--body);color:#cfd4df;letter-spacing:0;text-transform:none}#pp #ppSit.pick button{height:48px;padding:0 13px;font-size:20px}
+html.ph #tmEnd{background:#0b0e15!important;top:50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100% - var(--gl) - var(--gr));box-sizing:border-box;z-index:60}html.ph #app:has(>#tmEnd:not([hidden]))>:not(#tmEnd):not(canvas):not(#leaveDlg){visibility:hidden!important}html.ph #tmEnd kbd{display:none}
+/* the boards of a full game (coin toss, their drive, halftime, final): the whole screen, the middle scrolls, the buttons stay at the bottom */
+html.ph #app:not(.cerem):has(>#gameDlg:not([hidden]))>:not(#gameDlg):not(canvas):not(#leaveDlg){visibility:hidden!important}html.ph:has(#tmEnd:not([hidden]),#gameDlg:not([hidden])) #csTip,html.pp #csTip{display:none!important}
+html.ph #gameDlg{background:#07090f!important;backdrop-filter:none!important;display:block;padding:0}html.ph #gameDlg[hidden]{display:none}html.ph #gameDlg .gd-card{all:revert;box-sizing:border-box!important;position:absolute!important;inset:0!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;transform:none!important;zoom:1!important;animation:none!important;overflow:auto!important;-webkit-overflow-scrolling:touch;clip-path:none!important;background:none!important;border:0;text-align:center;color:#fff;font-family:var(--body);padding:var(--gt) var(--gr) 0 var(--gl)!important;display:flex!important;flex-direction:column;gap:8px}
+html.ph #gameDlg .gd-btns{position:sticky;bottom:0;margin:auto 0 0!important;padding:12px 0 var(--gb);background:linear-gradient(#07090f00,#07090f 12px);display:flex;gap:12px;z-index:3;flex:none}html.ph #gameDlg .gd-btns .btn{flex:1 1 0;height:64px;padding:0 14px;border:0;font:italic 800 27px/1 var(--display);text-transform:uppercase;justify-content:center;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}html.ph :is(#gameDlg,#cerUI) kbd{display:none}
+html.ph #gameDlg .gd-card>*{flex:none}html.ph #gameDlg .gd-stats span,html.ph #gameDlg :is(.ht-row,.ht-clip,.ht-chart,.ht-sh,.ht-p) :is(span,small,i,.gd-k){font-size:15px;letter-spacing:0}html.ph #gameDlg .gd-stats b{font-size:32px}html.ph #gameDlg .gd-log{font-size:17px}html.ph #gameDlg [class*=ht-]{font-size:17px}
+html.ph #gameDlg .gd-k{font-size:17px;letter-spacing:.06em}html.ph #gameDlg h2{font:italic 800 42px/1 var(--display);text-transform:uppercase;margin:0}html.ph #gameDlg .gd-sub{font-size:18px;margin:0;color:#d5d9e3}html.ph #gameDlg .gd-pbp{max-height:none;overflow:visible;font-size:18px;flex:none}html.ph #gameDlg .gd-pbp li{padding:8px 4px}html.ph #gameDlg .gd-pbp li span{font-size:16px}html.ph #gameDlg .gd-field{flex:none;height:30px;margin:0}html.ph #gameDlg .gd-res{margin:4px 0}html.ph #tmEnd .btn{height:58px;padding:0 28px;font:italic 800 25px/1 var(--display);text-transform:uppercase}html.ph #tmEnd p{font-size:18px;color:#d5d9e3}
 #pp #ppGo{position:absolute;right:var(--gr);bottom:var(--gb);width:220px;height:84px;font-size:46px}#pp #ppBack{position:absolute;left:var(--gl);bottom:var(--gb)}
 :is(#pp,#phud) .it{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;transform-origin:0 0}:is(#pp,#phud) .it.off{display:none}
 :is(#pp,#phud) .bt{--bg:rgba(8,12,20,.9);color:#fff;display:grid;place-content:center;justify-items:center;box-sizing:border-box;border-radius:50%;background:rgba(8,12,20,.26);border:2.5px solid rgba(255,255,255,.82);box-shadow:0 0 0 1.5px rgba(8,12,20,.38)}
@@ -73,7 +81,7 @@ html.pp #crosshair{--chS:34px!important;border-width:3px;z-index:57}
 `; document.head.appendChild(st);
 
 const ui = document.createElement('div'); ui.id = 'pp'; ui.hidden = true;
-ui.innerHTML = '<div id="ppTags"></div><div id="ppField" hidden></div><div id="ppHud" hidden></div><button type="button" class="dk cut" id="ppBack" hidden>Other play</button><button type="button" class="gd cut" id="ppGo" hidden>Hike</button><button type="button" id="ppStop" aria-label="Pause" hidden></button>' +
+ui.innerHTML = '<div id="ppTags"></div><div id="ppField" hidden></div><div id="ppHud" hidden></div><button type="button" class="dk cut" id="ppBack" hidden>Other play</button><button type="button" class="gd cut" id="ppGo" hidden>Hike</button><button type="button" id="ppStop" aria-label="Pause" hidden></button><div id="ppSit" hidden></div>' +
   '<section id="ppPick" hidden><header><div class="h">Pick a play</div><div class="h" id="ppDown" style="font-size:26px;color:#ffc94a"></div><i></i><button type="button" class="dk cut" id="ppMenu">Leave</button></header><div class="row"></div></section>' +
   '<section id="ppRes" hidden><div class="big"></div><div class="h" style="font-size:30px"></div><p></p><button type="button" class="gd cut" id="ppNext">Next play</button></section><button type="button" class="dk cut" id="ppAgain" hidden>Watch it again</button>' +
   '<section id="ppHold" hidden><div class="big">Paused</div><div class="bs"><button type="button" class="gd cut" id="ppOn">Keep playing</button><button type="button" class="dk cut" id="ppLay">Move buttons</button><button type="button" class="dk cut" id="ppQuit">Leave</button></div></section>';
@@ -136,7 +144,7 @@ field.addEventListener('pointerdown', e => {
   const left = POS.stick.x + POS.stick.w / 2 < innerWidth / 2;
   if (live && STK.id == null && (inside('stick', x, y, 14) || (left ? x < innerWidth * .4 : x > innerWidth * .6))) { /* on the stick, or anywhere on its side: then the stick comes to the thumb */
     STK.id = e.pointerId; STK.cx = POS.stick.x + POS.stick.w / 2; STK.cy = POS.stick.y + POS.stick.h / 2; if (!inside('stick', x, y, 0)) { STK.cx = x; STK.cy = y; els.stick.style.transform = 'translate(' + (x - POS.stick.w / 2) + 'px,' + (y - POS.stick.h / 2) + 'px) scale(' + LAY.it.stick.s + ')'; } stickTo(x, y); return; }
-  AIM.set(e.pointerId, { x, y, t: performance.now(), run: runner(), pts: [[x, y]], yaw: 0, pit: 0 });
+  AIM.set(e.pointerId, { x, y, t: e.timeStamp, /* the finger's own clock: a slow frame can't eat a swipe */ run: runner(), pts: [[x, y]], yaw: 0, pit: 0 });
 });
 field.addEventListener('pointermove', e => {
   if (e.pointerId === STK.id) { stickTo(e.clientX, e.clientY); return; } const a = AIM.get(e.pointerId); if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; a.x = e.clientX; a.y = e.clientY; if (a.pts) a.pts.push([a.x, a.y]); look(dx, dy, a);
@@ -148,7 +156,7 @@ function look(dx, dy, a) { /* drag to aim: the view turns exactly as far as the 
 }
 function lift(e) {
   if (e.pointerId === STK.id) { stickOff(); return; } const a = AIM.get(e.pointerId); if (!a) return; AIM.delete(e.pointerId); if (a.btn) { els[a.btn].classList.remove('hit'); return; }
-  if (e.type !== 'pointerup' || !a.run || !LAY.swipe || !runner()) return; const g = gesture(a.pts, performance.now() - a.t); if (!g) return;
+  if (e.type !== 'pointerup' || !a.run || !LAY.swipe || !runner()) return; const g = gesture(a.pts, e.timeStamp - a.t); if (!g) return;
   S.yaw = angDiff(S.yaw - a.yaw, 0); S.pitch = clamp(S.pitch - a.pit, -LOOK_MAX, LOOK_MAX); move(g.k, g.d); /* it was a move, not a look: put the view back */
 }
 field.addEventListener('pointerup', lift); field.addEventListener('pointercancel', lift);
@@ -229,7 +237,7 @@ const WHAT = { Quick: 'Short and fast', Intermediate: 'Medium throws', Deep: 'Go
 const seen = new IntersectionObserver(L => L.forEach(x => { if (x.isIntersecting && x.target._p) { x.target.firstChild.innerHTML = playSVG(x.target._p); x.target._p = null; } }), { root: q('.row'), rootMargin: '0px 700px' }); /* a card's picture is drawn just before it scrolls in */
 function call(p) { PB.sel = p.id; PB.flip = false; callSelected(); }
 function pick() {
-  const key = drive.plays + '/' + drive.drive + '/' + drive.los + '/' + drive.down; if (key === pickKey) return; pickKey = key; q('#ppDown').textContent = down(); const row = q('.row'); seen.disconnect(); row.textContent = ''; row.scrollLeft = 0;
+  const key = drive.plays + '/' + drive.drive + '/' + drive.los + '/' + drive.down; if (key === pickKey) return; pickKey = key; q('#ppDown').innerHTML = E(down()) + (S.tm ? '<span style="color:#fff;margin-left:16px">' + fmtClock(S.tm.clock) + '</span>' : ''); const row = q('.row'); seen.disconnect(); row.textContent = ''; row.scrollLeft = 0;
   for (const p of pool()) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cut'; b.innerHTML = '<div></div><b>' + E(p.name) + '</b><span>' + E(p.run || p.rb ? 'Run it yourself' : WHAT[p.type] || p.type || '') + '</span>'; b._p = p; b.onclick = () => call(p); row.appendChild(b); seen.observe(b); }
 }
 
@@ -253,20 +261,28 @@ let resFor = null;
 function result() {
   const r = S.result; if (!r || resFor === r) return; resFor = r; const k = r.kind, y = Math.abs(r.yds || 0), yd = y + (y === 1 ? ' yard' : ' yards'), bad = /int|fumble|sack|inc/.test(k);
   const big = k === 'td' ? 'Touchdown' : k === 'int' ? 'Picked off' : k === 'fumble' ? 'Fumble' : k === 'sack' ? 'Sacked' : k === 'inc' ? 'Incomplete' : r.yds < 0 ? 'Lost ' + y : r.yds === 0 ? 'No gain' : yd, card = document.getElementById('resultCard'), t = c => { const e = card && card.querySelector(c); return e ? e.textContent.trim() : ''; };
-  const o = r.outcome || {}, over = !!o.report; q('#ppRes').classList.toggle('bad', bad); q('#ppRes .big').textContent = big; q('#ppRes .big').classList.toggle('lng', big.length > 8); q('#ppRes .h').textContent = over ? o.head || 'Drive over' : o.head && o.head.toLowerCase() !== big.toLowerCase() ? o.head : down(); q('#ppRes p').textContent = t('.verdict') || (r.grade && r.grade.text) || o.note || ''; q('#ppNext').textContent = over ? 'New drive' : 'Next play';
+  const o = r.outcome || {}, over = !!o.report; q('#ppRes').classList.toggle('bad', bad); q('#ppRes .big').textContent = big; q('#ppRes .big').classList.toggle('lng', big.length > 8); q('#ppRes .h').textContent = over ? o.head || 'Drive over' : o.head && o.head.toLowerCase() !== big.toLowerCase() ? o.head : down(); q('#ppRes p').textContent = t('.verdict') || (r.grade && r.grade.text) || o.note || ''; { const b = document.getElementById('rNext'), c = b && b.cloneNode(true); if (c) c.querySelectorAll('kbd').forEach(x => x.remove()); q('#ppNext').textContent = over && !S.game ? 'New drive' : c && S.mode !== 'drive' || S.game && c ? c.textContent.trim().replace('Drive recap', 'Next') : 'Next play'; }
 }
 
 /* ---------- the score and the clock ---------- */
 const HTML = {}; const put = (k, h) => { if (HTML[k] !== h) { HTML[k] = h; els[k].innerHTML = h; } };
-function chips() { const T = S.tm; put('score', S.mode === 'drive' || S.game ? '<em>' + E(down()) + '</em><small>' + E(yardText(S.los)) + '</small>' + (T && T.game ? '<span>' + T.me + '-' + (T.opp || 0) + '</span>' : '<span>' + drive.points + ' pts</span>') : ''); put('clock', T ? '<span>' + fmtClock(T.clock) + '</span>' : ''); }
+/* the game's extra calls: time-out and spike when the clock is on, field goal and punt when you can kick */
+const SIT = { to: () => tmTimeout(), sp: () => { S.recapPend = null; tmSpike(); }, fg: () => kickFG(), pu: () => punt() }; let sitKey = '';
+function situation(s) {
+  const T = S.tm, L = []; if ((s === 'set' || s === 'pick') && S.state === 'presnap' && !held) { if (T && !T.over && T.run) { if (T.to) L.push(['to', 'Time-out', T.to + ' left']); L.push(['sp', 'Spike it', 'costs a down']); } if (S.game && canKick()) { const d = Math.round(fgDist()); if (d <= 66) L.push(['fg', 'Field goal', d + ' yards']); if (drive.down === 4) L.push(['pu', 'Punt', '']); } }
+  const k = s + L.join(); if (k === sitKey) return; sitKey = k; const e = q('#ppSit'); e.hidden = !L.length; e.className = s; e.innerHTML = L.map(x => '<button type="button" class="dk cut" data-s="' + x[0] + '"><b>' + x[1] + '</b>' + (x[2] ? '<small>' + x[2] + '</small>' : '') + '</button>').join('');
+}
+q('#ppSit').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); SIT[b.dataset.s](); pickKey = ''; sitKey = ''; } });
+function chips() { const T = S.tm; put('score', S.mode === 'highlight' && CH() ? '<em>Goal</em><span>' + E(goalShort(CH())) + '</span>' : S.mode === 'practice' ? '<em>Practice</em><span>' + E((curPlay() || {}).name || '') + '</span>' : S.mode === 'drive' || S.game ? '<em>' + E(down()) + '</em><small>' + E(yardText(S.los)) + '</small>' + (S.game ? '<span>' + S.game.me + '-' + S.game.cpu + '</span>' : '<span>' + drive.points + ' pts</span>') : ''); put('clock', T ? '<span>' + fmtClock(T.clock) + '</span>' : ''); }
 
 /* ---------- which screen is up ---------- */
 let held = false, count = 0;
+const BOARDS = ['gameDlg'];
 const vis = i => { const e = document.getElementById(i); return !!e && !e.hidden; };
-const quiet = () => !vis('recap') && !(typeof TW !== 'undefined' && TW.on) && innerWidth > innerHeight && !(typeof drawerKind !== 'undefined' && drawerKind) && !(typeof HE !== 'undefined' && HE.open) && !(window.PHONEHUD && PHONEHUD.open);
-const mine = () => S.mode === 'drive' && !S.game && !S.tm && !(typeof LOCK !== 'undefined' && LOCK);
+const quiet = () => !document.getElementById('app').classList.contains('cerem') /* a flyover: no hidden Hike under the thumb */ && !vis('recap') && !vis('tmEnd') && !BOARDS.some(vis) && !(typeof TW !== 'undefined' && TW.on) && innerWidth > innerHeight && !(typeof drawerKind !== 'undefined' && drawerKind) && !(typeof HE !== 'undefined' && HE.open) && !(window.PHONEHUD && PHONEHUD.open);
+const mine = () => ['drive', 'practice', 'highlight'].includes(S.mode) && !(typeof LOCK !== 'undefined' && LOCK);
 function screen() { /* the controls are for every mode; the play cards and the result are for Drive */
-  if (!quiet()) return ''; if (PB.open) return mine() && PB.ctx === 'call' ? document.querySelector('#playbook.leaving') ? 'wait' : 'pick' : ''; if (S.state === 'live' || S.state === 'dead') return 'live'; if (!mine()) return ''; return S.state === 'presnap' || S.state === 'snapping' ? 'set' : S.state === 'result' ? 'res' : '';
+  if (!quiet()) return ''; if (PB.open) return mine() && S.mode === 'drive' && PB.ctx === 'call' ? document.querySelector('#playbook.leaving') ? 'wait' : 'pick' : ''; if (S.state === 'live' || S.state === 'dead') return 'live'; if (!mine()) return ''; return S.state === 'presnap' || S.state === 'snapping' ? 'set' : S.state === 'result' ? 'res' : '';
 }
 function hold(on) { if (on === held) return; held = on; clearInterval(count); count = 0; if (on) { stickOff(); AIM.clear(); S.paused = true; q('#ppHold').classList.remove('cnt'); q('#ppHold .big').textContent = 'Paused'; } }
 function goOn() { let n = 3; const b = q('#ppHold .big'); q('#ppHold').classList.add('cnt'); b.textContent = n; clearInterval(count); count = setInterval(() => { if (--n) b.textContent = n; else hold(false); }, 450); } /* a moment to get your thumbs back */
@@ -278,8 +294,8 @@ function tick(now) {
   if (S.state === 'live' && !TW.on && innerWidth < innerHeight) hold(true); if (!s) { if (tags.size) drawTags(false); if (held && S.state === 'live') S.paused = true; return; }
   if (!BX) layout(); show('#ppHold', held); if (S.state === 'live') S.paused = held; else if (held && s !== 'set') hold(false);
   if (s === 'live' && !S.locked) requestLock();
-  if (s === 'pick') { if (quick) { quick = false; call(pool()[0]); return; } pick(); return; } if (s === 'res') { result(); return; }
-  const set = s === 'set' && S.state === 'presnap', run = carrying(), m = s === 'set' ? 'set' : run ? 'run' : 'pass'; show('#ppGo', set && !held); show('#ppBack', set && !held); show('#ppStop', !held);
+  situation(s); if (s === 'pick') { if (quick) { quick = false; call(pool()[0]); return; } pick(); return; } if (s === 'res') { result(); return; }
+  const set = s === 'set' && S.state === 'presnap', run = carrying(), m = s === 'set' ? 'set' : run ? 'run' : 'pass'; show('#ppGo', set && !held); show('#ppBack', set && !held); { const t = S.mode === 'drive' ? 'Other play' : 'Leave', b = q('#ppBack'); if (b.textContent !== t) b.textContent = t; } show('#ppStop', !held);
   const cool = run ? !runMoveOK() || S.t < S.mvReady : !!S.pending || S.phase !== 'pre' || S.state !== 'live', key = m + cool + held;
   if (key !== mode) { mode = key; for (const k in ITEMS) { const d = ITEMS[k], L = LAY.it[k], e = els[k], on = L.on && !held && (d.info || d.all || (m !== 'set' && (d.both || k === 'stick' || (run ? d.run : d.pass)))); e.classList.toggle('off', !on); if (d.info || d.all || k === 'stick') continue; e.classList.toggle('cool', cool); if (d.both && e._r !== run) { e._r = run; e.classList.toggle('run', run); e.innerHTML = run ? d.side < 0 ? CUT : FLIP(CUT) : BALL; } } }
   chips(); if (!HTML.clock) els.clock.classList.add('off'); if (!HTML.score) els.score.classList.add('off');
@@ -288,7 +304,7 @@ function tick(now) {
 }
 q('#ppMenu').onclick = () => leaveToMenu(); q('#ppStop').onclick = () => hold(true); q('#ppOn').onclick = () => S.state === 'live' ? goOn() : hold(false); q('#ppQuit').onclick = () => { hold(false); if (S.state === 'live') S.paused = true; leaveToMenu(); }; q('#ppLay').onclick = () => PHONEHUD.show();
 q('#ppGo').addEventListener('pointerdown', e => { e.preventDefault(); if (S.state === 'presnap') { toEyeView(); startSnap(); } });
-q('#ppBack').onclick = () => openPlaybook('call'); q('#ppAgain').onclick = () => openReplay(S.lastEntry);
+q('#ppBack').onclick = () => S.mode === 'drive' ? openPlaybook('call') : leaveToMenu(); q('#ppAgain').onclick = () => openReplay(S.lastEntry);
 q('#ppNext').onclick = () => { if (S.state === 'result') { S.recapPend = null; rcNext(); } };
 requestAnimationFrame(tick);
 window.PHONEPLAY = { quick() { quick = true; hlwPick(HLW_I.drive, 'drive'); }, screen, pass, plan, press, move, gesture, ITEMS, LAY, POS, els, icons: { BALL, CUT, FLIP }, save, fresh, layout, box, place, open, hits, others, call, pool, get held() { return held; }, get last() { return last; }, redraw() { mode = ''; BX = null; } };
