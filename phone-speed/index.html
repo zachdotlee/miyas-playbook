@@ -49,7 +49,7 @@ $('go').onclick = async () => {
   try { /* the live game page itself, with the guard in front and the counter behind it, so this always tests what is live */
     const [g, G, R] = await Promise.all(['../index.html', 'guard.js', 'run.js'].map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ' did not load'); return r.text(); })));
     const i = g.indexOf('<script'), j = g.lastIndexOf('</body>'), q = s => s + '</' + 'script>'; let h = g.slice(0, i) + '<base href="../">' + q('<script>' + G) + g.slice(i, j < 0 ? g.length : j) + q('<script>' + R) + (j < 0 ? '' : g.slice(j));
-    for (const f of ['setup', 'handsigns', 'rec', 'saw', 'updates', 'replaycam']) h = h.replace('<script src="body/' + f + '.js"></' + 'script>', '');
+    for (const f of ['setup', 'handsigns', 'rec', 'saw', 'updates', 'replaycam']) h = h.replace(new RegExp('<script src="body/' + f + '\\.js(\\?[^"]*)?"></' + 'script>'), '');
     fr = document.createElement('iframe'); fr.allow = 'camera'; fr.title = 'The game, playing by itself'; $('stage').append(fr); const D = fr.contentDocument; D.open(); D.write(h); D.close();
   } catch (x) { finish(null, String(x.message || x)); }
 };

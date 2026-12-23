@@ -7602,7 +7602,7 @@ function waterTick(dt) { waterU.uT.value = (waterU.uT.value + dt * waterU.uMove.
    sf/city.json: the points as base64: 6 counts, then for city, far shore and moving things: points of 9 numbers (x y z, picture u v w, haze, card x y) and the triangle list. If the files cannot be loaded, the old San Francisco map is built instead. */
 const SFN = { u: { t: { value: 0 }, tex: { value: null }, sky: { value: null }, fog: { value: new THREE.Vector4(.77, .84, .91, 0) }, near: { value: new THREE.Vector2(1e6, 2e6) }, dim: { value: 1 }, p: { value: Array.from({ length: 23 }, () => new THREE.Vector4(0, -99, 0, 0)) }, q: { value: Array.from({ length: 23 }, () => new THREE.Vector4(1, 0, 0, 0)) } }, old: LAZYB.sf, data: null, bad: false,
   dir: window.SF_DIR || 'sf/',
-  load() { return SFN.p || (SFN.p = (async () => { const low = gfxLow(), im = f => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => 0) : Promise.resolve()).then(() => ok(i)); i.onerror = () => no(new Error(f)); i.src = f; });
+  load() { return SFN.p || (SFN.p = (async () => { const phone = matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) <= 520, low = phone || gfxLow(), /* the big picture takes about 125 MB of graphics memory, too much for a phone */ im = f => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => 0) : Promise.resolve()).then(() => ok(i)); i.onerror = () => no(new Error(f)); i.src = f; });
       const [b, a, s] = await Promise.all([fetch(SFN.dir + 'city.json').then(r => { if (!r.ok) throw new Error('sf/city.json ' + r.status); return r.json(); }).then(j => { const t = atob(j.b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); SFN.lom = j.lom; return u.buffer; }), im(low ? SFN.dir + 'city-s.webp' : SFN.dir + 'city.webp'), im(SFN.dir + 'sky.webp')]);
       const n = new Uint32Array(b, 0, 6), G = []; let o = 24; for (let k = 0; k < 3; k++) { const v = new Float32Array(b, o, n[k * 2] * 9); o += v.byteLength; const i = new Uint16Array(b, o, n[k * 2 + 1]); o += Math.ceil(i.byteLength / 4) * 4; G.push([v, i]); }
       return SFN.data = { G, a, s }; })().catch(e => { SFN.bad = true; console.warn('San Francisco pictures', e); })); },
@@ -29316,8 +29316,8 @@ const N = +(process.env.N || 100), BEH = (process.env.BEH || 'stand,step').split
 <script src="body/setup.js?v=82b98cf6"></script>
 <script src="body/replaycam.js?v=188ca707"></script>
 <script src="body/handsigns.js?v=035b257b"></script>
-<script src="body/rec.js?v=146f5a3b"></script>
-<script src="body/saw.js?v=df38d041"></script>
+<script src="body/rec.js?v=2fee1e8d"></script>
+<script src="body/saw.js?v=088f6680"></script>
 <script src="body/updates.js?v=7461c829"></script>
 <script src="hall/phone.js?v=d81b0770"></script>
 <script src="hall/phone-play.js?v=abcd8307"></script>
