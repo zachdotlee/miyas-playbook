@@ -14149,6 +14149,7 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '541', d: '2026-12-22', t: 'More camera readings while you play', items: ['On your own site, while your camera is on, the game draws 60 pictures a second in place of 120. That leaves more room for reading your throws, so it looks at you more often and answers sooner.', 'A small hitch when a play sets up is gone. Nothing looks different.'] },
   { v: '540', d: '2026-12-22', img: [['upd/v540-1.webp', 'A receiver and a lineman, before and now', 1200, 560], ['upd/v540-2.webp', 'Standing and on a high catch, before and now', 1200, 560]], t: 'Better player shape', items: ['Knees are thicker, lower legs are longer, helmets are a bit smaller and pants stretch smoothly across the back, so players look more like real NFL players.', 'Every player has full-length arms now, you at QB too. The elbows bend a little more so the hands still meet the ball.'] },
   { v: '539', d: '2026-12-22', img: [['upd/v539-1.webp', 'New uniforms, and two of the looks you can pick', 1200, 560], ['upd/v539-2.webp', 'The new picker in Settings', 1200, 324]], t: 'NFL-style uniforms', items: ['Helmets, sleeves and pants have a thick stripe with a line on each side, the numbers are bold blocks, and the socks are colored on top and white below.', 'Settings, Look, Uniforms is short now: pick a look, a jersey and a stripe, or your own two colors. The rest matches by itself.'] },
   { v: '538', d: '2026-12-22', img: [['upd/v538-1.webp', 'Settings, sorted', 1600, 836], ['upd/v538-2.webp', 'Updates, one line per day', 1600, 836]], t: 'Settings sorted, updates kept short', items: ['Settings shows about half as many rows. The ones you rarely touch are under More in each group.', 'Settings that did nearly the same thing are now one row, like Wind and Defense card. Everything you had set stays.', 'The two replay camera distances are changed in the replay itself.', 'This list is one line per day now. Click a day, then a line, for the notes and pictures.'] },
@@ -21359,7 +21360,16 @@ function ballShadow() { const b = ballGroup.position; let on = ballGroup.visible
 function lowfxSync() { const s = gfxLow(); if (s !== lowfxSync.s) { lowfxSync.s = s; if (app.classList.contains('lowfx') !== s) app.classList.toggle('lowfx', s); } }
 function menuLook() { const menu = PB.ctx === 'menu', home = menu && PB.menu === 'drive', pbEl = document.getElementById('playbook'); /* (v506) not PB_EL: the first menu opens while the page loads, before that const exists, and this threw */ pbEl.classList.toggle('pb-menu', menu); if (menu) lowfxSync();
   const bar = $('#pbDetail .pb-actionbar'); if (home && bar && !bar.querySelector('.zp-home')) { try { const z = document.createElement('button'); z.type = 'button'; z.className = 'btn zp-home'; z.textContent = 'Zach\u2019s playbook: tier ' + ZPB.t + ' of ' + ZPB_T.length; z.onclick = e => { e.stopPropagation(); zpvOpen(); }; bar.appendChild(z); } catch (e) {} } }
+/* GRAPHICS PROGRAMS ARE KEPT. three.js deletes a program when the last material using it is disposed. The labels over the players are made new for every play, so their program was thrown away and
+   compiled again at every set-up, a small hitch each time. Counting one extra user on every program keeps it for good. There are only a few dozen different ones. */
+const keepPrograms = () => { const L = renderer.info.programs; if (!L || !L.length || L[L.length - 1].kept) return; for (const g of L) if (!g.kept) { g.kept = true; g.usedTimes++; } }; /* new ones go on the end of the list */
+/* CAMERA MODE IS HELD AT 60. Drawing and body reading share one graphics chip: on a 120 Hz screen, drawing every picture leaves the reader fewer looks a second and makes each one later.
+   So while a camera is on, a picture that comes less than 11 ms after the last one is skipped: 120 Hz becomes an even 60, 144 Hz becomes 72, and 60, 75 and 90 Hz screens keep every picture.
+   A skipped picture changes nothing and leaves lastT alone, so the next one carries its time and plays run at the same speed. Replays are not held back: nothing is thrown in them. */
+const CAM_GAP = 11;
+const camHold = () => { const B = window.BODY, v = B && !B.couch && B.vid; return !!(v && v.srcObject && v.srcObject.active) && S.state !== 'replay'; };
 function frame(now) {
+  if (now - lastT < CAM_GAP && now > lastT && camHold()) { requestAnimationFrame(frame); return; }
   if (S.state !== 'replay' && (app.classList.contains('replay') || app.classList.contains('cine'))) { app.classList.remove('replay', 'cine'); const cn = $('#cine'); if (cn) cn.hidden = true; RP.cine = null; $('#replaybar').hidden = true; } // never leave the replay frame over the game
   if (S.state === 'presnap' && S.presnapView !== 'eye' && app.classList.contains('pov')) app.classList.remove('pov');
   if (S.state === 'presnap' && !((frame.ps = (frame.ps || 0) + 1) % 15)) try { placeSnap(); } catch (e) {} /* (v344) re-check where QB view > Snap fits a few times a second before the snap: it was only measured when the HUD updated, often while a card was still opening, so it got stuck under the scorebug (Zach: it should be up top) */
@@ -21399,7 +21409,7 @@ function frame(now) {
   doThumb();
   let mevR = null; try { rpLoveSync(); mevR = mevFrame(dt); } catch (e) { MEV.cine = null; reportErr(e); }
   if (MAPWARM.screen) { MAPWARM.screen = false; warmScreen(); } // the screen's own first draw of this map, one pixel, inside a normal frame
-  sepAll(dt); groundAll(); contactPre(dt); povBodyPre(dt); ballShadow(); renderer.render(scene, camera); pipRender(); povBodyPost(); povHandBallPost(); contactPost(); if (EXP.on) exportTick(); if (mevR) mevR();
+  sepAll(dt); groundAll(); contactPre(dt); povBodyPre(dt); ballShadow(); renderer.render(scene, camera); keepPrograms(); pipRender(); povBodyPost(); povHandBallPost(); contactPost(); if (EXP.on) exportTick(); if (mevR) mevR();
 }
 /* =====================================================================
    QB IQ (Prompt 19): a learning mode beside Drive. Same flow as Drive, no play clock.
