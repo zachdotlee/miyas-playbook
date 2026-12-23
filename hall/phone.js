@@ -153,7 +153,7 @@ html.ph #hlRoom.hlp .hlp-kw{columns:1}html.phL #hlRoom.hlp .hlp-kw{columns:2}
 
 
 html.ph #hlRoom.hlp[data-pg=settings] #drawer #setFind{top:var(--gt);right:calc(var(--gr) + 54px);width:168px;height:44px;font-size:16px}
-html.ph #hlRoom.hlp .setpane{padding:12px 14px 4px}html.ph #hlRoom.hlp #drawer .sethelp{display:none}
+html.ph #hlRoom.hlp #drawer .setpane :is(input[type=range],select,.btn){min-height:44px}html.ph #hlRoom.hlp .setpane{padding:12px 14px 4px}html.ph #hlRoom.hlp #drawer .sethelp{display:none}
 html.phL #hlRoom.hlp .hlp-main,html.phL #hlRoom.hlp #drawer #drawerBody{grid-template-columns:230px minmax(0,1fr);gap:12px}html.phL #hlRoom.hlp[data-pg=updates] .hlp-main{grid-template-columns:minmax(0,1fr)}html.phL #hlRoom.hlp #drawer .setnav .guidelink{margin:10px 14px 0}html.phL #hlRoom.hlp .why{grid-template-columns:1fr 1fr;gap:14px 0}
 /* My locker */
 html.ph #hlRoom.clips.sm .hlrC-st{padding-top:var(--hh);padding-bottom:var(--gb)}html.ph #hlRoom.clips.sm .hlrC-top h1{position:absolute;left:calc(var(--gl) + 56px);top:var(--gt);height:44px;align-items:center;font-size:27px}html.ph #hlRoom.clips.sm .hlrC-top h1 small{display:none}
