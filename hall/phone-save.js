@@ -39,7 +39,7 @@ frame = function (now) {
   const g = gap(now); if (now - last < g - 6 && now >= last) { requestAnimationFrame(frame); return; }
   const a = perfAcc, k = perfN, thin = g > FULL || now - last > 1.6 * FULL && pg > FULL; last = now; pg = g; frame0(now);
   if (perfN > k) { if (thin) { perfAcc = a; perfN = k; } else if (slowPhone) perfAcc = a + (perfAcc - a) / 2; } /* the game judges its own speed by the time between pictures: only full speed ones count */
-  look(now);
+  look(now); ROOMS.tick(now);
 };
 let pg = FULL;
 /* a room's page covers the locker room completely: after the walk in, the picture behind it isn't painted again until you walk out */
@@ -47,10 +47,23 @@ const draw0 = renderer.render; renderer.render = function (sc, cam) { if (TW.on 
 /* glows that pulse on cards nobody can see on a phone (the computer's play card, defense card, Snap button and guide button) kept the page repainting */
 { const st = document.createElement('style'); st.textContent = 'html.ph :is(#playCard,#defCard,#bSnap) :is(*,::before,::after),html.ph:not(.pp) #pbGuide{animation-play-state:paused!important}'; document.head.appendChild(st); }
 
+/* ---------- the rooms' pictures leave the graphics memory while a game is on ----------
+   About 170 MB of locker room pictures stayed there during every play. Three seconds after the rooms close they are let go, one a picture. When the rooms come back they are put back the way the page loads them the first time:
+   the big round picture at once, the doorways one a picture. Nothing is downloaded again. */
+const ROOMS = { gone: false, todo: [], back: [], off: 0,
+  list() { const T = new Set(); if (HLW.ps) HLW.ps.traverse(o => { for (const m of [].concat(o.material || [])) { const add = t => { if (t && t.isTexture && t.image && t.image.src && t.image.width * t.image.height > 4e5) T.add(t); }; for (const k in m) add(m[k]); if (m.uniforms) for (const k in m.uniforms) add(m.uniforms[k].value); } }); return T; },
+  tick(now) {
+    if (TW.on) { ROOMS.off = 0; ROOMS.todo.length = 0; ROOMS.gone = false; const b = ROOMS.back.shift(); if (b) b(); return; }
+    if (!ROOMS.off) ROOMS.off = now; const t = ROOMS.todo.pop(); if (t) return t(); if (ROOMS.gone || now - ROOMS.off < 3000) return; ROOMS.gone = true; const T = ROOMS.list();
+    if (typeof HLK !== 'undefined') for (const k in HLK) { const K = HLK[k], M = K && K.g && K.g.children.find(o => o.material && o.material.uniforms && o.material.uniforms.k0), U = M && M.material.uniforms; if (!U || !K.n) continue; for (let i = 0; i < K.n; i++) { const u = U['k' + i], t = u && u.value; if (!t || !T.has(t) || !(K.got & 1 << i)) continue; T.delete(t);
+      ROOMS.todo.push(() => { if (!ROOMS.none) { ROOMS.none = new THREE.DataTexture(new Uint8Array([12, 14, 20, 255]), 1, 1, THREE.RGBAFormat); ROOMS.none.needsUpdate = true; } u.value = ROOMS.none; K.got &= ~(1 << i); if (!i) K.g.visible = false; t.dispose(); const put = () => { try { renderer.initTexture(t); } catch (e) {} u.value = t; K.got |= 1 << i; if (!i) K.g.visible = true; }; if (i) ROOMS.back.push(put); else ROOMS.back.unshift(put); }); } }
+    if (typeof fieldTexCache !== 'undefined') for (const k in fieldTexCache) { const t = fieldTexCache[k]; if (t && t.isTexture && t !== field.material.map) T.add(t); } /* and the painted fields of maps you are not on, 9 MB each */
+    T.forEach(t => ROOMS.todo.push(() => t.dispose())); } };
+
 /* ---------- Save battery ---------- */
 const soft = () => { if (!on || curPR <= SHARP) return; perfCap = SHARP; curPR = SHARP; renderer.setPixelRatio(curPR); resize(); };
 const gfx0 = applyGfx; applyGfx = function () { const r = gfx0.apply(this, arguments); soft(); return r; };
 function set(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} applyGfx(); }
 soft();
-window.PHONESAVE = { get on() { return on; }, set, get gap() { return pg; }, get low() { return slowPhone; } };
+window.PHONESAVE = { ROOMS, get on() { return on; }, set, get gap() { return pg; }, get low() { return slowPhone; } };
 })();
