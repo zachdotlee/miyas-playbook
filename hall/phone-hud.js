@@ -38,10 +38,10 @@ function put(k, r, glide) { /* exactly where the finger says, to the pixel */
   R[k] = r; const e = C[k], t = 'translate(' + r.x.toFixed(2) + 'px,' + r.y.toFixed(2) + 'px)'; e.classList.toggle('glide', !!glide); e.style.transform = t + ' scale(' + LAY.it[k].s.toFixed(4) + ')'; e.style.opacity = LAY.it[k].o;
   if (k === sel) { mark.hidden = false; mark.classList.toggle('glide', !!glide); mark.style.transform = t; mark.style.width = r.w.toFixed(1) + 'px'; mark.style.height = r.h.toFixed(1) + 'px'; }
 }
-function keep(k) { const r = R[k], a = BX.r - BX.l - r.w, b = BX.b - BX.t - r.h; LAY.it[k].u = a > 0 ? clamp01((r.x - BX.l) / a) : 0; LAY.it[k].v = b > 0 ? clamp01((r.y - BX.t) / b) : 0; }
+function keep(k) { if (LAY.it.pl.ab) { LAY.it.pl.ab = false; if (k !== 'pl' && R.pl) keep('pl'); } /* once anything is moved, the left pass stays where it is instead of following the joystick */ const r = R[k], a = BX.r - BX.l - r.w, b = BX.b - BX.t - r.h; LAY.it[k].u = a > 0 ? clamp01((r.x - BX.l) / a) : 0; LAY.it[k].v = b > 0 ? clamp01((r.y - BX.t) / b) : 0; }
 function draw() { /* everything from the saved layout */
   P.layout(); BX = P.box(); stage.textContent = ''; R = {}; C = {};
-  for (const k of KS) { if (!LAY.it[k].on) continue; const e = P.els[k].cloneNode(true); e.classList.remove('off', 'cool', 'hit'); e.style.pointerEvents = 'none'; if (k === 'score') e.innerHTML = '<em>3rd &amp; 6</em><small>Own 42</small><span>7 pts</span>'; else if (k === 'clock') e.innerHTML = '<span>1:42</span>'; else if (k === 'stick') e.firstChild.style.transform = ''; else if (ITEMS[k].both) { e.classList.remove('run'); e.innerHTML = P.icons.BALL; } C[k] = e; stage.appendChild(e); const p = P.POS[k]; put(k, { x: p.x, y: p.y, w: p.w, h: p.h }); }
+  for (const k of KS) { if (!LAY.it[k].on) continue; const e = P.els[k].cloneNode(true); e.classList.remove('off', 'cool', 'hit', 'aside', 'lk'); e.style.pointerEvents = 'none'; if (k === 'score') e.innerHTML = '<em>3rd &amp; 6</em><small>Own 42</small><span>7 pts</span>'; else if (k === 'clock') e.innerHTML = '<span>1:42</span>'; else if (k === 'stick') e.firstChild.style.transform = ''; else if (ITEMS[k].both) { e.classList.remove('run'); e.innerHTML = P.icons.BALL; } C[k] = e; stage.appendChild(e); const p = P.POS[k]; put(k, { x: p.x, y: p.y, w: p.w, h: p.h }); }
   if (sel && !LAY.it[sel].on) sel = null; pick(sel);
 }
 

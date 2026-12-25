@@ -31,10 +31,13 @@ const ITEMS = {
   edgeL: { n: 'Left edge', w: 62, h: 190, u: 0, v: .3, both: 1, side: -1, edge: 1 },
   edgeR: { n: 'Right edge', w: 62, h: 190, u: 1, v: .3, both: 1, side: 1, edge: 1 }
 };
-const fresh = () => { const L = { v: 1, swipe: true, aim: 1, cam: 'eye', it: {} }; for (const k in ITEMS) L.it[k] = { u: ITEMS[k].u, v: ITEMS[k].v, s: 1, o: 1, on: !!ITEMS[k].on }; return L; };
+const fresh = () => { const L = { v: 2, swipe: true, aim: 1, cam: 'eye', it: {} }; for (const k in ITEMS) L.it[k] = { u: ITEMS[k].u, v: ITEMS[k].v, s: 1, o: 1, on: !!ITEMS[k].on, ab: k === 'pl' }; return L; }; /* ab: the left pass sits right above the joystick on every screen height, until the player moves something */
 const LAY = fresh();
 const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
-function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || !o.it) return; LAY.swipe = o.swipe !== false; LAY.aim = num(o.aim, .4, 2.5, 1); LAY.cam = o.cam === 'back' ? 'back' : 'eye'; for (const k in LAY.it) { const a = o.it[k], d = LAY.it[k]; if (a) LAY.it[k] = { u: num(a.u, 0, 1, d.u), v: num(a.v, 0, 1, d.v), s: num(a.s, .6, 2, 1), o: num(a.o, .2, 1, d.o), on: k === 'stick' ? true : !!a.on }; } } catch (e) {} }
+let movedUp = false;
+function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || !o.it) return; LAY.swipe = o.swipe !== false; LAY.aim = num(o.aim, .4, 2.5, 1); LAY.cam = o.cam === 'back' ? 'back' : 'eye'; for (const k in LAY.it) { const a = o.it[k], d = LAY.it[k]; if (a) LAY.it[k] = { u: num(a.u, 0, 1, d.u), v: num(a.v, 0, 1, d.v), s: num(a.s, .6, 2, 1), o: num(a.o, .2, 1, d.o), on: k === 'stick' ? true : !!a.on, ab: k === 'pl' && !!a.ab }; }
+  /* saved before the left pass moved up: a left pass and a joystick nobody ever touched go to the new spot, anything the player placed stays */
+  if (!(o.v >= 2)) { const p = LAY.it.pl, j = LAY.it.stick; if (p.s === 1 && Math.abs(p.u - ITEMS.pl.u) < 1e-6 && p.v === 1 && j.s === 1 && Math.abs(j.u - ITEMS.stick.u) < 1e-6 && j.v === 1) { p.ab = true; movedUp = true; } } } catch (e) {} }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(LAY)); return true; } catch (e) { return false; } };
 load();
 
@@ -79,7 +82,8 @@ html.ph #gameDlg .gd-k{font-size:17px;letter-spacing:.06em}html.ph #gameDlg h2{f
 :is(#pp,#phud) .bt.run{border-color:#ffc94a;color:#ffc94a}:is(#pp,#phud) .bt.cool{color:rgba(255,255,255,.45);border-color:rgba(255,255,255,.4)}:is(#pp,#phud) .bt.hit{background:rgba(255,255,255,.42)}
 #pp .it.thru{background:none;border-color:rgba(255,255,255,.5);box-shadow:none}#pp .it.thru>*{opacity:.28}
 :is(#pp,#phud) .stk{box-sizing:border-box;border-radius:50%;background:rgba(8,12,20,.2);border:2.5px solid rgba(255,255,255,.6);box-shadow:0 0 0 1.5px rgba(8,12,20,.3)}
-:is(#pp,#phud) .stk i{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:rgba(255,255,255,.62);will-change:transform}
+:is(#pp,#phud) .stk i{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:rgba(255,255,255,.62);will-change:transform;display:grid;place-items:center}:is(#pp,#phud) .stk i svg{display:none;width:58%;height:58%;color:#14110a}#pp .stk.lk{border-color:#ffc94a}#pp .stk.lk i{background:#ffc94a}#pp .stk.lk i svg{display:block}#pp .bt.aside{visibility:hidden}
+#ppLk{position:absolute;left:0;top:0;width:64px;height:64px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;pointer-events:none;color:#fff;background:rgba(8,12,20,.45);border:2.5px solid rgba(255,255,255,.8)}#ppLk[hidden]{display:none}#ppLk svg{width:34px;height:34px}#ppLk.arm{background:#ffc94a;border-color:#ffc94a;color:#14110a}
 :is(#pp,#phud) .chip{background:rgba(8,12,20,.5);border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px;font:italic 800 24px/1 var(--display);text-transform:uppercase;white-space:nowrap;letter-spacing:0;color:#fff}:is(#pp,#phud) .chip span{color:#fff}:is(#pp,#phud) .chip em{color:#ffc94a;font-style:inherit}:is(#pp,#phud) .chip small{font:600 16px/1 var(--body);letter-spacing:0;text-transform:none;color:#cfd4df}
 #pp #ppStop{position:absolute;right:var(--gr);top:var(--gt);width:52px;height:52px;border-radius:16px;box-sizing:border-box;background:rgba(8,12,20,.26);border:2px solid rgba(255,255,255,.82);box-shadow:0 0 0 1.5px rgba(8,12,20,.38);display:grid;place-items:center}#ppStop::before{content:'';width:18px;height:20px;border:solid #fff;border-width:0 6px;box-sizing:border-box}
 #ppHold{position:absolute;inset:0;background:rgba(6,7,11,.72);pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:26px;padding:var(--gt) var(--gr) var(--gb) var(--gl)}#ppHold .big{font:italic 800 84px/.9 var(--display);text-transform:uppercase}#ppHold .bs{display:grid;gap:12px;width:270px}#ppHold.cnt .bs{display:none}#pp #ppOn{height:78px;font-size:40px}
@@ -88,7 +92,7 @@ html.ph #gameDlg .gd-k{font-size:17px;letter-spacing:.06em}html.ph #gameDlg h2{f
 `; document.head.appendChild(st);
 
 const ui = document.createElement('div'); ui.id = 'pp'; ui.hidden = true;
-ui.innerHTML = '<div id="ppTags"></div><div id="ppField" hidden></div><div id="ppHud" hidden></div><button type="button" class="dk cut" id="ppBack" hidden>Other play</button><button type="button" class="gd cut" id="ppGo" hidden>Hike</button><button type="button" id="ppStop" aria-label="Pause" hidden></button><div id="ppSit" hidden></div>' +
+ui.innerHTML = '<div id="ppTags"></div><div id="ppField" hidden></div><div id="ppHud" hidden><div id="ppLk" hidden><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5"><path d="M15 22V15a9 9 0 0 1 18 0V22"/><path d="M10 22H38V41H10Z" fill="currentColor" stroke="none"/></svg></div></div><button type="button" class="dk cut" id="ppBack" hidden>Other play</button><button type="button" class="gd cut" id="ppGo" hidden>Hike</button><button type="button" id="ppStop" aria-label="Pause" hidden></button><div id="ppSit" hidden></div>' +
   '<section id="ppPick" hidden><header><div class="h" id="ppDown"></div><div class="tabs"></div><button type="button" class="dk cut" id="ppWhere" hidden></button><button type="button" class="dk cut" id="ppMenu">Leave</button></header><div class="row"></div><div id="ppBig" hidden><button type="button" class="cut" id="ppBigP" aria-label="Play it"></button><div id="ppBigR"><div class="h"></div><div class="rd"></div><p></p><div class="bs"><button type="button" class="dk cut" id="ppAll">All plays</button><button type="button" class="dk cut" id="ppFlip">Flip it</button><button type="button" class="dk cut" id="ppFav" aria-label="Favorite">' + heartSVG + '</button></div><button type="button" class="gd cut" id="ppCall">Play it</button></div></div><div id="ppSpot" hidden></div></section>' +
   '<section id="ppRes" hidden><div class="big"></div><div class="h" style="font-size:30px"></div><p></p><button type="button" class="gd cut" id="ppNext">Next play</button></section><button type="button" class="dk cut" id="ppAgain" hidden>Watch it again</button><button type="button" class="gd cut" id="ppRound" hidden>New round</button>' +
   '<section id="ppHold" hidden><div class="big">Paused</div><div class="bs"><button type="button" class="gd cut" id="ppOn">Keep playing</button><button type="button" class="dk cut" id="ppLay">Move buttons</button><button type="button" class="dk cut" id="ppQuit">Leave</button></div></section>';
@@ -102,13 +106,13 @@ requestLock = function () { S.lockFailed = false; S.locked = true; const e = doc
 const els = {}, POS = {};
 function build(k) {
   const d = ITEMS[k], e = document.createElement('div'); e.className = 'it ' + (k === 'stick' ? 'stk' : d.info ? 'chip' : 'bt' + (d.edge ? ' edge' : d.both ? '' : d.all ? ' cam' : ' sm')); e.dataset.k = k; e.style.width = d.w + 'px'; e.style.height = d.h + 'px';
-  e.innerHTML = k === 'stick' ? '<i></i>' : d.info ? '' : (d.ic || BALL); els[k] = e; q('#ppHud').appendChild(e); return e;
+  e.innerHTML = k === 'stick' ? '<i><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5"><path d="M15 22V15a9 9 0 0 1 18 0V22"/><path d="M10 22H38V41H10Z" fill="currentColor" stroke="none"/></svg></i>' : d.info ? '' : (d.ic || BALL); els[k] = e; q('#ppHud').appendChild(e); return e;
 }
 for (const k in ITEMS) build(k);
 const probe = document.createElement('div'); probe.id = 'ppSafe'; document.body.appendChild(probe); function box() { const r = probe.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; } /* the screen without the cutout, the corners and the home bar */
-let BX = null;
+const UP = 6; let BX = null;
 function place(k) { /* the saved 0 to 1 spot, turned into pixels for this screen */
-  const L = LAY.it[k], d = ITEMS[k], w = d.w * L.s, h = d.h * L.s, x = BX.l + (BX.r - BX.l - w) * L.u, y = BX.t + (BX.b - BX.t - h) * L.v, e = els[k];
+  const L = LAY.it[k], d = ITEMS[k], w = d.w * L.s, h = d.h * L.s, x0 = BX.l + (BX.r - BX.l - w) * L.u, x = L.ab && POS.stick ? Math.min(BX.r - w, Math.max(BX.l, POS.stick.x + (POS.stick.w - w) / 2)) : x0, y0 = BX.t + (BX.b - BX.t - h) * L.v, j = L.ab && POS.stick, y = j ? Math.max(BX.t, j.y - h - UP) : y0, e = els[k];
   POS[k] = { x, y, w, h }; e.style.transform = 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + L.s.toFixed(4) + ')'; e.style.opacity = L.o;
 }
 const GAP = 4, hits = (a, b) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
@@ -120,7 +124,7 @@ function open(k, r, O) { /* the nearest spot to r where button k touches nothing
   return best;
 }
 function layout() { /* a layout made on a taller screen (no Safari bar) can be tight on a shorter one: then a button slides over, and the saved spot stays as it was */
-  const b = box(); if (b.r - b.l < 50) return; BX = b; const done = [stopBox()]; for (const k in ITEMS) { place(k); if (!LAY.it[k].on) continue; const p = POS[k], q = done.some(o => hits(p, o)) ? open(k, p, done) : null; if (q) { p.x = q.x; p.y = q.y; els[k].style.transform = 'translate(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px) scale(' + LAY.it[k].s.toFixed(4) + ')'; } done.push(p); }
+  const b = box(); if (b.r - b.l < 50) return; BX = b; if (movedUp) { movedUp = false; for (const k in ITEMS) place(k); if (Object.keys(ITEMS).some(k => k !== 'pl' && LAY.it[k].on && hits(POS.pl, POS[k]) && !(k === 'score' && !LAY.it.score.u && !LAY.it.score.v))) LAY.it.pl.ab = false; } /* something of the player's is already up there: leave it all as it was */ const done = [stopBox()]; for (const k in ITEMS) { place(k); if (!LAY.it[k].on) continue; const p = POS[k], q = done.some(o => hits(p, o)) ? open(k, p, done) : null; if (q) { p.x = q.x; p.y = q.y; els[k].style.transform = 'translate(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px) scale(' + LAY.it[k].s.toFixed(4) + ')'; } done.push(p); }
 }
 addEventListener('resize', () => { BX = null; });
 
@@ -128,7 +132,7 @@ addEventListener('resize', () => { BX = null; });
 const STK = { id: null, f: 0, s: 0, cx: 0, cy: 0 }, AIM = new Map(); let forced = null, snapAt = 0;
 const mi0 = moveInput;
 moveInput = function () { /* the stick is the same as W A S D, with every angle in between */
-  const r = mi0(); if (forced) return forced; if (STK.id == null || (!STK.f && !STK.s) || PRE.stepping) return r;
+  const r = mi0(); if (forced) return forced; if (STK.id == null && !STK.lock || (!STK.f && !STK.s) || PRE.stepping) return r;
   const w = KEYS.w, s = KEYS.s; KEYS.w = true; KEYS.s = false; const ok = mi0().f === 1; KEYS.w = w; KEYS.s = s; return ok ? { f: STK.f, s: STK.s } : r;
 };
 const runner = () => S.state === 'live' && S.carrier === qbP && S.crossed, carrying = () => S.state === 'live' && (S.rbCarry || (curPlay() || {}).run || S.crossed);
@@ -136,7 +140,14 @@ function stickTo(x, y) {
   const R = POS.stick.w * .36, dx = x - STK.cx, dy = y - STK.cy, L = Math.hypot(dx, dy), k = L > R ? R / L : 1; els.stick.firstChild.style.transform = 'translate(' + (dx * k / LAY.it.stick.s).toFixed(1) + 'px,' + (dy * k / LAY.it.stick.s).toFixed(1) + 'px)';
   if (L < R * .24) { STK.f = STK.s = 0; return; } let f = -dy / L, s = dx / L; if (Math.abs(f) < .2) { f = 0; s = Math.sign(s); } else if (Math.abs(s) < .16) { s = 0; f = Math.sign(f); } STK.f = f; STK.s = s;
 }
-function stickOff() { STK.id = null; STK.f = STK.s = 0; els.stick.firstChild.style.transform = ''; if (BX) els.stick.style.transform = 'translate(' + POS.stick.x.toFixed(2) + 'px,' + POS.stick.y.toFixed(2) + 'px) scale(' + LAY.it.stick.s.toFixed(4) + ')'; }
+/* KEEP RUNNING: drag the stick straight up, well past its ring, and let go: he keeps running forward and the thumb is free. A lock shows on the way there, and turns gold where letting go will hold.
+   A normal push ends at the ring; this is most of an inch further. The left pass sits in that spot, so it steps aside while the thumb is on its way, and is back the moment you let go. A finger that began on the stick can never press it.
+   Touch the stick side again to take over. The end of the play or a pause lets go too. */
+const LK = q('#ppLk'), far = () => { const w = POS.stick.w; return Math.max(w * .68, Math.min(w * .83, STK.cy - BX.t - 6)); };
+function lockAt(x, y) { const w = POS.stick.w, up = STK.cy - y, on = S.state === 'live' && up > w * .5 && Math.abs(x - STK.cx) < up * .6, F = far(); STK.arm = on && up >= F; LK.hidden = !on; els.pl.classList.toggle('aside', on && Math.abs(POS.pl.x + POS.pl.w / 2 - STK.cx) < POS.pl.w && POS.pl.y < STK.cy);
+  if (on) { LK.classList.toggle('arm', STK.arm); LK.style.opacity = STK.arm ? 1 : (.35 + .5 * clamp((up - w * .5) / (F - w * .5), 0, 1)).toFixed(2); LK.style.transform = 'translate(' + (STK.cx - 32).toFixed(1) + 'px,' + (STK.cy - F - 32).toFixed(1) + 'px)'; } }
+function lockOn() { stickOff(); STK.lock = true; STK.f = 1; STK.s = 0; els.stick.classList.add('lk'); els.stick.firstChild.style.transform = 'translate(0,' + (-ITEMS.stick.w * .36).toFixed(1) + 'px)'; }
+function stickOff() { STK.id = null; STK.f = STK.s = 0; STK.lock = STK.arm = false; LK.hidden = true; els.pl.classList.remove('aside'); els.stick.classList.remove('lk'); els.stick.firstChild.style.transform = ''; if (BX) els.stick.style.transform = 'translate(' + POS.stick.x.toFixed(2) + 'px,' + POS.stick.y.toFixed(2) + 'px) scale(' + LAY.it.stick.s.toFixed(4) + ')'; }
 const inside = (k, x, y, m) => { const p = POS[k]; return p && x >= p.x - m && x <= p.x + p.w + m && y >= p.y - m && y <= p.y + p.h + m; };
 function under(x, y) { /* the button under a finger, with a little slack; a big edge button reaches all the way to the glass edge */
   let best = null, bd = 1e9; for (const k in ITEMS) { const d = ITEMS[k]; if (k === 'stick' || d.info || els[k].classList.contains('off')) continue; const p = POS[k], ed = d.edge && (d.side < 0 ? x < p.x + p.w && y > p.y - 10 && y < p.y + p.h + 10 && p.x < innerWidth / 2 : x > p.x && y > p.y - 10 && y < p.y + p.h + 10 && p.x > innerWidth / 2); if (!ed && !inside(k, x, y, 12)) continue; const c = Math.hypot(x - p.x - p.w / 2, y - p.y - p.h / 2); if (c < bd) { bd = c; best = k; } }
@@ -150,11 +161,11 @@ field.addEventListener('pointerdown', e => {
   if (k) { press(k); els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, btn: k }); return; }
   const left = POS.stick.x + POS.stick.w / 2 < innerWidth / 2;
   if (live && STK.id == null && (inside('stick', x, y, 14) || (left ? x < innerWidth * .4 : x > innerWidth * .6))) { /* on the stick, or anywhere on its side: then the stick comes to the thumb */
-    STK.id = e.pointerId; STK.cx = POS.stick.x + POS.stick.w / 2; STK.cy = POS.stick.y + POS.stick.h / 2; if (!inside('stick', x, y, 0)) { STK.cx = x; STK.cy = y; els.stick.style.transform = 'translate(' + (x - POS.stick.w / 2) + 'px,' + (y - POS.stick.h / 2) + 'px) scale(' + LAY.it.stick.s + ')'; } stickTo(x, y); return; }
+    if (STK.lock) stickOff(); STK.id = e.pointerId; STK.cx = POS.stick.x + POS.stick.w / 2; STK.cy = POS.stick.y + POS.stick.h / 2; if (!inside('stick', x, y, 0)) { STK.cx = x; STK.cy = y; els.stick.style.transform = 'translate(' + (x - POS.stick.w / 2) + 'px,' + (y - POS.stick.h / 2) + 'px) scale(' + LAY.it.stick.s + ')'; } stickTo(x, y); return; }
   AIM.set(e.pointerId, { x, y, t: e.timeStamp, /* the finger's own clock: a slow frame can't eat a swipe */ run: runner(), pts: [[x, y]], yaw: 0, pit: 0 });
 });
 field.addEventListener('pointermove', e => {
-  if (e.pointerId === STK.id) { stickTo(e.clientX, e.clientY); return; } const a = AIM.get(e.pointerId); if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; a.x = e.clientX; a.y = e.clientY; if (a.pts) a.pts.push([a.x, a.y]); look(dx, dy, a);
+  if (e.pointerId === STK.id) { stickTo(e.clientX, e.clientY); lockAt(e.clientX, e.clientY); return; } const a = AIM.get(e.pointerId); if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; a.x = e.clientX; a.y = e.clientY; if (a.pts) a.pts.push([a.x, a.y]); look(dx, dy, a);
 });
 function look(dx, dy, a) { /* drag to aim: the view turns exactly as far as the thumb moves */
   if (held) return; const K = .0041 * LAY.aim;
@@ -162,7 +173,7 @@ function look(dx, dy, a) { /* drag to aim: the view turns exactly as far as the 
   else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005, 0); S.orbit.el = clamp(S.orbit.el + dy * .004, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * K * .82, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
 }
 function lift(e) {
-  if (e.pointerId === STK.id) { stickOff(); return; } const a = AIM.get(e.pointerId); if (!a) return; AIM.delete(e.pointerId); if (a.btn) { els[a.btn].classList.remove('hit'); return; }
+  if (e.pointerId === STK.id) { if (e.type === 'pointerup' && STK.arm && S.state === 'live' && !held) lockOn(); else stickOff(); return; } const a = AIM.get(e.pointerId); if (!a) return; AIM.delete(e.pointerId); if (a.btn) { els[a.btn].classList.remove('hit'); return; }
   if (e.type !== 'pointerup' || !a.run || !LAY.swipe || !runner()) return; const g = gesture(a.pts, e.timeStamp - a.t); if (!g) return;
   S.yaw = angDiff(S.yaw - a.yaw, 0); S.pitch = clamp(S.pitch - a.pit, -LOOK_MAX, LOOK_MAX); move(g.k, g.d); /* it was a move, not a look: put the view back */
 }
@@ -346,7 +357,7 @@ function tick(now) {
   requestAnimationFrame(tick); const s = screen(), dt = Math.min(.05, (now - T0) / 1000); T0 = now;
   if (s !== was) { was = s; root.classList.toggle('pp', !!s && s !== 'gym'); root.classList.toggle('ppGym', s === 'gym'); if (s === 'gym') ui.style.setProperty('opacity', '1', 'important'); else ui.style.removeProperty('opacity'); ui.hidden = !s; show('#ppPick', s === 'pick' || s === 'gym'); show('#ppWhere', s === 'gym'); show('#ppFlip', s !== 'gym'); show('#ppSpot', false); q('#ppMenu').textContent = s === 'gym' ? 'Back' : 'Leave'; if (s === 'gym') { pickKey = downWas = ''; where(); } show('#ppGo', s === 'set'); show('#ppBack', s === 'set'); show('#ppRes', s === 'res'); show('#ppAgain', s === 'res'); show('#ppField', s === 'live' || s === 'set'); show('#ppHud', s === 'live' || s === 'set'); show('#ppStop', s === 'live' || s === 'set'); mode = ''; if (s !== 'live') { stickOff(); AIM.clear(); } if (s === 'live') { last = null; for (const b of tags.values()) b.classList.remove('off', 'on'); } if (s === 'pick') pickKey = ''; for (const r of [...receivers, qbP]) for (const t of [r.label, r.posTag]) if (t) t.traverse(o => o.layers.set(s && s !== 'gym' ? 7 : 0)); } /* the big numbers replace the small ones at their feet */
   if (S.state === 'live' && !TW.on && innerWidth < innerHeight) hold(true); if (!s) { if (tags.size) drawTags(false); if (held && S.state === 'live') S.paused = true; return; }
-  if (!BX) layout(); show('#ppHold', held); if (S.state === 'live') S.paused = held; else if (held && s !== 'set') hold(false);
+  if (STK.lock && S.state !== 'live') stickOff(); if (!BX) layout(); show('#ppHold', held); if (S.state === 'live') S.paused = held; else if (held && s !== 'set') { hold(false); S.paused = false; } /* paused in the blink after the whistle: the game goes on by itself, there is nothing left to hold */
   if (s === 'live' && !S.locked) requestLock();
   situation(s); if (s === 'gym') { pick(); return; } if (s === 'pick') { if (quick) { quick = false; call(pool()[0]); return; } pick(); clockUp(); return; } if (s === 'res') { result(); return; }
   const set = s === 'set' && S.state === 'presnap', run = carrying(), m = s === 'set' ? 'set' : run ? 'run' : 'pass'; show('#ppGo', set && !held); show('#ppRound', !held && isArcade() && !!S.arc && !S.arc.left && !S.ball); show('#ppBack', set && !held); { const t = S.mode === 'drive' || S.mode === 'practice' || rails() ? 'Other play' : 'Leave', b = q('#ppBack'); if (b.textContent !== t) b.textContent = t; } show('#ppStop', !held);
