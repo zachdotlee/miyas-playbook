@@ -20,10 +20,11 @@ function look(now) { /* after each picture: did the camera, a player or the room
   at.x = p.x; at.y = p.y; at.z = p.z; at.q = { x: q.x, y: q.y, z: q.z, w: q.w }; at.men = men; at.yaw = yaw; at.fov = camera.fov;
 }
 const FULL = 1000 / 60, HALF = 1000 / 30, SLOW = 50;
+const scene = () => typeof WO !== 'undefined' && !!WO.on || typeof TCM !== 'undefined' && !!TCM.on || typeof TNL !== 'undefined' && !!TNL.on; /* the walk-out, the touchdown camera, the tunnel walk: not in the game yet */
 function gap(now) { /* how long until the next picture is worth drawing, in ms */
   const key = S.state + (PB.open ? PB.ctx : '') + (TW.on ? TW.ph : '') + (S.paused ? 'p' : ''); if (key !== was) { was = key; since = now; }
   if (S.paused && S.state === 'live' && window.PHONEPLAY && PHONEPLAY.held && now - since > 400 && !down) return 250; /* paused: the picture stands still */
-  if (S.state === 'live' && !(TW.on || S.paused) || S.state === 'snapping' || S.state === 'dead' || S.state === 'replay' || CER.on || PG.on || FWK.on || WHIP.on || EXP.on || MEV.cine) return FULL;
+  if (S.state === 'live' && !(TW.on || S.paused) || S.state === 'snapping' || S.state === 'dead' || S.state === 'replay' && (RP.playing || RP.cine) || CER.on || PG.on || FWK.on || WHIP.on || EXP.on || MEV.cine || scene()) return FULL;
   if (TW.on && TW.ph !== 'idle' && TW.ph !== 'room' && TW.ph !== 'page' || PHONE.PH.gyro) return FULL;
   if (down || now - touched < 900 || now - since < 1500 || now - moved < 250 && !(S.state === 'result' && now - since > 5000)) return FULL;
   if (TW.on) return on || TW.ph !== 'idle' ? SLOW : HALF; /* a room's page lies over the picture */
