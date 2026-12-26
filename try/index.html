@@ -14636,6 +14636,7 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '549', d: '2026-12-25', t: 'The Drive page is back behind the Drive door', items: ['The Drive door opens the Drive page: pick your start, your scenery and your options, then press Start drive.', 'Nothing starts by itself, and no clock runs unless you pick a game with one.'] },
   { v: '548', d: '2026-12-25', t: 'Nobody can push you down the field', items: ['When you stand still behind the line, your linemen and the defense can move you a step at most.', 'A safety or linebacker who reaches you now goes for the sack instead of shoving you backward.'] },
   { v: '547', d: '2026-12-25', t: 'Goal line dives and replays', items: ['Receivers have to land and get moving before they dive for the pylon.', 'In replays, a runner\'s chest now points where he is running.'] },
   { v: '545', d: '2026-12-23', img: [['upd/maps-1.webp', 'China before the snap', 1200, 675], ['upd/maps-2.webp', 'The mountain temple', 1200, 675], ['upd/maps-3.webp', 'The Arctic', 1200, 675], ['upd/maps-4.webp', 'Beach', 1200, 675]], t: 'Eight new maps', items: ['Seven maps are rebuilt from the ground up: Egypt at nightfall, the Underwater Dome, Japan, the volcano, Beach, the Arctic, and the Mountain Temple where Mountain Valley was.', 'China is a brand new map at the end of the list.', 'The ball carries a little light of its own on these maps, so you can follow it deep.', 'A map loads between plays, never during one. You may see a plain field for a moment first.', 'The people whose 3D models helped are thanked at the end of How to play.', 'The rule book for building the game now has every rule from this week.'] },
@@ -25080,6 +25081,22 @@ function twPre() { if (!TW.on || !TW.grp) return; if (HLW.on) return hlwPre(); c
   if (TW.style === 'glass') for (const c of TW.cards) { c.mat.uniforms.tScene.value = TW.rt.texture; c.mat.uniforms.uRes.value.set(sz.x, sz.y); }
   TW.dof = false; if (!TW.inT && TW.focus !== false) { const k = twSm((TW.t - 0.5) / 0.7); TW.dm.uniforms.tScene.value = TW.rt.texture; TW.dm.uniforms.uRes.value.set(sz.x, sz.y); TW.dm.uniforms.uK.value = k; TW.ac = renderer.autoClear; renderer.clear(); renderer.autoClear = false; renderer.render(TW.ds, TW.bcam); TW.lm = camera.layers.mask; camera.layers.set(1); TW.dof = true; } }
 function twPost() { hlwPostFix(); if (TW.dof) { camera.layers.mask = TW.lm; renderer.autoClear = TW.ac; TW.dof = false; } if (TW.hid) { TW.hid.forEach(o => { o.visible = true; }); TW.hid.length = 0; } if (TW.headOff) { qbP.m.head.scale.setScalar(1); TW.headOff = false; } if (!TW.on || HLW.on) return; const ac = renderer.autoClear; renderer.autoClear = false; if (TW.inT) { camera.near = 0.05; camera.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(TW.os, camera); } if (TW.bm.uniforms.uA.value > 0.003 || TW.bm.uniforms.uB.value > 0.003) renderer.render(TW.bs, TW.bcam); renderer.autoClear = ac; }
+/* ===== THE DRIVE DOOR OPENS THE DRIVE PAGE AS IT WAS (v545) =====
+   Clicking the Drive door (or Space with no season going) no longer starts a drive by itself. It opens the Drive page with its starts
+   (After a punt, Red zone, Choose spot, 2-Minute Drill, Full game), QB IQ, Call the Mike, Playbook only, the scenery picker, difficulty and Start drive.
+   Nothing starts until Start drive (or a card) is pressed. A gold "Locker room" button and Escape go back. The other pages stay rooms: the old tab row is hidden here. */
+function hlwOldCss() { if (document.getElementById('hlOldCss')) return; const st = document.createElement('style'); st.id = 'hlOldCss'; st.textContent =
+  '#app.hlold #pbModes{display:none}#hlOldBack{display:none}#app.hlold #hlOldBack{display:inline-block;flex:none;margin-right:14px;font:italic 800 17px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:#14100a;background:#d8aa4a;border:0;padding:11px 16px 10px 14px;cursor:pointer;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);white-space:nowrap}#app.hlold #hlOldBack:hover{filter:brightness(1.12)}@media (max-height:500px){#app.hlold .pb-title{display:none}}';
+  document.head.appendChild(st); }
+function hlwOldBack() { if (!HLW.hold) return; HLW.hold = false; app.classList.remove('hlold'); removeEventListener('keydown', hlwOldKey, true); }
+function hlwOldKey(e) { if (!HLW.hold || e.key !== 'Escape') return; if (!(PB.open && PB.ctx === 'menu' && PB.menu === 'drive') || (typeof drawerKind !== 'undefined' && drawerKind) || document.querySelector('dialog[open],.fdd-m,#gameDlg:not([hidden]),#leaveDlg:not([hidden])')) return; e.preventDefault(); e.stopPropagation(); hlwOldBack(); }
+function hlwOldDrive() { hlwOldCss(); const top = document.querySelector('#playbook .pb-top'); if (top && !document.getElementById('hlOldBack')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'hlOldBack'; b.textContent = '\u2190 Locker room'; b.onclick = hlwOldBack; top.insertBefore(b, top.firstChild); }
+  HLW.hold = true; app.classList.add('hlold'); try { twEnd(); PB.menu = 'drive'; renderPlaybook(); } catch (e) { reportErr(e); } addEventListener('keydown', hlwOldKey, true); }
+{ const hp = hlwPick; hlwPick = function (i, page) { const k = i >= 0 ? HLW_P[i].k : page; if (k !== 'drive' || TW.ph !== 'idle' || HLW.set) return hp.apply(this, arguments); hlwOldDrive(); }; }
+{ const ha = hlwAuto; hlwAuto = function () { if (HLW.hold) { if (PB.open && PB.ctx === 'menu' && PB.menu === 'drive') return; hlwOldBack(); /* a drive or a game started, or another page opened: the hold is over */ } return ha.apply(this, arguments); }; }
+/*HLOLD-END*/
+
+
 /*TW-END*/
 
 try { twStart(); } catch (e) { console.error(e); }
