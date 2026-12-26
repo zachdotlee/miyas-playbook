@@ -5452,10 +5452,10 @@ function warmNextMap(force) {
   } catch (e) {} finally { if (!had && k !== WX.field) { try { unloadMap(k); } catch (e) {} } MAPWARM.busy = false; MAPWARM.done.add(k); }
   return true; }
 function warmMaps(all) { /* (tests and a full warm-up) */ MAPWARM.done.add(WX.field); while (warmNextMap(true) && all) {} warmScene(); MAPWARM.dirty = false; }
-['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { MAPWARM.input = performance.now(); }, true));
+['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { MAPWARM.input = performance.now(); }, { capture: true, passive: true })); /* moving the mouse counts too: preparing a map stops the picture for about a tenth of a second */
 setInterval(() => { try {
   if (MAPWARM.dirty && !['live', 'snapping', 'replay'].includes(S.state) && document.visibilityState === 'visible') { MAPWARM.dirty = false; MAPWARM.done.add(WX.field); warmScene(); MAPWARM.screen = true; return; } // this map: everything loaded before the snap
-  if (GFX.low || !warmIdleOK() || performance.now() - MAPWARM.last < 1500) return; // on Performance graphics, only the map you're on is prepared (less memory)
+  if (GFX.low || camHold() || !warmIdleOK() || performance.now() - MAPWARM.last < 1500) return; /* never while a camera is on: then he moves without touching anything */ // on Performance graphics, only the map you're on is prepared (less memory)
   MAPWARM.last = performance.now(); warmNextMap(false); } catch (e) {} }, 400);
 function buildPrecip() {
   if (WX.group) { scene.remove(WX.group); WX.group.geometry.dispose(); WX.group.material.dispose(); WX.group = null; }
@@ -14621,6 +14621,7 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '550', d: '2026-12-25', t: 'Pick your scenery above the Drive door', items: ['A sign over the Drive door shows your scenery. Click it to pick any map.', 'The red numbers for new challenges and clips are back on their signs.', 'Smoother menus: the game no longer gets other maps ready while you move the mouse.'] },
   { v: '549', d: '2026-12-25', t: 'The Drive page is back behind the Drive door', items: ['The Drive door opens the Drive page: pick your start, your scenery and your options, then press Start drive.', 'Nothing starts by itself, and no clock runs unless you pick a game with one.'] },
   { v: '548', d: '2026-12-25', t: 'Nobody can push you down the field', items: ['When you stand still behind the line, your linemen and the defense can move you a step at most.', 'A safety or linebacker who reaches you now goes for the sack instead of shoving you backward.'] },
   { v: '547', d: '2026-12-25', t: 'Goal line dives and replays', items: ['Receivers have to land and get moving before they dive for the pylon.', 'In replays, a runner\'s chest now points where he is running.'] },
@@ -25082,6 +25083,48 @@ function hlwOldDrive() { hlwOldCss(); const top = document.querySelector('#playb
 /*HLOLD-END*/
 
 
+/* ===== SCENERY SIGN over the Drive door (locker room) =====
+   A sign on the plate above the Drive doorway: the scenery you play on, with a small picture. One click opens every map, the pick is saved like in Drive options
+   (settings.field) Only while the main room is idle. No frame loop of its own: placed from the game's frame. */
+const HLSC = { el: null, pan: null, k: '', LAT: 20.2, on: false };
+function hlscCss() { if (document.getElementById('hlscCss')) return; const st = document.createElement('style'); st.id = 'hlscCss'; st.textContent =
+  '#hlsc{position:absolute;left:0;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;background:rgba(10,13,20,.94);border:1px solid rgba(216,170,74,.55);color:#fff;cursor:pointer;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);transform-origin:50% 50%;white-space:nowrap;transition:opacity .18s,filter .15s;font-family:var(--display,inherit)}' +
+  '#hlsc:hover{filter:brightness(1.18)}#hlsc canvas{display:block;width:74px;height:40px;background:#111}' +
+  '#hlsc .k{display:block;font:800 9.5px var(--body,inherit);letter-spacing:.16em;text-transform:uppercase;color:#d8aa4a}#hlsc .n{display:block;font:italic 900 19px var(--display,inherit);text-transform:uppercase;line-height:1.05}' +
+  '#hlsc .c{font:800 10px var(--body,inherit);letter-spacing:.1em;text-transform:uppercase;color:#0b0e14;background:#d8aa4a;padding:5px 8px;margin-left:4px;clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px)}' +
+  '#hlsc.off{opacity:0;pointer-events:none}' +
+  '#hlscPan{position:absolute;inset:0;z-index:45;background:rgba(4,6,10,.72);display:flex;align-items:center;justify-content:center}' +
+  '#hlscPan .bx{width:min(1040px,94vw);max-height:88vh;overflow:auto;background:#0d1018;border:1px solid rgba(216,170,74,.5);padding:18px 22px 20px;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}' +
+  '#hlscPan h3{margin:0;font:italic 900 30px var(--display,inherit);text-transform:uppercase;color:#fff}#hlscPan .sub{color:#aab2c4;font:500 13px var(--body,inherit);margin:2px 0 6px}' +
+  '#hlscPan .x{float:right;font:800 12px var(--body,inherit);letter-spacing:.1em;text-transform:uppercase;background:#d8aa4a;color:#0b0e14;border:0;padding:8px 12px;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% 100%,0 100%,0 7px)}' +
+  '@media (min-width:1180px){body #app.twon ~ #funWelcome,body #app.twon #funWelcome{left:16px!important;margin-left:0!important;top:128px!important;right:auto!important;bottom:auto!important}body #app.twon ~ #funWelcome:not(.in),body #app.twon #funWelcome:not(.in){transform:translateX(-140%)!important}}' +
+  'body.hlscp #funWelcome{display:none!important}.hlnb{position:absolute;left:0;top:0;z-index:3;min-width:30px;height:30px;box-sizing:border-box;padding:0 8px;border-radius:999px;background:#ff3b5c;color:#fff;font:900 17px/30px var(--body,inherit);text-align:center;box-shadow:0 0 0 3px rgba(10,13,20,.9);pointer-events:none;transition:opacity .18s}.hlnb.off{opacity:0}' +
+  '#hlscPan .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}#hlscPan .mp-tile{border-radius:0;background:#151a26;color:#fff}#hlscPan .mp-tile canvas{display:block;width:100%;height:auto}#hlscPan .mp-tile span{display:block;padding:6px 8px;font:700 12.5px var(--body,inherit)}#hlscPan .mp-tile small{display:block;color:#aab2c4;font-weight:500}#hlscPan .mp-tile.on{border-color:#d8aa4a}#hlscPan .mp-tile:hover{border-color:rgba(216,170,74,.6)}';
+  document.head.appendChild(st); }
+function hlscName(k) { return k === 'random' ? 'Random' : (MAPS[k] ? MAPS[k].name : 'Stadium'); }
+function hlscPaint() { const k = settings.field || 'stadium'; if (!HLSC.el || HLSC.k === k) return; HLSC.k = k; HLSC.el.querySelector('.n').textContent = hlscName(k); const cv = HLSC.el.querySelector('canvas'); try { if (k === 'random') { const g = cv.getContext('2d'); g.fillStyle = '#1b2140'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#d8aa4a'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', cv.width / 2, cv.height / 2 + 2); } else tileLater(cv, k, 0); } catch (e) {} }
+function hlscClose() { if (HLSC.pan) { HLSC.pan.remove(); HLSC.pan = null; document.body.classList.remove('hlscp'); removeEventListener('keydown', hlscKey, true); } }
+function hlscKey(e) { if (!HLSC.pan) return; e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); hlscClose(); } }
+function hlscOpen() { if (HLSC.pan || !TW.ui) return; const p = document.createElement('div'); p.id = 'hlscPan'; p.innerHTML = '<div class="bx"><button type="button" class="x">Done</button><h3>Scenery</h3><div class="sub">Where your drives are played. Your pick is kept until you change it.</div><div class="g">' + mapTilesHTML('hlsc', 264, 144) + '</div></div>';
+  TW.ui.appendChild(p); HLSC.pan = p; document.body.classList.add('hlscp'); addEventListener('keydown', hlscKey, true); p.addEventListener('click', e => { if (e.target === p) hlscClose(); e.stopPropagation(); }); p.addEventListener('mousemove', e => e.stopPropagation()); p.querySelector('.x').onclick = hlscClose;
+  p.querySelectorAll('[data-hlsc]').forEach((b, i) => { try { if (b.dataset.hlsc === 'random') { const cv = b.querySelector('canvas'), g = cv.getContext('2d'); g.fillStyle = '#1b2140'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#d8aa4a'; g.font = '900 90px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', cv.width / 2, cv.height / 2 + 4); } else tileLater(b.querySelector('canvas'), b.dataset.hlsc, i); } catch (e) {}
+    b.onclick = () => { settings.field = b.dataset.hlsc; saveSettings(); try { WX.field = rollField(); WX.roll = 'clear'; mapPicked(); applyEnvironment(false); } catch (e) { reportErr(e); } hlscPaint(); hlscClose(); }; }); }
+/* the red numbers the old menu tabs had: new challenges on the Challenges sign, new clips on My locker. They go when you open the place, as before */
+function hlscBadges(show) { let n = null; if (show && !((HLSC.bt = (HLSC.bt || 0) + 1) % 30 !== 1 && HLSC.bn)) { try { HLSC.bn = badgeCounts(); } catch (e) { HLSC.bn = {}; } } n = HLSC.bn || {};
+  ['highlight', 'clips'].forEach(k => { const P = HLW_P[HLW_I[k]], c = show && P && P.lab ? n[k] | 0 : 0; let e = HLSC.nb && HLSC.nb[k]; if (!c) { if (e) e.classList.add('off'); return; } if (!e || !e.isConnected) { e = document.createElement('span'); e.className = 'hlnb off'; e.setAttribute('aria-hidden', 'true'); TW.ui.appendChild(e); (HLSC.nb || (HLSC.nb = {}))[k] = e; }
+    const t = c > 9 ? '9+' : String(c); if (e.textContent !== t) e.textContent = t; const g = P.lab.geometry.parameters, v = HLSC.v2 || (HLSC.v2 = new THREE.Vector3()); v.set(g.width * (P.ly > 0 ? -0.43 : 0.43), g.height * 0.33, 0); P.lab.updateMatrixWorld(); P.lab.localToWorld(v); v.project(HLW.pc); const r = TW.ui.getBoundingClientRect(), ok = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && P.mat.opacity > 0.5;
+    if (ok) e.style.transform = 'translate(' + ((v.x * .5 + .5) * r.width - e.offsetWidth / 2).toFixed(1) + 'px,' + ((-v.y * .5 + .5) * r.height - e.offsetHeight / 2).toFixed(1) + 'px)'; e.classList.toggle('off', !ok); }); }
+function hlscFrame() { /* called once a frame while the locker room is on */
+  if (!HLW.on || !HLW.ok || !TW.ui) { if (HLSC.el) { HLSC.el.remove(); HLSC.el = null; HLSC.k = ''; } if (HLSC.nb) { Object.values(HLSC.nb).forEach(e => e.remove()); HLSC.nb = null; } return; }
+  if (!HLSC.el || !HLSC.el.isConnected) { hlscCss(); const b = document.createElement('div'); b.id = 'hlsc'; b.className = 'off'; b.setAttribute('role', 'button'); b.innerHTML = '<canvas width="148" height="80"></canvas><span><span class="k">Scenery</span><span class="n"></span></span><span class="c">Change</span>'; b.addEventListener('click', e => { e.stopPropagation(); hlscOpen(); }); b.addEventListener('mousedown', e => e.stopPropagation()); TW.ui.appendChild(b); HLSC.el = b; HLSC.k = ''; }
+  hlscPaint(); const show = TW.ph === 'idle' && !document.body.classList.contains('hlbusy') && !(HLW.g > 0.02) && !TW.ui.classList.contains('pg'); let ok = false;
+  if (show) { const pc = HLW.pc, v = hlwDir(HLW_P[HLW_I.drive].ly, HLSC.LAT, HLW.D, HLSC.v || (HLSC.v = new THREE.Vector3())); v.project(pc); if (v.z < 1 && Math.abs(v.x) < 1.25) { const r = TW.ui.getBoundingClientRect(), w = HLSC.el.offsetWidth, h = HLSC.el.offsetHeight, x = (v.x * .5 + .5) * r.width, y = (-v.y * .5 + .5) * r.height, sc = Math.max(.8, Math.min(1.25, r.height / 790)); HLSC.el.style.transform = 'translate(' + (x - w / 2).toFixed(1) + 'px,' + (y - h / 2).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')'; ok = true; } }
+  HLSC.el.classList.toggle('off', !ok); hlscBadges(show); if (!ok && HLSC.pan && TW.ph !== 'idle') hlscClose(); }
+{ const tf = twFrame; twFrame = function (dt) { const r = tf.apply(this, arguments); try { if (TW.on) hlscFrame(); else HLSC.on = false; } catch (e) { reportErr(e); } return r; }; }
+{ const te = twEnd; twEnd = function () { hlscClose(); HLSC.on = false; return te.apply(this, arguments); }; }
+/*HLSC-END*/
+
+
 /*TW-END*/
 
 try { twStart(); } catch (e) { console.error(e); }
@@ -29704,8 +29747,8 @@ const N = +(process.env.N || 100), BEH = (process.env.BEH || 'stand,step').split
 <script src="body/rec.js?v=789cd59b"></script>
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
-<script src="hall/phone.js?v=d81b0770"></script>
-<script src="hall/phone-play.js?v=20c24e7f"></script>
+<script src="hall/phone.js?v=5d3e9494"></script>
+<script src="hall/phone-play.js?v=7c95417f"></script>
 <script src="hall/phone-hud.js?v=8fc931cc"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-clips.js?v=7ff541c9"></script>

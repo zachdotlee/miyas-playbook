@@ -179,6 +179,7 @@ const field = q('#ppField');
 field.addEventListener('contextmenu', e => e.preventDefault());
 field.addEventListener('pointerdown', e => {
   e.preventDefault(); if (!BX) layout(); try { field.setPointerCapture(e.pointerId); } catch (err) {} const x = e.clientX, y = e.clientY, live = S.state === 'live' && !held, k = held ? null : under(x, y);
+  if (k && THUMB && live && ITEMS[k].both) { els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, x0: x, y0: y, soft: k, t: e.timeStamp, run: runner(), pts: [[x, y]], yaw: 0, pit: 0 }); return; } /* try page: the pass and juke buttons sit right where the thumb rests, so a thumb that starts there and drags is looking or swiping. Only a tap presses them, as it lifts */
   if (k) { press(k); els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, btn: k }); return; }
   const left = POS.stick.x + POS.stick.w / 2 < innerWidth / 2;
   if (live && STK.id == null && (inside('stick', x, y, 14) || (left ? x < innerWidth * .4 : x > innerWidth * .6))) { /* on the stick, or anywhere on its side: then the stick comes to the thumb */
@@ -186,7 +187,7 @@ field.addEventListener('pointerdown', e => {
   AIM.set(e.pointerId, { x, y, t: e.timeStamp, /* the finger's own clock: a slow frame can't eat a swipe */ run: runner(), pts: [[x, y]], yaw: 0, pit: 0 });
 });
 field.addEventListener('pointermove', e => {
-  if (e.pointerId === STK.id) { thumb(e.clientX, e.clientY); return; } const a = AIM.get(e.pointerId); if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; a.x = e.clientX; a.y = e.clientY; if (a.pts) a.pts.push([a.x, a.y]); look(dx, dy, a);
+  if (e.pointerId === STK.id) { thumb(e.clientX, e.clientY); return; } const a = AIM.get(e.pointerId); if (!a) return; if (a.soft) { if (a.pts) a.pts.push([e.clientX, e.clientY]); if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 13) return; els[a.soft].classList.remove('hit'); a.soft = ''; a.pts.pop(); } const dx = e.clientX - a.x, dy = e.clientY - a.y; a.x = e.clientX; a.y = e.clientY; if (a.pts) a.pts.push([a.x, a.y]); look(dx, dy, a);
 });
 function look(dx, dy, a) { /* drag to aim: the view turns exactly as far as the thumb moves */
   if (held) return; const K = .0041 * LAY.aim;
@@ -194,7 +195,7 @@ function look(dx, dy, a) { /* drag to aim: the view turns exactly as far as the 
   else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005, 0); S.orbit.el = clamp(S.orbit.el + dy * .004, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * K * .82, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
 }
 function lift(e) {
-  if (e.pointerId === STK.id) { if (THUMB) { if (e.type === 'pointerup') thumb(e.clientX, e.clientY); const t = e.type === 'pointerup' && R0.sel >= 0 ? RT[R0.sel] : ''; if (t) { stickOff(); pass(t); return; } } if (e.type === 'pointerup' && STK.arm && S.state === 'live' && !held) lockOn(); else stickOff(); return; } const a = AIM.get(e.pointerId); if (!a) return; AIM.delete(e.pointerId); if (a.btn) { els[a.btn].classList.remove('hit'); return; }
+  if (e.pointerId === STK.id) { if (THUMB) { if (e.type === 'pointerup') thumb(e.clientX, e.clientY); const t = e.type === 'pointerup' && R0.sel >= 0 ? RT[R0.sel] : ''; if (t) { stickOff(); pass(t); return; } } if (e.type === 'pointerup' && STK.arm && S.state === 'live' && !held) lockOn(); else stickOff(); return; } const a = AIM.get(e.pointerId); if (!a) return; AIM.delete(e.pointerId); if (a.soft) { els[a.soft].classList.remove('hit'); if (e.type === 'pointerup') press(a.soft); return; } if (a.btn) { els[a.btn].classList.remove('hit'); return; }
   if (e.type !== 'pointerup' || !a.run || !LAY.swipe || !runner()) return; const g = gesture(a.pts, e.timeStamp - a.t); if (!g) return;
   S.yaw = angDiff(S.yaw - a.yaw, 0); S.pitch = clamp(S.pitch - a.pit, -LOOK_MAX, LOOK_MAX); move(g.k, g.d); /* it was a move, not a look: put the view back */
 }
@@ -395,5 +396,5 @@ q('#ppGo').addEventListener('pointerdown', e => { e.preventDefault(); if (S.stat
 q('#ppBack').onclick = () => S.mode === 'drive' || S.mode === 'practice' || rails() ? openPlaybook('call') : leaveToMenu(); q('#ppAgain').onclick = () => openReplay(S.lastEntry);
 q('#ppNext').onclick = () => { if (S.state === 'result') { S.recapPend = null; rcNext(); } };
 requestAnimationFrame(tick);
-window.PHONEPLAY = { quick() { quick = true; hlwPick(HLW_I.drive, 'drive'); }, screen, pass, plan, press, move, gesture, ITEMS, LAY, POS, els, icons: { BALL, CUT, FLIP }, save, fresh, layout, box, place, open, hits, others, call, pool, get held() { return held; }, get last() { return last; }, redraw() { mode = ''; BX = null; } };
+window.PHONEPLAY = { quick() { quick = true; if (PB.spot === '2min' || PB.spot === 'game') PB.spot = 'punt'; /* Play now is a plain drive: a clock only runs when you pick a game with one */ hlwPick(HLW_I.drive, 'drive'); if (!TW.on && PB.open && PB.ctx === 'menu') { const b = document.getElementById('pbStart'); if (b) b.click(); } /* the Drive door opens a page with choices: Play now goes straight past it */ }, screen, pass, plan, press, move, gesture, ITEMS, LAY, POS, els, icons: { BALL, CUT, FLIP }, save, fresh, layout, box, place, open, hits, others, call, pool, get held() { return held; }, get last() { return last; }, redraw() { mode = ''; BX = null; } };
 })();

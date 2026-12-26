@@ -175,7 +175,7 @@ const lim = y => { const L = Math.max(0, HLW.LON - half() - 0.6); return Math.ma
 const near = y => HLW_P.reduce((m, p, i) => Math.abs(lim(p.ly) - y) < Math.abs(lim(HLW_P[m].ly) - y) ? i : m, 0);
 const look = (y, now) => { HLW.edge = true; HLW.kf = -1; HLW.sl = 0; HLW.sv = 0; TW.inside = false; HLW.ey = lim(y); if (now) HLW.yaw = HLW.ey; };
 const tipOff = () => { if (!PH.tip) return; PH.tip = false; const t = $id('phTip'); if (t) t.classList.add('off'); };
-const mine = e => TW.on && HLW.on && e.target && e.target.closest && e.target.closest('#twUI') && !e.target.closest('#hlRoom,#phTop,#phDots,#phMenu');
+const mine = e => TW.on && HLW.on && e.target && e.target.closest && e.target.closest('#twUI') && !e.target.closest('#hlRoom,#phTop,#phDots,#phMenu,#hlsc,#hlscPan');
 /* hold a thumb on the left or right side: the view turns that way until you let go, then slows down and settles on a place. A quick tap there is still a tap */
 const HOLD = { on: 0, v: 0, t: 0 };
 const holdStart = x => { clearTimeout(HOLD.t); const s = x < innerWidth * .22 ? -1 : x > innerWidth * .78 ? 1 : 0; if (!s || PH.gyro || TW.ph !== 'idle') return; HOLD.t = setTimeout(() => { if (PH.drag && !PH.drag.mv && TW.ph === 'idle') { HOLD.on = s; tipOff(); } }, 240); };
