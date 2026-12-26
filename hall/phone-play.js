@@ -182,7 +182,7 @@ const field = q('#ppField');
 field.addEventListener('contextmenu', e => e.preventDefault());
 field.addEventListener('pointerdown', e => {
   e.preventDefault(); if (!BX) layout(); try { field.setPointerCapture(e.pointerId); } catch (err) {} const x = e.clientX, y = e.clientY, live = S.state === 'live' && !held, k = held ? null : under(x, y);
-  if (k && THUMB && live && ITEMS[k].both) { els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, x0: x, y0: y, soft: k, t: e.timeStamp, run: runner(), pts: [[x, y]], yaw: 0, pit: 0 }); return; } /* try page: the pass and juke buttons sit right where the thumb rests, so a thumb that starts there and drags is looking or swiping. Only a tap presses them, as it lifts */
+  if (k && live && ITEMS[k].both) { els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, x0: x, y0: y, soft: k, t: e.timeStamp, run: runner(), pts: [[x, y]], yaw: 0, pit: 0 }); return; } /* the pass and juke buttons sit right where the thumb rests, so a thumb that starts there and drags is looking or swiping. Only a tap presses them, as it lifts */
   if (k) { press(k); els[k].classList.add('hit'); AIM.set(e.pointerId, { x, y, btn: k }); return; }
   const left = POS.stick.x + POS.stick.w / 2 < innerWidth / 2;
   if (live && STK.id == null && (inside('stick', x, y, 14) || (left ? x < innerWidth * .4 : x > innerWidth * .6))) { /* on the stick, or anywhere on its side: then the stick comes to the thumb */
