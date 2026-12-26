@@ -23153,7 +23153,7 @@ function hlwData() { const o = { stats: ['Your career'], season: ['Play for the 
 function hlwDraw(p) { const c = p.cv, x = c.getContext('2d'), W = c.width, H = c.height, tags = p.tags || [], nh = 236, th = 70, ph = nh + (tags.length ? tags.length * th + 22 : 0), y0 = (H - ph) / 2, sk = 44; x.clearRect(0, 0, W, H);
   x.beginPath(); x.moveTo(8 + sk, y0); x.lineTo(W - 8, y0); x.lineTo(W - 8 - sk, y0 + ph); x.lineTo(8, y0 + ph); x.closePath(); x.fillStyle = 'rgba(7,10,18,0.9)'; x.fill();
   x.beginPath(); x.moveTo(8 + sk, y0); x.lineTo(30 + sk, y0); x.lineTo(30, y0 + ph); x.lineTo(8, y0 + ph); x.closePath(); x.fillStyle = '#ffc94a'; x.fill();
-  const nm = p.nm.toUpperCase(), f = 'italic 800 #px ' + TW_DF; let s = 232; do { x.font = f.replace('#', s); if (x.measureText(nm).width <= W - 150) break; s -= 6; } while (s > 60);
+  const nm = p.nm.toUpperCase(), f = 'italic 800 #px ' + TW_DF; let s = 232; do { x.font = f.replace('#', s); if (x.measureText(nm).width <= W - 236) break; s -= 4; } while (s > 60); /* clear of the gold arrow in the corner */
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(nm, W / 2 + 8, y0 + nh / 2 + s * 0.345 + 4);
   tags.forEach((tx, i) => { let ts = 62; const T = tx.toUpperCase(); do { x.font = '700 ' + ts + 'px ' + TW_DF; if (x.measureText(T).width <= W - 150) break; ts -= 3; } while (ts > 30); x.fillStyle = i ? 'rgba(255,255,255,0.88)' : '#ffc94a'; x.fillText(T, W / 2 - 4, y0 + nh + 44 + i * th); });
   { const cx = W - 8 - sk * 0.5 - 46, cy = y0 + 40; x.beginPath(); x.moveTo(cx - 16, cy - 20); x.lineTo(cx + 16, cy); x.lineTo(cx - 16, cy + 20); x.closePath(); x.fillStyle = '#ffc94a'; x.fill(); }
@@ -29764,7 +29764,7 @@ const N = +(process.env.N || 100), BEH = (process.env.BEH || 'stand,step').split
 <script src="body/rec.js?v=789cd59b"></script>
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
-<script src="hall/phone.js?v=5d3e9494"></script>
+<script src="hall/phone.js?v=a4762b8b"></script>
 <script src="hall/phone-play.js?v=2c7b49eb"></script>
 <script src="hall/phone-hud.js?v=8fc931cc"></script>
 <script src="hall/friend.js?v=186b781a"></script>

@@ -9,6 +9,10 @@ if (typeof HLW === 'undefined' || typeof TW === 'undefined') return;
 const root = document.documentElement, $id = i => document.getElementById(i);
 const side = () => { const L = innerWidth > innerHeight; root.classList.add('ph'); root.classList.toggle('phL', L); let t = $id('phTurnMe'); if (!t && document.body) { t = document.createElement('div'); t.id = 'phTurnMe'; t.innerHTML = '<i></i><b>Turn your phone</b><span>Nothing happens? Turn off the rotation lock in Control Center.</span>'; document.body.appendChild(t); } if (t) t.hidden = L; };
 side(); addEventListener('resize', side);
+/* Turning an iPhone sends its one "new size" message half way through the turn, with a height that is not the final one. The 3D picture was then drawn for that shape and pulled wide to fill the screen, in the locker room and in plays. So the real size is looked at a few times a second, and when the picture doesn't match it everything is told the new size again */
+{ const sz = new THREE.Vector2(), look2 = () => { if (document.hidden || typeof app === 'undefined' || !app) return; const w = app.clientWidth, h = app.clientHeight; if (w < 50 || h < 50) return; renderer.getSize(sz); if (Math.abs(sz.x - w) > 1 || Math.abs(sz.y - h) > 1) dispatchEvent(new Event('resize')); }; setInterval(look2, 250); addEventListener('orientationchange', () => { for (const t of [80, 400, 900]) setTimeout(look2, t); }); addEventListener('pageshow', look2); }
+/* the scenery sign hangs over the Drive door: on a phone the row of buttons is right there, so it never goes higher than just under them */
+if (typeof twFrame === 'function') { const tf = twFrame; twFrame = function () { const r = tf.apply(this, arguments), e = TW.on && $id('hlsc'), t = e && !e.classList.contains('off') && $id('phTop'), m = t && /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(e.style.transform); if (m) { const k = +m[3], y = t.offsetTop + t.offsetHeight + 7 - e.offsetHeight * (1 - k) / 2; if (+m[2] < y) e.style.transform = 'translate(' + m[1] + 'px,' + y.toFixed(1) + 'px) scale(' + m[3] + ')'; } return r; }; }
 /* Safari with its bars showing: the page is exactly the part you can see (--vh; 100vh is taller than that there), and it never scrolls, bounces or zooms under your thumbs. Lists that scroll still do */
 { const fit = () => { root.style.setProperty('--vh', innerHeight + 'px'); if (scrollX || scrollY) scrollTo(0, 0); }; fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 350)); addEventListener('scroll', () => { if ((scrollX || scrollY) && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) scrollTo(0, 0); });
   ['gesturestart', 'gesturechange', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
@@ -21,6 +25,7 @@ const CSS = `
 html.ph{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--gl:max(14px,var(--sl));--gr:max(14px,var(--sr));--gt:max(8px,var(--st));--gb:max(10px,var(--sb));--hh:calc(var(--gt) + 52px);overscroll-behavior:none}
 html.ph,html.ph body{touch-action:manipulation}html.ph body{position:fixed;inset:0;width:100%;height:auto;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.ph #twUI{touch-action:none}
+html.ph #twUI .hlnb{min-width:22px;height:22px;padding:0 6px;font-size:14px;line-height:22px;box-shadow:0 0 0 2px rgba(10,13,20,.9)}
 html.ph #hlRoom{touch-action:auto}
 /* the main room */
 html.ph #twUI :is(.hl-top,.hl-sw,.hl-ar,.tw-hint,.tw-test){display:none!important}
