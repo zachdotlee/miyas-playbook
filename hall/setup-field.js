@@ -3,7 +3,7 @@
    Nothing counts: every rep runs as a locked rep in Practice (S.lockRep), and its entries leave the History list when you go back to Training.
    SAME PLAY TWICE: while a set-up runs, the play moves in whole steps of 1/240 s whatever the screen does (the rest of a picture's time waits for the next picture), and every step gets its own dice from
    the set-up's number and the step's number. Nothing here reads the clock on the wall. "Again" keeps the number, "New dice" takes the next one. A normal play never comes through here.
-   For other test copies: SETUP.open(), SETUP.set(setup), SETUP.go(), SETUP.on. */
+   For other test copies: SETUPF.open(), SETUPF.set(setup), SETUPF.go(), SETUPF.on. */
 (() => {
 if (!/\/try\//.test(location.pathname) || typeof simStep !== 'function' || typeof beginLive !== 'function') return;
 const KEY = 'pocketreads-try.setup', WIDE = FIELD_HALF, LONG = 36, KIND = { CB: ['Corner', ['CB_L', 'CB_R', 'NB']], S: ['Safety', ['SS', 'FS']], LB: ['Linebacker', ['LB_M', 'LB_W']], DL: ['Lineman', ['DL2', 'DL3', 'DL1', 'DL4']] },
@@ -183,5 +183,5 @@ setInterval(() => { /* the gym's own row of buttons gets one more; the gym is dr
   const bar = q$('#hlRoom.training .hg-bar'), tabs = q$('#hlRoom.training .hg-tabs'); if (bar && !bar.querySelector('.sfIn')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'hg-pl sfIn'; b.innerHTML = '<b>Set-up Field</b><span>Place the men, press go</span>'; b.onclick = open; bar.style.gridTemplateColumns = 'repeat(5,1fr)'; bar.classList.add('sf5'); bar.appendChild(b); }
   if (tabs && !tabs.querySelector('.sfIn')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sfIn'; b.innerHTML = '<span>Set-up Field</span>'; b.onclick = open; tabs.appendChild(b); } }, 200);
 if (/^#setup\b/.test(location.hash)) { const n = setInterval(() => { if (typeof NPX !== 'undefined' && NPX.live) { clearInterval(n); open(); } }, 250); }
-window.SETUP = { pad, padKey, open, go, stop, set: u => { const n = fix(Object.assign(copy(U), copy(u))); if (n) { U = n; save(); if (shown()) { panel(); draw(); } } return !!n; }, act, quick: QUICK.map(q => q[0]), quickSet: (i, at) => { U.at = at || U.at; Object.assign(U, QUICK[i][1](U.at + 5)); return copy(U); }, get on() { return on; }, get shown() { return shown(); }, get end() { return end; }, get setup() { return copy(U); }, get steps() { return k; } };
+window.SETUPF = { pad, padKey, open, go, stop, set: u => { const n = fix(Object.assign(copy(U), copy(u))); if (n) { U = n; save(); if (shown()) { panel(); draw(); } } return !!n; }, act, quick: QUICK.map(q => q[0]), quickSet: (i, at) => { U.at = at || U.at; Object.assign(U, QUICK[i][1](U.at + 5)); return copy(U); }, get on() { return on; }, get shown() { return shown(); }, get end() { return end; }, get setup() { return copy(U); }, get steps() { return k; } };
 })();

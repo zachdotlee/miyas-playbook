@@ -11,7 +11,7 @@ const LOOK = { yaw: 3.4, pitch: 1.9, pow: 1.9 }; /* radians a second with the st
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, BACK = 8, START = 9, L3 = 10, R3 = 11, UP = 12, DN = 13, LF = 14, RG = 15;
 const NAME = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '▲', '▼', '◀', '▶'], ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '▲', '▼', '◀', '▶'] };
 let live = false, kind = 'xbox', prev = [], stick = null, held = {}, last = 0, seen = false, focusEl = null, rtDown = false, own = false;
-const nm = i => NAME[kind][i], playing = () => S.state === 'live' && !S.paused, room = () => !!document.getElementById('hlRoom') || typeof TW !== 'undefined' && TW.on, SU = () => window.SETUP || {};
+const nm = i => NAME[kind][i], playing = () => S.state === 'live' && !S.paused, room = () => !!document.getElementById('hlRoom') || typeof TW !== 'undefined' && TW.on, SU = () => window.SETUPF || {};
 
 /* ---------- reading it ---------- */
 const down = (g, i) => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.45); };
