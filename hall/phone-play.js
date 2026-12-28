@@ -217,9 +217,9 @@ field.addEventListener('pointermove', e => {
 });
 const TURN = .0041 * (THUMB ? 1.6 : 1); /* try page: the same drag turns the view farther, so a receiver is one drag away and the thumb can stay down. Always the same amount, nothing pulls the ring toward anybody. (A turn that grows with the speed of the thumb was tried on paper: not faster, and it overshoots until you are used to it) */
 function look(dx, dy, a) {
-  if (held) return; const SKY = THUMB ? LAY.aim : 1, SKYV = THUMB ? LAY.aimv : 1, K = TURN * LAY.aim, V = TURN * (THUMB ? LAY.aimv : LAY.aim) * .82; /* try pages: up and down has its own speed, and both count for the view from above too */
+  if (held) return; const K = TURN * LAY.aim, V = TURN * LAY.aimv * .82; /* up and down has its own speed, and both count for the view from above too */
   if (S.state === 'live') { const p0 = S.pitch, y = -dx * K; S.yaw = angDiff(S.yaw + y, 0); S.pitch = clamp(S.pitch - dy * V, -LOOK_MAX, LOOK_MAX); a.yaw = (a.yaw || 0) + y; a.pit = (a.pit || 0) + S.pitch - p0; }
-  else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005 * SKY, 0); S.orbit.el = clamp(S.orbit.el + dy * .004 * SKYV, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * V, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
+  else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005 * LAY.aim, 0); S.orbit.el = clamp(S.orbit.el + dy * .004 * LAY.aimv, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * V, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
 }
 const softEl = k => k === 'go' ? q('#ppGo') : els[k], hike = () => { if (S.state === 'presnap') { toEyeView(); startSnap(); } };
 function lift(e) {
