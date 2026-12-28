@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 if (!window.PHONEPLAY) return;
-const P = PHONEPLAY, { ITEMS, LAY } = P, clamp01 = v => Math.min(1, Math.max(0, v)), KS = Object.keys(ITEMS);
+const P = PHONEPLAY, { ITEMS, LAY } = P, clamp01 = v => Math.min(1, Math.max(0, v)), KS = Object.keys(ITEMS), SPLIT = /\/try\//.test(location.pathname); /* try pages: one speed for looking side to side, one for up and down */
 const st = document.createElement('style'); st.textContent = `
 #phud{position:fixed;inset:0;z-index:2000;color:#fff;font:600 17px/1.2 var(--body);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overflow:hidden;background:#1f5b2b repeating-linear-gradient(90deg,#1f5b2b 0 11.8%,#e9f2ea55 11.8% 12%,#226330 12% 23.8%,#e9f2ea55 23.8% 24%);background-size:cover;background-position:center}
 #phud[hidden],#phud [hidden]{display:none!important}
@@ -19,6 +19,7 @@ const st = document.createElement('style'); st.textContent = `
 #phud .sl{display:grid;grid-template-columns:104px 1fr 56px;align-items:center;gap:8px;height:42px}#phud .sl em{font-style:normal;text-align:right;font:italic 800 21px/1 var(--display)}#phud .tr{position:relative;height:42px;touch-action:none}#phud .tr::before{content:'';position:absolute;left:0;right:0;top:18px;height:6px;background:#39415a}#phud .tr i{position:absolute;left:0;top:18px;height:6px;background:#d9a941}#phud .tr u{position:absolute;top:5px;width:22px;height:32px;margin-left:-11px;background:#fff;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
 #phud .bot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}#phud .bot .b{padding:0 6px;font-size:19px}
 #phud .tray{display:flex;gap:9px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;margin:0 -14px;padding:0 14px}#phud .tray::-webkit-scrollbar{display:none}#phud .tray button{flex:none;width:88px;height:92px;background:#1d2230;display:grid;align-content:center;justify-items:center;gap:6px;touch-action:pan-x;font-size:18px}#phud .tray svg{width:36px;height:36px}#phud .tray .nm{white-space:nowrap}
+#phud .two{display:grid;margin:-6px 0 -6px}#phud .two .sl{grid-template-columns:112px 1fr 56px;height:40px}#drawer .set.phoff{display:none!important}
 #phud .say{color:#cfd4df;min-height:20px}
 #drawer .setnav #sPhud{all:unset;box-sizing:border-box;cursor:pointer;flex:none;margin:0 12px 8px;padding:10px 12px;background:#d9a941;color:#14110a;font:italic 800 21px/1.05 var(--display);text-transform:uppercase;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
 `; document.head.appendChild(st);
@@ -47,12 +48,13 @@ function draw() { /* everything from the saved layout */
 
 /* ---------- the little panel: it steps aside for whatever you are holding ---------- */
 const pct = v => Math.round(v * 100) + '%';
+const spd = v => v.toFixed(2) + '×';
 const slider = (id, name, v, a, b, txt) => '<div class="sl" data-s="' + id + '" data-a="' + a + '" data-b="' + b + '"><span>' + name + '</span><div class="tr"><i style="width:' + (v - a) / (b - a) * 100 + '%"></i><u style="left:' + (v - a) / (b - a) * 100 + '%"></u></div><em>' + txt + '</em></div>';
 function panel() {
   const L = sel && LAY.it[sel]; q('.top b').textContent = tray ? 'Extra buttons' : sel ? ITEMS[sel].n : 'Your buttons'; q('[data-a=undo]').classList.toggle('off', !undo.length); let h = '', f = '';
   if (tray) { const X = KS.filter(k => !LAY.it[k].on); h = '<div class="tray">' + (X.map(k => '<button type="button" data-k="' + k + '">' + (ITEMS[k].ic || (ITEMS[k].info ? '' : P.icons.BALL)) + '<span class="nm">' + ITEMS[k].n + '</span></button>').join('') || '<div class="say">Every button is on the screen.</div>') + '</div>'; f = '<button type="button" class="b" data-a="back">Back</button>'; }
   else if (sel) { h = slider('s', 'Size', L.s, .6, 2, pct(L.s)) + slider('o', 'See-through', 1 - L.o, 0, .8, pct(1 - L.o)); f = '<button type="button" class="b" data-a="tray">Extra buttons</button>' + (sel === 'stick' ? '' : '<button type="button" class="b" data-a="drop">Take off</button>'); }
-  else { h = '<div class="say">Drag anything. Pinch to size it.</div>' + slider('aim', 'Aim speed', LAY.aim, .5, 2, pct(LAY.aim)); f = '<button type="button" class="b" data-a="tray">Extra buttons</button><button type="button" class="b" data-a="swipe">Swipes ' + (LAY.swipe ? 'on' : 'off') + '</button><button type="button" class="b" data-a="reset">Reset</button>'; }
+  else { h = '<div class="say">Drag anything. Pinch to size it.</div>' + (SPLIT ? '<div class="two">' + slider('aim', 'Look left/right', LAY.aim, .3, 2.5, spd(LAY.aim)) + slider('aimv', 'Look up/down', LAY.aimv, .3, 2.5, spd(LAY.aimv)) + '</div>' : slider('aim', 'Aim speed', LAY.aim, .5, 2, pct(LAY.aim))); f = '<button type="button" class="b" data-a="tray">Extra buttons</button><button type="button" class="b" data-a="swipe">Swipes ' + (LAY.swipe ? 'on' : 'off') + '</button><button type="button" class="b" data-a="reset">Reset</button>'; }
   q('.body').innerHTML = h; q('.bot').innerHTML = f; seat();
 }
 function seat() { /* the spot where it covers the least, and never what is picked */
@@ -92,8 +94,8 @@ el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lif
 ['gesturestart', 'gesturechange'].forEach(t => el.addEventListener(t, e => e.preventDefault()));
 
 function slide(e, t) { /* the thumb of a slider follows the finger from where it is, so a touch never makes the button jump */
-  const row = t.parentNode, id = row.dataset.s, a = +row.dataset.a, b = +row.dataset.b, w = t.clientWidth, x0 = e.clientX, get = () => id === 'aim' ? LAY.aim : id === 's' ? LAY.it[sel].s : 1 - LAY.it[sel].o, v0 = get(), c = sel && mid(sel); snap(); try { t.setPointerCapture(e.pointerId); } catch (x) {}
-  const mv = ev => { if (ev.pointerId !== e.pointerId) return; const v = Math.min(b, Math.max(a, v0 + (ev.clientX - x0) / w * (b - a))); if (id === 'aim') LAY.aim = v; else if (id === 's') sizeTo(sel, v, c); else { LAY.it[sel].o = 1 - v; put(sel, R[sel]); } const n = get(), p = (n - a) / (b - a) * 100 + '%'; t.querySelector('i').style.width = t.querySelector('u').style.left = p; row.querySelector('em').textContent = pct(n); };
+  const row = t.parentNode, id = row.dataset.s, a = +row.dataset.a, b = +row.dataset.b, w = t.clientWidth, x0 = e.clientX, get = () => id === 'aim' || id === 'aimv' ? LAY[id] : id === 's' ? LAY.it[sel].s : 1 - LAY.it[sel].o, v0 = get(), c = sel && mid(sel); snap(); try { t.setPointerCapture(e.pointerId); } catch (x) {}
+  const mv = ev => { if (ev.pointerId !== e.pointerId) return; const v = Math.min(b, Math.max(a, v0 + (ev.clientX - x0) / w * (b - a))); if (id === 'aim' || id === 'aimv') LAY[id] = v; else if (id === 's') sizeTo(sel, v, c); else { LAY.it[sel].o = 1 - v; put(sel, R[sel]); } const n = get(), p = (n - a) / (b - a) * 100 + '%'; t.querySelector('i').style.width = t.querySelector('u').style.left = p; row.querySelector('em').textContent = SPLIT && /^aim/.test(id) ? spd(n) : pct(n); };
   const end = ev => { if (ev.pointerId !== e.pointerId) return; t.removeEventListener('pointermove', mv); t.removeEventListener('pointerup', end); t.removeEventListener('pointercancel', end); if (get() === v0) undo.pop(); else { if (sel) keep(sel); saveAll(); } q('[data-a=undo]').classList.toggle('off', !undo.length); };
   t.addEventListener('pointermove', mv); t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
 }
@@ -106,7 +108,7 @@ pan.addEventListener('click', e => {
   else if (a === 'drop') { snap(); LAY.it[sel].on = false; sel = null; saveAll(); draw(); } else if (a === 'swipe') { snap(); LAY.swipe = !LAY.swipe; saveAll(); panel(); }
   else if (a === 'reset') { snap(); set(P.fresh()); sel = null; saveAll(); draw(); } else if (a === 'undo' && undo.length) { set(JSON.parse(undo.pop())); saveAll(); draw(); }
 });
-function set(o) { LAY.swipe = o.swipe; LAY.aim = o.aim; for (const k in LAY.it) Object.assign(LAY.it[k], o.it[k]); }
+function set(o) { LAY.swipe = o.swipe; LAY.aim = o.aim; LAY.aimv = o.aimv; for (const k in LAY.it) Object.assign(LAY.it[k], o.it[k]); }
 function show() { /* over a play that is on hold, the play itself is the background */
   el.style.backgroundImage = ''; if (!TW.on && S.state !== 'result') try { renderer.render(scene, camera); const u = renderer.domElement.toDataURL('image/jpeg', .7); if (u.length > 2000) el.style.backgroundImage = 'url(' + u + ')'; } catch (e) {}
   open = true; el.hidden = false; undo = []; sel = null; tray = false; draw();
@@ -116,6 +118,10 @@ addEventListener('resize', () => { if (open) setTimeout(() => { if (open && inne
 
 /* the way in: the first line of the list in Settings */
 const door = () => { const n = document.querySelector('#drawer .setnav'); if (!n || document.getElementById('sPhud')) return; const d = document.createElement('button'); d.type = 'button'; d.id = 'sPhud'; d.textContent = 'Your buttons'; d.addEventListener('click', e => { e.stopPropagation(); show(); }); n.prepend(d); };
-[['renderSettings', f => { renderSettings = f; }, renderSettings], ['openDrawer', f => { openDrawer = f; }, openDrawer]].forEach(([, set_, f0]) => set_(function () { const r = f0.apply(this, arguments); setTimeout(door); setTimeout(door, 250); return r; }));
+/* Settings: the game's own Look sensitivity is for the mouse and did nothing on a phone. Two sliders take its place, the same two as above */
+const speeds = () => { if (!SPLIT) return; const m = document.querySelector('#drawer .set[data-set=sSens]'); if (!m || m.classList.contains('phoff')) return; m.classList.add('phoff');
+  for (const [k, id, nm, help] of [['aimv', 'sPhV', 'Look up/down', 'How far the view tilts when you drag your thumb up or down.'], ['aim', 'sPhH', 'Look left/right', 'How far the view turns when you drag your thumb left or right.']]) { const x = () => LAY[k].toFixed(2) + '×', d = document.createElement('div'); d.className = m.className.replace('phoff', '').trim(); Object.assign(d.dataset, { set: id, nm, help, find: nm.toLowerCase() + ' sensitivity speed aim ', deep: nm.toLowerCase() + ' sensitivity speed aim vertical horizontal ' + help.toLowerCase() });
+    d.innerHTML = '<label for="' + id + '">' + nm + '</label><span class="set-v">' + x() + '</span>' + rangeT(id, .3, 2.5, .05, LAY[k], [[.3, '0.3×'], [1, '1×'], [2.5, '2.5×']]); const i = d.querySelector('input'); i.addEventListener('input', () => { LAY[k] = +i.value; d.querySelector('.set-v').textContent = x(); P.save(); }); m.after(d); } };
+[['renderSettings', f => { renderSettings = f; }, renderSettings], ['openDrawer', f => { openDrawer = f; }, openDrawer]].forEach(([, set_, f0]) => set_(function () { const r = f0.apply(this, arguments); for (const f of [door, speeds]) { setTimeout(f); setTimeout(f, 250); } return r; }));
 window.PHONEHUD = { show, hide, get open() { return open; }, get sel() { return sel; }, get R() { return R; } };
 })();

@@ -43,11 +43,11 @@ const ITEMS = {
 };
 const RNR = typeof qbCut === 'function' && typeof qbStiff === 'function' && !!(CONFIG.rnr && CONFIG.rnr.on); /* plant and cut, and the stiff arm: only where the game has them */
 for (const k in ITEMS) if (ITEMS[k].rnr && !RNR) delete ITEMS[k];
-const fresh = () => { const L = { v: 2, swipe: true, aim: 1, cam: 'eye', it: {} }; for (const k in ITEMS) L.it[k] = { u: ITEMS[k].u, v: ITEMS[k].v, s: 1, o: 1, on: !!ITEMS[k].on, ab: k === 'pl' }; return L; }; /* ab: the left pass sits right above the joystick on every screen height, until the player moves something */
+const fresh = () => { const L = { v: 2, swipe: true, aim: 1, aimv: 1, cam: 'eye', it: {} }; for (const k in ITEMS) L.it[k] = { u: ITEMS[k].u, v: ITEMS[k].v, s: 1, o: 1, on: !!ITEMS[k].on, ab: k === 'pl' }; return L; }; /* ab: the left pass sits right above the joystick on every screen height, until the player moves something */
 const LAY = fresh();
 const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 let movedUp = false;
-function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || !o.it) return; LAY.swipe = o.swipe !== false; LAY.aim = num(o.aim, .4, 2.5, 1); LAY.cam = o.cam === 'back' ? 'back' : 'eye'; for (const k in LAY.it) { const a = o.it[k], d = LAY.it[k]; if (a) LAY.it[k] = { u: num(a.u, 0, 1, d.u), v: num(a.v, 0, 1, d.v), s: num(a.s, .6, 2, 1), o: num(a.o, .2, 1, d.o), on: k === 'stick' ? true : !!a.on, ab: k === 'pl' && !!a.ab }; }
+function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || !o.it) return; LAY.swipe = o.swipe !== false; LAY.aim = num(o.aim, .3, 2.5, 1); LAY.aimv = num(o.aimv, .3, 2.5, LAY.aim); /* side to side, and up and down: whoever set one speed before keeps it both ways */ LAY.cam = o.cam === 'back' ? 'back' : 'eye'; for (const k in LAY.it) { const a = o.it[k], d = LAY.it[k]; if (a) LAY.it[k] = { u: num(a.u, 0, 1, d.u), v: num(a.v, 0, 1, d.v), s: num(a.s, .6, 2, 1), o: num(a.o, .2, 1, d.o), on: k === 'stick' ? true : !!a.on, ab: k === 'pl' && !!a.ab }; }
   /* saved before the left pass moved up: a left pass and a joystick nobody ever touched go to the new spot, anything the player placed stays */
   if (!(o.v >= 2)) { const p = LAY.it.pl, j = LAY.it.stick; if (p.s === 1 && Math.abs(p.u - ITEMS.pl.u) < 1e-6 && p.v === 1 && j.s === 1 && Math.abs(j.u - ITEMS.stick.u) < 1e-6 && j.v === 1) { p.ab = true; movedUp = true; } } } catch (e) {} }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(LAY)); return true; } catch (e) { return false; } };
@@ -217,9 +217,9 @@ field.addEventListener('pointermove', e => {
 });
 const TURN = .0041 * (THUMB ? 1.6 : 1); /* try page: the same drag turns the view farther, so a receiver is one drag away and the thumb can stay down. Always the same amount, nothing pulls the ring toward anybody. (A turn that grows with the speed of the thumb was tried on paper: not faster, and it overshoots until you are used to it) */
 function look(dx, dy, a) {
-  if (held) return; const K = TURN * LAY.aim;
-  if (S.state === 'live') { const p0 = S.pitch, y = -dx * K; S.yaw = angDiff(S.yaw + y, 0); S.pitch = clamp(S.pitch - dy * K * .82, -LOOK_MAX, LOOK_MAX); a.yaw = (a.yaw || 0) + y; a.pit = (a.pit || 0) + S.pitch - p0; }
-  else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005, 0); S.orbit.el = clamp(S.orbit.el + dy * .004, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * K * .82, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
+  if (held) return; const SKY = THUMB ? LAY.aim : 1, SKYV = THUMB ? LAY.aimv : 1, K = TURN * LAY.aim, V = TURN * (THUMB ? LAY.aimv : LAY.aim) * .82; /* try pages: up and down has its own speed, and both count for the view from above too */
+  if (S.state === 'live') { const p0 = S.pitch, y = -dx * K; S.yaw = angDiff(S.yaw + y, 0); S.pitch = clamp(S.pitch - dy * V, -LOOK_MAX, LOOK_MAX); a.yaw = (a.yaw || 0) + y; a.pit = (a.pit || 0) + S.pitch - p0; }
+  else if (S.state === 'presnap') { if (S.presnapView === 'sky') { S.orbit.az = angDiff(S.orbit.az - dx * .005 * SKY, 0); S.orbit.el = clamp(S.orbit.el + dy * .004 * SKYV, .12, 1.55); } else { S.yaw = angDiff(S.yaw - dx * K, 0); S.pitch = clamp(S.pitch - dy * V, -LOOK_MAX, LOOK_MAX); S.lookBack = true; } }
 }
 const softEl = k => k === 'go' ? q('#ppGo') : els[k], hike = () => { if (S.state === 'presnap') { toEyeView(); startSnap(); } };
 function lift(e) {
