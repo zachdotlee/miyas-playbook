@@ -3193,7 +3193,7 @@ const CONFIG = {
     mArm: 5, tPush: 0.05, pushMax: 0.1, second: 0.08, pushT: 0.15, drag: 0.55, /* a push on his arms: what moves (kg), how long it moves them before the ball is in (s), at most (s), how much later the second man's hands are on it when the first is in front (s), how long a push counts (s); how far behind him he can leave his toes on the grass (yd) */
     near: 1.9, lean: 0.25, stand: 2.45, round: 0.25, vLunge: 3, vJump: 3, vSwat: 6, dT: 0.03, blind: 1.3, frontD: 0.15, /* others within (yd); his lean on top of his arm (m), how high he reaches standing (yd), the way round a body (m), lunge, jump and hand speed (m/s), spread of when his hand lands (s), a blind man's aim, how much nearer the thrower counts as in front (yd) */
     dAim: [2.6, 2.05, 1.8, 1.7, 1.4], dRead: [0.42, 0.36, 0.34, 0.325, 0.27], dCatch: [3.2, 2.7, 2.2, 1.9, 1.7], unset: 1.4, canGap: 0.1, /* by level: how wild a defender's hand is, how long he takes to read the receiver's hands going up (s), how wild his own catch is; not set to catch; how far he can still be off and get both hands there (m) */
-    mHand: 4.6, grab: 0.3, tHit: 0.03, tuck: 1, own: 0.35, fightT: 0.2, fightDown: 3, four: 1, onTip: 1, tipReact: 0.18, tipAim: 1.3, bat: 1, batFront: 0.35, batReach: 2.55, batRest: 1.5, batCue: 0.1, batT: 0.08, batReact: 0.24, batBusy: 0.08, batSide: 0.35, batPalm: 0.17, fightR: 1.1, swatT: 0.12, /* what of his arm is behind the hand (kg; a whole arm is 5% of his weight, 4.6), how much of his hands must be on it to grab it, how long a blow lasts (s), what the chest adds to the hold, when it is his (s), both hands on it within (s), (yd), a swat lands if the hand is there within (s) */
+    mHand: 4.6, grab: 0.3, tHit: 0.03, tuck: 1, own: 0.35, fightT: 0.2, fightDown: 3, four: 1, onTip: 1, tipReact: 0.18, tipAim: 1.3, bat: 1, batFront: 0.35, batReach: 2.55, batRest: 1.5, batCue: 0.1, batT: 0.08, batReact: 0.24, batBusy: 0.08, batSide: 0.35, batLane: 0.25, /* yd: a screen is built to go past the rush, so he throws through the gap beside the man's hands */ batPalm: 0.17, fightR: 1.1, swatT: 0.12, /* what of his arm is behind the hand (kg; a whole arm is 5% of his weight, 4.6), how much of his hands must be on it to grab it, how long a blow lasts (s), what the chest adds to the hold, when it is his (s), both hands on it within (s), (yd), a swat lands if the hand is there within (s) */
     pull: 420, side: 0.12, reachIn: 0.4, yank: 2.5, tire: 0.1, sitZ: 0.25, sitFar: 0.5, mPull: 30, drag2: 6, slip: 500, lose: 0.1, both: 0.3, mMen: 180, tugN: 60 },
 
   jam: { on: 1, k: [0.3, 0.4, 0.5, 0.55, 0.6], till: 0.75, reach: 0.98, up: 3.6, two: 0.55, edge: 0.6, lvl: 0.18, win: 0.5, gap: 0.86, miss: 0.2 }, /* (battles) k = how often a corner up tight goes for the jam, by difficulty; reach = where his hands get there; win = how good the receiver's answer has to be; edge = what 25 points of rating are worth; lvl = what a difficulty level is worth */
@@ -12496,7 +12496,7 @@ function cpLater(c, h) { const K = CONFIG.catchPhys, b = S.ball, L = S.cpLate; i
 
 /* A RUSHER'S HAND IN THE LANE. He watches the arm go back and throws a hand up: did he start in time, and is the hand where the ball goes by? Returns 0 = wait, the ball isn't level with his hands yet, 1 = he has it, 2 = it is past him.
    Time: from the arm coming forward (batCue before the ball leaves, he sometimes guesses early or late), less the time a man needs to react, less getting a hand off the blocker. Way: from his chest to the ball's line. */
-function cpBat(d, b, side) { const K = CONFIG.catchPhys, hv = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / hv, uz = b.vz / hv, al = (d.x - b.x) * ux + (d.z - b.z) * uz; if (al > K.batFront) return 0; const h = (d.h || 76) / 72, lat = Math.abs((d.x - b.x) * uz - (d.z - b.z) * ux) * CPY + (side ? K.batSide : 0), z = cpDraw(), L = clamp(settings.diff, 0, 4);
+function cpBat(d, b, side) { const K = CONFIG.catchPhys, hv = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / hv, uz = b.vz / hv, al = (d.x - b.x) * ux + (d.z - b.z) * uz; if (al > K.batFront) return 0; const h = (d.h || 76) / 72, lat = Math.abs((d.x - b.x) * uz - (d.z - b.z) * ux) * CPY + (side ? K.batSide : curPlay().screen ? K.batLane : 0), z = cpDraw(), L = clamp(settings.diff, 0, 4);
   if (window.__CP) window.__CP.push({ k: 'bat', lat, y: b.y, h, T: S.t - S.releaseT, free: d.free ? 1 : 0, L });
   if (b.y > K.batReach * h || lat > K.arm) return 2; const T = S.t - S.releaseT + K.batCue + z[2] * K.batT - K.batReact - (d.free ? 0 : K.batBusy), way = Math.hypot(lat, (b.y - K.batRest * h) * CPY); if (T <= 0) return 2;
   const sp = way / T, sg = (K.s0 + K.sV * Math.min(sp, K.vSwat)) * K.dAim[L], off = Math.max(0, sp - K.vSwat) * T + Math.hypot(z[0], z[1]) * sg; S.cpBat = { off, sp, T, way }; return off < K.batPalm ? 1 : 2; }
@@ -33593,7 +33593,7 @@ function fplLine() { if (!fplOn() || S.state !== 'presnap' || PB.open || !$('#re
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=a4762b8b"></script>
-<script src="hall/phone-play.js?v=c7c87b40"></script>
+<script src="hall/phone-play.js?v=62f44f64"></script>
 <script src="hall/phone-hud.js?v=8fc931cc"></script>
 <script src="hall/hold.js?v=c357b6ad"></script>
 <script src="hall/setup-field.js?v=7032d832"></script>
