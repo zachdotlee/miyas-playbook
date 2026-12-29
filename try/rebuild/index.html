@@ -5429,7 +5429,8 @@ crowdPaint(null, null);
 /* eight hand-made signs, held up here and there when the stands get loud */
 crowdU.signs.value = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; [['#f4f1e6', '#1b3f9a', "LET'S", 'GO!'], ['#ffd84a', '#1a1a1a', 'MIYA', '#1'], ['#f6f4ee', '#c0202c', 'HI', 'MOM'], ['#f3f3f3', '#1a1a1a', 'D', 'FENCE'], ['#ff8a5a', '#1a1a1a', 'THROW', 'IT DEEP'], ['#eaf4ff', '#0e6b3a', 'GO', 'FOR IT'], ['#fff6dc', '#7a1f9a', 'MVP', 'MVP'], ['#f4f1e6', '#b3202a', 'TODAY IS', 'THE DAY']].forEach(([b, k, s, t], i) => { const x = i % 4 * 128, y = (i >> 2) * 128; g.fillStyle = b; g.fillRect(x, y, 128, 128); g.fillStyle = k; g.save(); g.translate(x + 64, y + 64); g.rotate((i % 3 - 1) * .05); g.font = '900 52px "Marker Felt", "Comic Sans MS", Arial, sans-serif'; g.fillText(s, 0, -28, 112); g.fillText(t, 0, 28, 112); g.restore(); }); return new THREE.CanvasTexture(c); })();
 /* four gray planes -> one RGBA picture with smaller copies, on the graphics card */
-function scnPack(url, w, h, cb) { const im = new Image(); im.onload = () => { try { const src = new THREE.Texture(im); src.format = THREE.RGBFormat; src.minFilter = src.magFilter = THREE.NearestFilter; src.generateMipmaps = false; src.needsUpdate = true;
+const SCNR = []; /* pictures made on the graphics card: made again when a phone has taken its memory away (webglcontextrestored) */
+function scnPack(url, w, h, cb) { if (!SCNR.some(q => q[0] === url)) SCNR.push([url, w, h, cb]); const im = new Image(); im.onload = () => { try { const src = new THREE.Texture(im); src.format = THREE.RGBFormat; src.minFilter = src.magFilter = THREE.NearestFilter; src.generateMipmaps = false; src.needsUpdate = true;
       const bake = () => { const rt = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false }); rt.texture.anisotropy = 1;
         const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { s: { value: src } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D s; varying vec2 u; float g(float k){ return texture2D(s, vec2(u.x, (u.y + 3. - k) * .25)).r; } void main(){ gl_FragColor = vec4(g(0.), g(1.), g(2.), g(3.)); }' })); m.frustumCulled = false;
         const sc = new THREE.Scene(); sc.add(m); const was = renderer.getRenderTarget(), R = window.__R0 || renderer.render.bind(renderer), xr = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); R(sc, new THREE.Camera()); renderer.setRenderTarget(was); renderer.toneMapping = xr; m.geometry.dispose(); m.material.dispose(); src.dispose(); return rt.texture; };
@@ -5612,7 +5613,7 @@ LUX.tunnel = (() => { const g = new THREE.Group(), P = [], Cc = [], q = (a, b, c
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(m); g.userData.m = m; scene.add(g); standAll.push(g); return g; })();
 LUX.boards = n => { wallU.uSet.value = ((n % 3) + 3) % 3; };
 /* n places where fans are standing, for phone lights, towels and camera flashes */
-LUX.fanSpots = (n, seed) => { const r = crowdRnd(seed || 5), out = []; while (out.length < n) { const D = [[0, 1.35, .5, 3, 29], [26, 22.2, .6, 0, 14], [35.5, 34.2, .74, 0, 26]][r() < .45 ? 0 : r() < .4 ? 1 : 2], k = D[3] + (r() * D[4]) | 0, d = D[0] + k * .8 + .4, y = D[1] + k * D[2] + 1.35, A = bowlRing(d), i = (r() * (A.length - 1)) | 0; if (A[i + 1][6] || (D[0] > 30 && !topAt(A[i], A[i + 1]))) continue; const L = Math.abs(A[i + 1][2] - A[i][2]); if (r() * 112 > L * 9) continue; const q = r(), x = A[i][0] + (A[i + 1][0] - A[i][0]) * q, z = A[i][1] + (A[i + 1][1] - A[i][1]) * q; if (Math.abs(x) < 4.5 && y < 9) continue; out.push([x, y, z]); } return out; };
+LUX.fanSpots = (n, seed) => { const r = crowdRnd(seed || 5), out = [], RG = {}; while (out.length < n) { const D = [[0, 1.35, .5, 3, 29], [26, 22.2, .6, 0, 14], [35.5, 34.2, .74, 0, 26]][r() < .45 ? 0 : r() < .4 ? 1 : 2], k = D[3] + (r() * D[4]) | 0, d = D[0] + k * .8 + .4, y = D[1] + k * D[2] + 1.35, A = RG[d] || (RG[d] = bowlRing(d)), i = (r() * (A.length - 1)) | 0; if (A[i + 1][6] || (D[0] > 30 && !topAt(A[i], A[i + 1]))) continue; const L = Math.abs(A[i + 1][2] - A[i][2]); if (r() * 112 > L * 9) continue; const q = r(), x = A[i][0] + (A[i + 1][0] - A[i][0]) * q, z = A[i][1] + (A[i + 1][1] - A[i][1]) * q; if (Math.abs(x) < 4.5 && y < 9) continue; out.push([x, y, z]); } return out; };
 const gfxLow = () => settings.gfx === 'performance' || (settings.gfx !== 'quality' && GFX.low);
 /* the big parts over the bowl: a see-through roof on steel over both sidelines, the two video boards over the far corners, the pylons they hang on, flags and the city past the open end */
 const BIGS = (() => { const g = new THREE.Group(); scene.add(g); standAll.push(g); const rail = P => Math.abs(P) < .46;
@@ -5761,9 +5762,10 @@ const BLADE = (() => { const SET = [[10, 62000, 1], [20, 32000, 1.7], [36, 14000
   /* the game runs slow (measured by the same clock that lowers the sharpness): first half the blades go, then all of them, before the picture itself gets any softer. For this visit only. Whoever ticks "Grass blades" on keeps them */
   let lv = 1, slow = 0; const ease = avg => { if (avg <= 20) { slow = 0; return false; } if (!o.visible || settings.blades === true || ++slow < 2) return false; slow = 0; lv = lv > .5 ? .5 : 0; g.setDrawRange(0, Math.floor(P.length / 9 * lv) * 3); return true; };
   return { o, U, on, ease, get lv() { return lv; }, reset() { lv = 1; slow = 0; g.setDrawRange(0, Infinity); }, frame() { const v = LUX.stands && lv > 0 && on() && !gfxLow() && !WX.none && turfU.uGr.value > .5 && camera.position.y < 6; if (v) { U.tField.value = field.material.map; U.uAp.value.copy(apron.material.color); U.uFl.value = field.rotation.z ? 1 : 0; } if (o.visible !== v) o.visible = v; turfU.uBl.value = v ? 1 : 0; } }; })();
-function applyGfx() { if (rebuildKits.np) npSync(); const low = gfxLow(), max = maxPR(); try { app.classList.toggle('lowfx', low); } catch (e) {} perfCap = 9; curPR = max; renderer.setPixelRatio(curPR); resize(); setCrowd(settings.crowd && !low); lightsForGfx(); try { if (WX.kind && WX.kind !== 'clear') buildPrecip(); } catch (e) {} }
+function applyGfx() { if (rebuildKits.np) npSync(); const low = gfxLow(), max = maxPR(); try { app.classList.toggle('lowfx', low); } catch (e) {} perfCap = 9; curPR = max; renderer.setPixelRatio(curPR); resize(); setCrowd(settings.crowd && crowdOK()); lightsForGfx(); try { if (WX.kind && WX.kind !== 'clear') buildPrecip(); } catch (e) {} }
 // Performance: the four roof lights only exist in the shaders when they are actually lit (night games); by day they cost every pixel something for nothing
 function lightsForGfx() { const low = gfxLow(); towerLights.forEach(l => { const v = !low || l.intensity > 0; if (l.visible !== v) l.visible = v; }); }
+const crowdOK = () => PHST || !gfxLow(); /* Performance graphics: a computer drops the crowd, a phone keeps it (Zach: the whole scenery stays, only the quality goes down) */
 function setCrowd(on) { bwl.want = !!on; bwl.fans.visible = !!on && !!crowdU.fans.value && standsOn(); crowdU.uFull.value = bwl.fans.visible ? 1 : 0; }
 const standsOn = () => { try { return !!(MAPS[WX.field] || MAPS.stadium).stands; } catch (e) { return true; } };
 const towerMat = new THREE.MeshLambertMaterial({ color: lin('#59606b') }), lampMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
@@ -5874,7 +5876,7 @@ function applyEnvironment(newDrive) {
   if (LIT) { hemi.color.copy(lin(LIT[0])); hemi.groundColor.copy(lin(LIT[1])); hemi.intensity = LIT[2]; sun.color.copy(lin(LIT[3])); sun.intensity = LIT[4]; scene.fog.color.copy(lin(LIT[5])); scene.fog.near = 150; scene.fog.far = 480; if (WX.field === 'underwater') { scene.fog.near = 45; scene.fog.far = 260; } if (S.karlOn && WX.field === 'sf') { scene.fog.color.copy(lin('#dfe6ea')); scene.fog.near = 6; scene.fog.far = 72; } }
   if (M.stands && WX.kind === 'snow') standMats.forEach(m => m.color.lerp(new THREE.Color(1, 1, 1), M.night ? .25 : .45)); // snow bowl: snow on the seats
   if (!moon && WX.kind !== 'clear') { const U = sky.material.uniforms; if (!M.night) { U.top.value.set(WX.kind === 'snow' ? '#9aa6b5' : '#5a6574'); U.hor.value.set(WX.kind === 'snow' ? '#d6dde6' : '#8a949f'); scene.fog.color.copy(lin(WX.kind === 'snow' ? '#dfe5ec' : '#8a949f')); scene.fog.near = 60; scene.fog.far = 260; sun.intensity = 0.7; } }
-  applyMap(); buildPrecip(); lightsForGfx(); luxEnv(); setCrowd(settings.crowd && !gfxLow());
+  applyMap(); buildPrecip(); lightsForGfx(); luxEnv(); setCrowd(settings.crowd && crowdOK());
   if (S.state) try { updateHud(); } catch (e) { /* HUD not built yet at boot */ }
   try { if (!MAPWARM.busy) MAPWARM.dirty = true; } catch (e) {} /* the map changed: get all of it onto the graphics card before the snap (MAPWARM may not exist yet at boot) */
 }
@@ -8476,7 +8478,7 @@ const VEG_TD = { start(big) { if (!VEG.ready) return; const U = VEG.u; VEG.momen
   frame(t, k) { if (!VEG.moment) return; const U = VEG.u, e = Math.min(1, t / .9), o = e * e * (3 - 2 * e) * (1 - THREE.MathUtils.smoothstep(k, .8, 1)); VEG.moment = Math.max(.01, e); U.ft.value = t; U.fan.value = o; U.beam.value = 1 + .8 * o; },
   end() { VEG.moment = 0; VEG.u.fan.value = 0; VEG.u.beam.value = 1; if (VEG.fw) VEG.fw.visible = false; } };
 /* the old painted wall and dome stay only until the real thing has loaded */
-function vegSky() { const on = !(WX.field === 'vegas' && VEG.ready && propGroups.vegas); mapWall.visible = on; mapWall.userData.cap.visible = on; }
+function vegSky() { const f = WX.field, on = !(f === 'vegas' ? VEG.ready && propGroups.vegas : f === 'sf' ? !SFN.bad : NM.up(f)); mapWall.visible = on; mapWall.userData.cap.visible = on; }
 lazyMap('vegas', () => { const g = new THREE.Group(); propGroups.vegas = g; scene.add(g); VEG.ready = false; g.userData.free = () => { if (VEG.tex) Object.values(VEG.tex).forEach(t => t.dispose()); }; const go = d => { if (propGroups.vegas !== g) return; vegBuild(g, d.h, d.b); }; if (VEG.data) return go(VEG.data);
   fetch(SCN_DIR + 'vegas.json').then(r => { if (!r.ok) throw new Error('vegas.json ' + r.status); return r.json(); }).then(j => { const t = atob(j.b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); VEG.data = { h: j.h, b: u.buffer }; go(VEG.data); }).catch(e => { VEG.miss = (VEG.miss || 0) + 1; console.warn('vegas', e && e.message); }); });
 const _propTick = dt => { const k = WX.field, p = propGroups[k]; if (S.state === 'live' || S.state === 'snapping') { if (p && p.userData.live) p.userData.live(dt); /* the beach: sea and tide keep going */ if (STK.kit.visible) STK.tick(dt); return; } if (p && p.userData.tick) { try { p.userData.tick(dt); } catch (e) { p.userData.tick = null; reportErr(e); } } mapWall.userData.cap.material.uniforms.time.value += dt; if (STK.kit.visible) STK.tick(dt); };
@@ -22765,7 +22767,7 @@ function renderSettings() {
   bind('sRC', 'recap', e => e.value);
   bind('sOval', 'oval', e => e.value);
   bind('sIntro', 'intro', e => e.checked);
-  bind('sCrowd', 'crowd', e => e.checked, () => setCrowd(settings.crowd && !gfxLow())); bind('sCrowdMv', 'crowdMove', e => e.checked, () => luxApply()); bind('sBlades', 'blades', e => e.checked, () => { BLADE.reset(); BLADE.frame(); });
+  bind('sCrowd', 'crowd', e => e.checked, () => setCrowd(settings.crowd && crowdOK())); bind('sCrowdMv', 'crowdMove', e => e.checked, () => luxApply()); bind('sBlades', 'blades', e => e.checked, () => { BLADE.reset(); BLADE.frame(); });
   bind('sPS', 'playerStyle', e => e.value, () => { rebuildKits(); npStart(); });
   renderUni();
   bind('sGfx', 'gfx', e => e.value, () => { if (settings.gfx !== 'auto') { GFX.low = false; try { localStorage.removeItem('pocketreads-new.gfxLow'); } catch (e) {} } applyGfx(); });
@@ -24225,7 +24227,7 @@ function sideBuild() { if (SIDE.g || !NPX.live || !NPX.slot.off[0] || !NPX.slot.
     const near = new THREE.Mesh(sideBake(G, L), m), far = new THREE.Mesh(sideBake(G, L, .08), m); near.frustumCulled = far.frustumCulled = true; for (const q of [near, far]) { q.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(s * 34, 1, 48), 24); SIDE.g.add(q); } near.visible = false; SIDE.sides.push({ s, k: k ? 'def' : 'off', m, U, near, far, L }); });
   scene.add(SIDE.g); SIDE.g.visible = LUX.stands; }
 /* once a frame: which copy, whose uniform, and where the ball is */
-function sideTick(dt) { if (!SIDE.g) { if (NPX.live) sideBuild(); return; } SIDE.g.visible = !!LUX.stands && NPX.live && !gfxLow(); if (!SIDE.g.visible) return; const c = camera.position, zk = Math.tan(camera.fov * NPX.d2r / 2) / .65 / (PHST ? .6 : 1);
+function sideTick(dt) { if (!SIDE.g) { if (NPX.live) sideBuild(); return; } SIDE.g.visible = !!LUX.stands && NPX.live && crowdOK(); if (!SIDE.g.visible) return; const c = camera.position, zk = Math.tan(camera.fov * NPX.d2r / 2) / .65 / (PHST ? .6 : 1);
   for (const q of SIDE.sides) { const d = Math.hypot(c.x - q.s * 34, Math.max(0, Math.abs(c.z - 48) - 17)) * zk; q.near.visible = q.near.visible ? d < 27 : d < 24; q.far.visible = !q.near.visible; const t = NPX.slot[q.k][0].texture; if (q.m.map !== t) q.m.map = t; if (q.m.normalMap !== NPX.sets[0].nrm) q.m.normalMap = NPX.sets[0].nrm;
     const C = uniCols(q.k), key = C.num + C.jersey; if (q.nk !== key) { q.nk = key; q.n = 0; const cv = q.cv || (q.cv = document.createElement('canvas')); cv.width = cv.height = 512; if (!q.U.numT.value) q.U.numT.value = new THREE.CanvasTexture(cv); q.U.numT.value.needsUpdate = true; }
     /* their numbers, drawn at the size they are used, one a frame (all of them at once held the page up for a second while it opened) */
@@ -24352,9 +24354,10 @@ scene.onBeforeRender = (R, s) => THREE.mxLate(s); /* your own arms on a run use 
 function luxFrame(dt) { if (S.state !== luxFrame.st) { if (S.state === 'presnap' && luxFrame.st && luxFrame.st !== 'snapping') LUX.boards(luxFrame.n = (luxFrame.n || 0) + 1); luxFrame.st = S.state; } const play = S.state === 'live' || S.state === 'snapping'; DAY.tick(dt, play); if (LUX.stands) crowdBake.tick(play); BIGS.frame(dt, play); BLADE.frame(); sideTick(dt); TRK.tick(dt); BRE.tick(dt); SPL.tick(dt); KIT.tick(); vegFrame(dt); { const c = crowdU.uCalm, g = play ? 1 : 0; c.value += Math.max(-dt / .8, Math.min(dt / .8, g - c.value)); } if (LUX.mo) LUX.moTick(dt); if (LUX.stands) { LUX.t += dt * (play ? .25 : 1); if (LUX.moving && settings.crowdMove !== false) crowdU.uT.value = LUX.t; const r = LUX.rate || .67, ez = (a, b, q) => a + Math.max(-q * dt, Math.min(q * dt, b - a)); const d0 = LUX._d, b0 = LUX._b, c0 = LUX._c; const dm = Math.max(LUX.dim, LUX.showT >= 0 && LUX.night ? .8 : 0); LUX._d = ez(d0, dm, Math.max(r, dm < d0 ? 3.3 : 0)); LUX._b = ez(b0, LUX.beam, r); LUX._c = ez(c0, Math.max(LUX.crowd, LUX.auto || 0, LUX.showT >= 0 ? 1 : 0), play ? 3 : 1.6);
     const sh = LUX.showT >= 0; if (sh) { LUX.showT += dt; if (LUX.showT > LUX.showN || S.state === 'presnap' || play) LUX.showT = -1; } if (sh || LUX._d !== d0 || LUX._b !== b0 || LUX._c !== c0) luxApply(); }
   THREE.mxSeen(scene); SHD.step(); scene.autoUpdate = false; /* the picture that follows does not need to work the positions out a second time (switched back on right after it) */ }
-turfU.tTile.value = turfTile(); scnPack('fans.webp', 1024, 1024, t => { crowdU.fans.value = t; setCrowd(settings.crowd && !gfxLow()); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { try { turfU.tTile.value = turfTile(); crowdU.fans.value = null; crowdBake.key = ''; crowdBake.done = false; crowdBake.small = null; crowdBake.nw = null; SCNR.slice().forEach(q => scnPack(...q)); } catch (e) { reportErr(e); } });
+turfU.tTile.value = turfTile(); scnPack('fans.webp', 1024, 1024, t => { crowdU.fans.value = t; setCrowd(settings.crowd && crowdOK()); });
 SHADOW_MAT.visible = false; /* the ovals: replaced by SHD */
-WX.field = rollField(); applyEnvironment(false); setCrowd(settings.crowd && !gfxLow());
+WX.field = rollField(); applyEnvironment(false); setCrowd(settings.crowd && crowdOK());
 (function prewarm() { // compile every effect's shader now so the first throw/catch never hitches
   const vis = [ballGroup, trail, hintRing, hintDot, trajDots, aimLine, aimReticle, ...receivers.map(r => r.halo), ...receivers.map(r => r.openTag)];
   const prev = vis.map(o => o.visible); vis.forEach(o => o.visible = true);
@@ -28261,7 +28264,8 @@ const unhide = () => { hid.splice(0).forEach(o => { o.visible = true; }); shr.sp
 /* where the way out stands on the field, in the game's yards */
 /* just inside the goal line's posts, so you never walk through them */
 const jMouth = los => Math.max(los - 60, -9);
-function jSnap(los) { const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
+renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(() => { try { if (J.map && !J.K && TW.ph === 'idle' && hlwPre && J.los != null) jSnap(J.los); } catch (e) { reportErr(e); } }, 1500)); // the door's picture was lost with the graphics memory
+function jSnap(los) { J.los = los; const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
   const rt = renderer.getRenderTarget(), ac = renderer.autoClear, up = renderer.shadowMap.needsUpdate; bare(); try { renderer.autoClear = true; renderer.setRenderTarget(a); TR.r0.call(renderer, scene, m); } finally { renderer.setRenderTarget(rt); renderer.autoClear = ac; unhide(); } J.sq.visible = true; J.sm.uniforms.o.value = 1; J.shot = [WX.field, WX.kind].join(); }
 /* the next drive's map is picked while you stand in the locker room, so the field through the door is the field you get and nothing loads on the way */
 function jRoll() { try { const f = rollField(), w = MAPS[f] && MAPS[f].randomWx ? rollWeather() : 'clear'; J.map = { f, w, key: settings.field }; WX.field = f; WX.roll = w; applyEnvironment(false); warmScene(); let los = 25; try { los = PB.spot === 'game' ? 25 : spotValues().los; } catch (e) {} jSnap(los); } catch (e) { reportErr(e); J.map = null; } }
@@ -33739,6 +33743,18 @@ function fplStage() { const n = FPL.st.n; return n < FPL_N[0] ? 0 : n < FPL_N[1]
 { const o = coachPickId; coachPickId = function (sit) { if (fplOn()) { let k = fplStage(); while (k > 0 && 100 - sit.los < FPL_ROOM[k]) k--; const T = p => p.type === FPL_T[k] && !p.run && !p.gadget && !p.variant && !p.fakeSneak; let L = suggestions(sit.down, sit.dist, sit.los).filter(x => T(x.p)); if (!L.length) L = PLAYS.filter(T).map(p => ({ p })).sort((a, b) => b.p.beats.includes(S.covId) - a.p.beats.includes(S.covId)); const used = (S.callLog || []).slice(-3), x = L.find(x => !used.includes(x.p.id)) || L[0]; if (x) return x.p.id; } return o.apply(this, arguments); }; }
 const FPL_SAY = ['Short throw: aim right at him', 'About 15 yards now: aim two steps in front of him', 'Now a deep one: aim well ahead of him and above his head'];
 function fplLine() { if (!fplOn() || S.state !== 'presnap' || PB.open || !$('#result').hidden) return ''; const n = FPL.st.n; return n === 1 ? FPL_SAY[0] : n === FPL_N[0] ? FPL_SAY[1] : n === FPL_N[1] ? FPL_SAY[2] : ''; }
+/* IPHONE: the computer's cards and buttons are not on the screen while the phone's own controls are (html.pp), so nobody has to measure them.
+   Each measuring made the phone lay out the whole page again, about ten times in the one picture in which a result comes up. They are measured once when they come back. */
+if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, off = () => R.classList.contains('pp'); let a = 0, c = 0, f = 0, m = 0;
+  const h0 = hudBtns, d0 = defFit; hudBtns = function () { if (off()) { a = 1; return; } return h0.apply(this, arguments); }; Object.defineProperty(hudBtns, 'h', { get: () => h0.h, set: v => { h0.h = v; } });
+  defFit = function () { if (off()) return; return d0.apply(this, arguments); };
+  const s0 = placeSnap, w0 = placeWind; placeSnap = function () { if (off()) { c = 1; return; } return s0.apply(this, arguments); }; placeWind = function () { if (off()) { c = 1; return; } return w0.apply(this, arguments); };
+  const f0 = fitResult; fitResult = function () { if (off()) { f = 1; return; } return f0.apply(this, arguments); }; /* the phone shows its own result */
+  const r0 = renderPlaybook; renderPlaybook = function () { if (!off() || PB.ctx !== 'call') return r0.apply(this, arguments); /* the phone shows its own play menu: the big one is filled, not fitted */
+    const E = $('#playbook'), d = E.style.display; m = nv = 1; E.style.display = 'none'; try { return r0.apply(this, arguments); } finally { E.style.display = d; nv = 0; } };
+  let nv = 0; const v0 = vsHTML; vsHTML = function () { return nv ? '' : v0.apply(this, arguments); }; /* a trial run of the open play against this defense, for a text nobody sees on a phone (it has its own dice, so nothing else changes) */
+  const t0 = tmPlace; tmPlace = function () { return off() ? undefined : t0.apply(this, arguments); }; /* asked again all the time while it is needed */
+  new MutationObserver(() => { if (off() || !(a || c || f || m)) return; const x = a, z = c, v = f, w = m; a = c = f = m = 0; try { if (x) h0(); if (z) w0(); if (v) fitResult(); if (w && PB.open) renderPlaybook(); } catch (e) { reportErr(e); } }).observe(R, { attributes: true, attributeFilter: ['class'] }); }
 </script>
 <script src="body/reader.js?v=77d4eaf1"></script>
 <script src="body/body.js?v=17d6fa90"></script>
@@ -33749,7 +33765,8 @@ function fplLine() { if (!fplOn() || S.state !== 'presnap' || PB.open || !$('#re
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=c2e63694"></script>
-<script src="hall/phone-play.js?v=db6eea22"></script>
+<script src="hall/phone-play.js?v=26a742d1"></script>
+<script src="hall/phone-more.js?v=64fa4886"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/hold.js?v=c357b6ad"></script>
 <script src="hall/setup-field.js?v=7032d832"></script>

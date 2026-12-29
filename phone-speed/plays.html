@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>iPhone play test</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<style>
+@font-face{font-family:BC;src:url(BarlowCondensed-ExtraBoldItalic.ttf);font-weight:800;font-style:italic}@font-face{font-family:BC;src:url(BarlowCondensed-Bold.ttf);font-weight:700}
+:root{color-scheme:dark;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}html,body{height:100%;background:#090b11;color:#f3efe6;font:700 23px/1.3 BC,sans-serif;-webkit-text-size-adjust:100%}
+#stage{position:fixed;inset:0;background:#0c1510}#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#bar{position:fixed;left:var(--l);top:var(--t);z-index:3;max-width:calc(100% - var(--l) - var(--r));background:#090b11;padding:10px 22px 14px 16px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}#bar b{display:block;font:italic 800 24px/1.05 BC;text-transform:uppercase}#bar i{position:absolute;left:0;bottom:0;height:4px;width:100%;transform-origin:0 0;transform:scaleX(0);background:#ffc94a;transition:transform .4s}
+main{position:relative;z-index:2;min-height:100%;padding:var(--t) var(--r) var(--b) var(--l);display:flex;flex-direction:column;justify-content:center;gap:14px}
+h1{font:italic 800 clamp(36px,13vmin,66px)/.95 BC;text-transform:uppercase}ol{padding:0;list-style:none;counter-reset:n;display:grid;gap:10px}li{counter-increment:n;display:flex;gap:12px;align-items:baseline}li::before{content:counter(n);font:italic 800 26px/1 BC;color:#ffc94a;min-width:16px}
+button{font:italic 800 28px/1 BC;text-transform:uppercase;color:#14110a;background:#d9a941;border:0;padding:0 30px;min-height:60px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);touch-action:manipulation}p{color:#cfd4df}
+table{border-collapse:collapse;width:100%;font-size:21px}th{font-size:17px;color:#cfd4df;text-align:right;vertical-align:bottom;padding:0 0 6px 12px}td{text-align:right;padding:8px 0 8px 12px;border-top:1px solid #2c313d;font-variant-numeric:tabular-nums}:is(td,th):first-child{text-align:left;padding-left:0}tr.big td{color:#ffc94a}
+#end h1{font-size:40px}#copy{flex:none}.top{display:grid;gap:12px}td{white-space:nowrap}
+textarea{flex:none;width:100%;height:120px;background:#10131b;color:#f3efe6;border:1px solid #2c313d;font:16px/1.4 ui-monospace,monospace;padding:10px}.two{display:grid;gap:18px}
+@media (orientation:landscape){.two{grid-template-columns:1fr 1.15fr;align-items:center;gap:36px}.top{grid-template-columns:1fr auto;align-items:center}}
+</style></head><body>
+<div id="stage" hidden></div><div id="bar" hidden aria-live="polite"><b id="say"></b><i id="pr"></i></div>
+<main id="start"><div class="two"><div><h1>How smooth can plays get on this phone?</h1><p id="why" style="margin-top:12px">About 4 minutes. It plays by itself, nothing to do. No camera, and your saves can't be read or changed here.</p></div>
+<div><ol><li>Turn off Low Power Mode and unplug the phone.</li><li>Hold or lay it sideways.</li><li>Press Start and leave this page open.</li><li>Copy the result and paste it to Claude.</li></ol><button id="go" style="margin-top:20px;width:100%;min-height:68px;font-size:34px">Start</button></div></div></main>
+<main id="end" hidden style="justify-content:flex-start"><div class="top"><div><h1 id="head">Result</h1><p id="line"></p></div><button id="copy">Copy the result</button></div><div id="res"></div><textarea id="txt" readonly aria-label="The result"></textarea></main>
+<script>{
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), F = +Q.get('f') || 1, P = +Q.get('p') || 1; /* ?f=0.1 = a short run, ?p=0.2 = a small picture, both for testing the test */
+const X = n => ({ k: 'x' + n, say: 'The picture drawn ' + n + ' times', sec: 8, pr: 1.5, extra: n - 1 });
+const ST = [{ k: 'w', say: 'Warming up', sec: 5, pr: 1.5, skip: 1 }, { k: 'now', say: 'The game as it is', sec: 20, pr: 1.5 }, { k: 's2', say: 'A sharper picture', sec: 12, pr: 2 }, { k: 's3', say: 'The sharpest picture', sec: 12, pr: 3 },
+  { k: 'c1', say: 'With full scenery', sec: 12, pr: 1.5, scn: 60 }, { k: 'c2', say: 'With twice the scenery', sec: 12, pr: 1.5, scn: 120 }, X(2), X(3), X(4), X(6), { k: 'h1', say: 'Does it slow down when warm? 1 of 2', sec: 30, pr: 1.5 }, { k: 'h2', say: 'Does it slow down when warm? 2 of 2', sec: 30, pr: 1.5 }];
+const NM = { now: 'As it is', s2: 'Sharper', s3: 'Sharpest', c1: 'Full scenery', c2: 'Twice the scenery', x2: 'Drawn 2 times', x3: 'Drawn 3 times', x4: 'Drawn 4 times', x6: 'Drawn 6 times', h1: 'Warm, start', h2: 'Warm, end' };
+let fr = null, E = [], notes = [], lock = null, dog = 0, info = {}; const n0 = x => x == null ? '' : x.toFixed(0), n1 = x => x == null ? '' : x.toFixed(1);
+function finish(d, err) {
+  if (!fr && !err) return; clearTimeout(dog); if (fr) fr.remove(); fr = null; try { lock && lock.release(); } catch (e) {} $('stage').hidden = $('bar').hidden = true; $('end').hidden = false; $('res').textContent = '';
+  const T = document.createElement('table'), tr = (c, t) => { const r = T.insertRow(); c.forEach(x => { const q = document.createElement(t); q.textContent = x; r.append(q); }); }; tr(['', 'Pictures a second', 'Late pictures a minute', 'Game work'], 'th'); E.forEach(e => tr([NM[e.k] || e.k, n0(e.fps), n0(e.miss), n1(e.wm) + ' ms'], 'td')); if (E.length) $('res').append(T);
+  $('head').textContent = err ? 'The test stopped' : 'Done'; $('line').textContent = err ? err + '. Copy what it has and send it anyway.' : 'Copy the result and paste it to Claude.';
+  $('txt').value = ['iPhone play test' + (err ? ' STOPPED: ' + err : ''), 'screen ' + innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio + ', refresh ' + n0(info.rate) + ', sharpness ' + info.sharpNow + ', speed patch ' + (info.patched ? 'yes' : 'no') + (navigator.standalone ? ', from the Home Screen' : ', in the browser'), ...E.map(e => (NM[e.k] || e.k) + ': ' + n1(e.fps) + ' a second, 95% under ' + n0(e.slow) + ' ms, worst ' + n0(e.worst) + ' ms, late ' + n1(e.miss) + ' a minute, game work ' + n1(e.wm) + ' / ' + n1(e.w95) + ' / ' + n1(e.w99) + ' ms, ' + e.w + ' x ' + e.h + ', ' + e.calls + ' draws, ' + e.tri + ' triangles'), d && d.gpu, navigator.userAgent, ...notes].filter(Boolean).join('\n');
+}
+const arm = () => { clearTimeout(dog); dog = setTimeout(() => finish(null, 'nothing happened for 3 minutes'), 180000); };
+addEventListener('message', e => { if (!fr || e.source !== fr.contentWindow || e.origin !== location.origin || !e.data || e.data.sp !== 3) return; const d = e.data; arm(); if (d.rate) info = d;
+  if (d.ready) fr.contentWindow.postMessage({ sp: 'plays', stages: ST.map(s => Object.assign({}, s, { sec: s.sec * F, pr: s.pr * P })) }, location.origin); if (d.stage) { $('say').textContent = d.stage; if (d.at != null) $('pr').style.transform = 'scaleX(' + d.at + ')'; } if (d.part) E.push(d.part); if (d.note && notes.length < 5) notes.push('note: ' + d.note); if (d.err) finish(null, d.err); if (d.done) finish(d); });
+$('go').onclick = async () => {
+  if (innerHeight > innerWidth) { $('why').textContent = 'Turn the phone sideways first, then press Start.'; return; } $('go').disabled = true; E = []; notes = [];
+  try { lock = await navigator.wakeLock.request('screen'); } catch (x) {}
+  $('start').hidden = true; $('stage').hidden = $('bar').hidden = false; $('say').textContent = 'Loading the game'; arm();
+  try { /* the live phone page itself, with the guard in front and the counter behind it, so this always tests what is live */
+    const [g, G, R] = await Promise.all(['../phone/index.html', 'guard.js', 'plays.js'].map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ' did not load'); return r.text(); })));
+    const i = g.indexOf('<script'), j = g.lastIndexOf('</body>'), q = s => s + '</' + 'script>', b = (g.match(/<base href="([^"]*)"/) || [])[1]; let h = g.slice(0, i) + (b ? '' : '<base href="../phone/">') + q('<script>' + G) + g.slice(i, j < 0 ? g.length : j) + q('<script>' + R) + (j < 0 ? '' : g.slice(j));
+    fr = document.createElement('iframe'); fr.title = 'The game, playing by itself'; $('stage').append(fr); const D = fr.contentDocument; D.open(); D.write(h); D.close();
+  } catch (x) { finish(null, String(x.message || x)); }
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (x) { $('txt').focus(); $('txt').select(); $('copy').textContent = 'Hold the text to copy'; } };
+}</script></body></html>
