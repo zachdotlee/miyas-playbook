@@ -20,7 +20,7 @@ function look(now) { /* after each picture: did the camera, a player or the room
   at.x = p.x; at.y = p.y; at.z = p.z; at.q = { x: q.x, y: q.y, z: q.z, w: q.w }; at.men = men; at.yaw = yaw; at.fov = camera.fov;
 }
 const FULL = 1000 / 60, HALF = 1000 / 30, SLOW = 50;
-const scene = () => typeof WO !== 'undefined' && !!WO.on || typeof TCM !== 'undefined' && !!TCM.on || typeof TNL !== 'undefined' && !!TNL.on; /* the walk-out, the touchdown camera, the tunnel walk: not in the game yet */
+const scene = () => typeof WO !== 'undefined' && !!WO.on || typeof TCM !== 'undefined' && !!TCM.on || typeof TNL !== 'undefined' && !!TNL.on || !!(window.JRN && JRN.on); /* the walk-out, the touchdown camera, the tunnel walk: not in the game yet */
 function gap(now) { /* how long until the next picture is worth drawing, in ms */
   const key = S.state + (PB.open ? PB.ctx : '') + (TW.on ? TW.ph : '') + (S.paused ? 'p' : ''); if (key !== was) { was = key; since = now; }
   if (S.paused && S.state === 'live' && window.PHONEPLAY && PHONEPLAY.held && now - since > 400 && !down) return 250; /* paused: the picture stands still */
