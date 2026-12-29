@@ -110,7 +110,7 @@ html.phTry #phTop #phGo{position:fixed;right:var(--gr);bottom:var(--gb);height:5
 #ppBig{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;padding:0 var(--gr) var(--gb) 0}#pp #ppBigP{flex:1 1 0;min-height:84px;height:auto;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px)}#ppBigR{flex:none;gap:7px}#ppBigR .h{font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ppBigR p{-webkit-line-clamp:2;font-size:15px;line-height:1.25}@media(max-height:359px){#ppBigR p{display:none}}
 #ppBigR .bs{margin:0;grid-template-columns:60px 48px 1fr}#pp #ppBigR .bs button{min-height:0;height:58px;padding:0;font-size:21px}#pp #ppBigR .bs #ppCall{font-size:32px}
 #pp .row button.sel::before{content:'';position:absolute;inset:0;z-index:2;border:4px solid #ffc94a;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);pointer-events:none}#pp .row button.sel b{background:#d9a941;color:#14110a}
-#ppSit.pick{right:auto;left:var(--gl)}#pp:has(#ppBig:not([hidden])) #ppSit.pick{display:flex}#pp #ppSit.pick[hidden]{display:none!important}
+#ppSit.pick{right:auto;left:var(--gl)}#pp:has(#ppSit.pick:not([hidden])) #ppPick .row{margin-bottom:calc(var(--gb) + 60px)}#pp:has(#ppBig:not([hidden])) #ppSit.pick{display:flex}#pp #ppSit.pick[hidden]{display:none!important}
 `; document.head.appendChild(st);
 
 const ui = document.createElement('div'); ui.id = 'pp'; ui.hidden = true;
