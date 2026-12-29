@@ -14698,8 +14698,8 @@ function drvSheet() { const D = $('#pbDetail'); if (!D) return; const bar = D.qu
   optBtn(); drvFit(); }
 try { matchMedia('(max-height:480px) and (orientation:landscape)').addEventListener('change', () => { try { drvSheet(); } catch (e) {} }); } catch (e) {} /* (v429) turning the phone rebuilds the Drive sheet's tabs */
 function gameDlg(html, btns, wakeMs) { // one centered card for the coin flip, the opponent's drives, halftime and the final
-  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + '</div></div>';
-  d.hidden = false; d.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => { const f = btns[+b.dataset.gb][1]; f(); });
+  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + (S.game && !S.game.over ? '<button type="button" class="btn" data-gout="1" title="Back to the menu">Menu <kbd>M</kbd></button>' : '') /* a way out of every game card */ + '</div></div>';
+  d.hidden = false; d.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => { const f = btns[+b.dataset.gb][1]; f(); }); { const o = d.querySelector('[data-gout]'); if (o) o.onclick = () => leaveToMenu(); }
   { const r = $('#result'); if (r && !r.hidden) { r.hidden = true; d._hidRes = true; } } /* (v351, Zach) the last play's card clears while a game card is up (the opponent's drive, halftime, the final), so it doesn't sit under it */
   if (document.pointerLockElement) document.exitPointerLock();
   wakeUp(d, wakeMs); fitDlg(); { const c = d.querySelector('.gd-card'); if (c) c.classList.add('cin'); } countUp(d);
@@ -20894,11 +20894,11 @@ const openMenu = tab => openPlaybook('menu', tab);
 function leaveToMenu(tab) { // from the field: confirm, then the drive (or drill) is over
   if (PB.open && PB.ctx === 'menu') return;
   const what = S.mode === 'drive' ? (S.game ? 'game' : S.tm ? '2-Minute Drill' : 'drive') : S.mode === 'highlight' ? 'challenge' : S.mode === 'practice' ? 'practice' : isArcade() ? 'round' : 'drill';
-  $('#ldT').textContent = 'Leave this ' + what + '?'; $('#ldP').textContent = S.mode === 'drive' ? 'Your stats so far are saved, but this ' + what + ' ends and you can\'t come back to it.' : 'Your stats so far are saved. You can start a new one from the menu.';
+  $('#ldT').textContent = 'Leave this ' + what + '?'; $('#ldP').textContent = S.mode === 'drive' && S.game && S.game.season && !S.game.over ? 'This game is saved as it stands. Season shows Resume the game, and you pick it up at the same score and clock.' : S.mode === 'drive' ? 'Your stats so far are saved, but this ' + what + ' ends and you can\'t come back to it.' : 'Your stats so far are saved. You can start a new one from the menu.';
   try { if (MEV.cine || MEV.el) mevStop(); } catch (e) {} // read the question, not the weather
   const d = $('#leaveDlg'); d.hidden = false; if (document.pointerLockElement) document.exitPointerLock();
   const close = () => { d.hidden = true; }; $('#ldStay').onclick = close; d.onclick = e => { if (e.target === d) close(); };
-  $('#ldGo').onclick = () => { close(); if (S.state === 'live' || S.state === 'dead' || S.state === 'snapping') { S.paused = false; } if (S.state === 'replay') closeReplay(); $('#pause').hidden = true; $('#result').hidden = true; if (S.mode === 'drive') { drive.plays = 0; S.tm = null; hideTmEnd(); } if (S.state !== 'presnap') enterPresnapView(); openMenu(tab); };
+  $('#ldGo').onclick = () => { close(); try { if (!$('#gameDlg').hidden) closeGameDlg(); } catch (e) {} if (S.state === 'live' || S.state === 'dead' || S.state === 'snapping') { S.paused = false; } if (S.state === 'replay') closeReplay(); $('#pause').hidden = true; $('#result').hidden = true; if (S.mode === 'drive') { drive.plays = 0; S.tm = null; hideTmEnd(); } if (S.state !== 'presnap') enterPresnapView(); openMenu(tab); };
   setTimeout(() => $('#ldGo').focus(), 30);
 }
 const openCaller = tab => { if (isPlayMode() || (isArcade() && S.arc && S.arc.moving && S.state === 'presnap')) { let pre = null; try { pre = trvPre(); } catch (e) {} openPlaybook('call', tab); try { trvBack(pre); } catch (e) {} } else openMenu(); };
@@ -22917,7 +22917,7 @@ window.addEventListener('keydown', e => {
   if (S.state === 'replay' && !RP.cine && e.key.toLowerCase() === 'v' && !(tag === 'INPUT' || tag === 'TEXTAREA')) { e.preventDefault(); winToggle(); return; } /* (v433) V: the throwing window */
   if (S.state === 'replay' && !RP.cine && e.key.toLowerCase() === 'f' && !(tag === 'INPUT' || tag === 'TEXTAREA')) { e.preventDefault(); rpFreeze(); return; }
   if (S.state === 'replay' && e.key === ' ' && !(tag === 'INPUT' && e.target.type !== 'range') && tag !== 'TEXTAREA') { e.preventDefault(); if (e.target.blur) e.target.blur(); if (!e.repeat) replaySpace(); return; } // Space = play / pause in replays, even right after using the scrubber or a button
-  if (S.state === 'replay' && e.key === 'Escape' && !(tag === 'INPUT' && e.target.type !== 'range')) { e.preventDefault(); if (e.target.blur) e.target.blur(); if (RP.cine) finishCine(); else closeReplay(true); return; } // Esc always backs out of a replay
+  if (S.state === 'replay' && e.key === 'Escape' && $('#leaveDlg').hidden && !(tag === 'INPUT' && e.target.type !== 'range')) { e.preventDefault(); if (e.target.blur) e.target.blur(); if (RP.cine) finishCine(); else closeReplay(true); return; } // Esc always backs out of a replay
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (!$('#leaveDlg').hidden) { e.preventDefault(); if (k === 'escape') $('#ldStay').click(); else if (k === 'enter') $('#ldGo').click(); return; }
@@ -22942,7 +22942,7 @@ window.addEventListener('keydown', e => {
   if (k === '4' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && isPlayMode()) { e.preventDefault(); rdToggle(); return; } /* (v430, Prompt 34) 4 = read the defense: safeties first, then the corners */
   if (k === '3' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && mikeOn()) { e.preventDefault(); mikeCycle(); return; } /* (Prompt 20Z4) 3 = call the Mike (press again for the next man; past the last = no call) */
   if (k === 'y' && !e.repeat && S.state === 'presnap' && isPlayMode() && !drawerKind) { e.preventDefault(); if (PB.open && PB.ctx === 'call') { if (!curPlay().run || PB.sel) callWithHot(); } else openHot(); return; }
-  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } return; }
+  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } else if ((k === 'm' || k === 'escape') && S.game && !S.game.over && !e.repeat) { e.preventDefault(); leaveToMenu(); } return; }
   if (S.game && S.state === 'presnap' && !e.repeat && !drawerKind && !(PB.open && PB.ctx !== 'call') && canKick() && (k === 'u' || k === 'g')) { e.preventDefault(); if (k === 'u') punt(); else kickFG(); return; }
   if (!$('#tmEnd').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); $('#tmAgain').click(); } else if (k === 'm' || k === 'escape') $('#tmMenu').click(); return; }
   if (k === 't' && !e.repeat && S.tm && !(PB.open && PB.ctx !== 'call') && !drawerKind && tmTimeout()) return;
