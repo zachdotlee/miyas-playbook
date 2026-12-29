@@ -7683,7 +7683,7 @@ const STK = (() => { const kit = new THREE.Group(), snowG = new THREE.Group(), r
   scene.add(rainG);
   let bt = 0;
   const tick = dt => { bt += dt; 
-    const t = performance.now() * .00015, cz = 50 + Math.sin(t) * 40, cx = Math.sin(t * 1.7) * 8; cam.position.set(cx, 22, cz);
+    const t = performance.now() * .00015, cz = 50 + Math.sin(t) * 40, cx = Math.sin(t * 1.7) * 8; cam.position.set(cx, 22, cz); cam.visible = cables.visible = camera.position.distanceToSquared(cam.position) > 324; /* it passes right in front of the map view before the snap */
     { const a = cables.geometry.attributes.position; towerSpots.forEach(([x, y, z], i) => { a.setXYZ(i * 2, x, y - 5, z); a.setXYZ(i * 2 + 1, cx, 22.4, cz); }); a.needsUpdate = true; }
     if (rainG.visible) rings.forEach(m => { m.userData.life += dt * 1.4; if (m.userData.life >= 1) { m.userData.life = 0; const p = pud[(Math.random() * pud.length) | 0]; m.position.x = p.x + (Math.random() - .5) * p.w * 1.2; m.position.z = p.z + (Math.random() - .5) * p.d * 1.2; } const l = m.userData.life; m.scale.setScalar(.06 + l * .5); m.material.opacity = .65 * (1 - l); }); };
   return { kit, snowG, rainG, tick };
@@ -28187,7 +28187,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && TR.setup && TR.on &
 /* you are in the tunnel from the moment you come in until the first call. TUNL.want = a play id: that play is picked and its card comes first */
 { const sd = startDrive; startDrive = function (c) { if (!c) { TR.tun = true; TR.fresh = PB.open && PB.ctx === 'menu' && !TR.setup; } TR.setup = false; const r = sd.apply(this, arguments); try { if (!c && TR.want && PB.open && PB.ctx === 'call' && PLAYS.some(q => q.id === TR.want)) { PB.sel = TR.want; TR.lead = TR.want; renderPlaybook(); } TR.want = null; } catch (e) { reportErr(e); } return r; }; }
 /* nothing has been played yet: no question, straight back to the locker room */
-{ const lm = leaveToMenu; leaveToMenu = function (tab) { if (!(TR.tun && S.mode === 'drive' && !drive.plays && !S.game && S.state === 'presnap')) { TR.tun = false; const r = lm.apply(this, arguments), g = document.getElementById('ldGo'); if (TR.on && g && g.onclick) { const f = g.onclick; g.onclick = e => { document.getElementById('leaveDlg').hidden = true; if (!jBack(() => f.call(g, e))) f.call(g, e); }; } return r; } if (jBack(() => { TR.tun = false; S.tm = null; hideTmEnd(); openMenu(tab); })) return; TR.tun = false; let ov = null; try { ov = document.createElement('div'); ov.className = 'trv-ov'; const c = new Image(); renderer.render(scene, camera); c.src = canvas.toDataURL('image/jpeg', 0.8); c.style.cssText = 'left:0;top:0;width:100%;height:100%'; ov.appendChild(c); document.body.appendChild(ov); } catch (e) { ov = null; }
+{ const lm = leaveToMenu; leaveToMenu = function (tab) { if (!(TR.tun && S.mode === 'drive' && !drive.plays && !S.game && S.state === 'presnap')) { TR.tun = false; const r = lm.apply(this, arguments), g = document.getElementById('ldGo'); if ((TR.on || window.JRN && JRN.small && JRN.backs) && g && g.onclick) { const f = g.onclick; g.onclick = e => { document.getElementById('leaveDlg').hidden = true; if (!jBack(() => f.call(g, e))) f.call(g, e); }; } return r; } if (jBack(() => { TR.tun = false; S.tm = null; hideTmEnd(); openMenu(tab); })) return; TR.tun = false; let ov = null; try { ov = document.createElement('div'); ov.className = 'trv-ov'; const c = new Image(); renderer.render(scene, camera); c.src = canvas.toDataURL('image/jpeg', 0.8); c.style.cssText = 'left:0;top:0;width:100%;height:100%'; ov.appendChild(c); document.body.appendChild(ov); } catch (e) { ov = null; }
     S.tm = null; hideTmEnd(); openMenu(tab); if (ov) { ov.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.94)' }], { duration: calm() ? 200 : 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }); setTimeout(() => ov.remove(), 560); } }; }
 /* walking out: the tunnel picture grows round the point you walk to, exactly as fast as the game's own field comes closer behind it. Once you are on the grass the camera goes up and
    leans over, so the field lifts and fills the window, and it stops as the field behind the plays. Then the page comes in. One camera, one field, no cut. Any click or key hurries it */
@@ -28319,14 +28319,14 @@ function jFrame() { const K = J.K; if (!K) return null; const u = jStep(K); if (
   if (u >= 1) { const page = TR.on, je = J.end && J.end(K); if (je && J.after) { try { J.after(K); } catch (e) { reportErr(e); } } jEnd(); if (je) return K.m; return page ? cam : null; }
   if (TR.on && !K.pg && u > (K.full ? 0.9 : 0.86) && !(J.end && J.end(K))) { K.pg = true; setTimeout(() => { if (J.K === K && TR.on) { TR.wk = null; pb.classList.remove('walk'); again(); TR.wk = J.K === K ? K : null; } }, 0); } return jPose(K); }
 /* the same way back, shorter: the page goes, the camera comes down onto the grass and backs through the tunnel to the middle of the locker room */
-function jBack(then) { if (!jCan() || !TR.on || J.go) return false; const K = { u: 1, ms: 0, t: 0, k: 1, y0: 0, p0: 0, f0: jBase(), x0: 0, j: true, back: true, op: [], then }; jTimes(K); K.zm = jMouth(S.los); J.go = true; HLW.pm.color.setScalar(1); HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); HLW.dm.opacity = 0; jNear(true); J.K = K; TR.wk = K; TR.bl = null; app0.classList.add('trjoin'); pb.classList.add('walkout'); clearTimeout(J.to); J.to = setTimeout(() => { if (J.K === K) jHome(K); }, 9000); return true; }
+function jBack(then) { if (!jCan() || !(TR.on || window.JRN && JRN.small && JRN.backs) /* hall/journey.js: a phone walks back up the tunnel too */ || J.go) return false; const K = { u: 1, ms: 0, t: 0, k: 1, y0: 0, p0: 0, f0: jBase(), x0: 0, j: true, back: true, op: [], then }; jTimes(K); K.zm = jMouth(S.los); J.go = true; HLW.pm.color.setScalar(1); HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); HLW.dm.opacity = 0; jNear(true); J.K = K; TR.wk = K; TR.bl = null; app0.classList.add('trjoin'); pb.classList.add('walkout'); clearTimeout(J.to); J.to = setTimeout(() => { if (J.K === K) jHome(K); }, 9000); return true; }
 const jBase = () => { const a = innerWidth / innerHeight; return a > 1.15 ? HLW.F : Math.min(72, 2 * Math.atan(Math.tan(30 * HR) / a) / HR); };
 function jHome(K) { if (J.K !== K) return; clearTimeout(J.to); jNear(false); const f = WX.field, r = WX.roll, k = WX.kind; try { jSnap(S.los); } catch (e) {} J.K = null; J.go = false; TR.wk = null; J.map = { f, w: MAPS[f] && MAPS[f].randomWx ? r : 'clear', key: settings.field }; setTimeout(() => { if (!J.K) app0.classList.remove('trjoin'); }, 450); try { K.then(); } catch (e) { reportErr(e); } pb.classList.remove('walkout', 'walk'); try { hlwAuto(); HLW.lt = 0.53; J.lab = 0; HLW.cs = null; } catch (e) { reportErr(e); } }
 /* Drive, Space and a clap start here instead of changing pages */
 { const hp = hlwPick; hlwPick = function (i, page) { const k = i >= 0 ? HLW_P[i].k : page; if (k !== 'drive' || TW.ph !== 'idle' || HLW.set || !jCan()) return hp.apply(this, arguments); if (J.go || J.pend) return; J.pend = true; setTimeout(() => { J.pend = false; if (TW.on && TW.ph === 'idle') jGo(startDrive); }, 0); }; }
 { const hn = hlwNext; hlwNext = function () { if (TW.ph !== 'idle' || HLW.set || !hlwSeasonOn() || !jCan()) return hn.apply(this, arguments); if (J.go || J.pend) return; J.pend = true; setTimeout(() => { J.pend = false; if (TW.on && TW.ph === 'idle') jGo(seasonPlay); }, 0); }; }
 /* from a room (Season's game button and the others): the room's picture melts into the locker room at its door, you turn, and it is the same walk */
-{ const rl = hlwRoomLeave; hlwRoomLeave = function (fn) { if (TW.ph !== 'room' || !HLW.rm || !jCan() || (HLW.wk && !(window.JRN && JRN.rooms)) /* hall/journey.js: the trophy room walks the tunnel at Kick off too */ || !['season', 'highlight'].includes(HLW.pk)) return rl.apply(this, arguments); const m = hlwRoomShut(); if (!m) return; const el = m.el; document.body.appendChild(el); el.style.position = 'fixed'; el.style.zIndex = 99990; el.style.pointerEvents = 'none'; el.style.transition = 'opacity .5s ease'; HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); jGo(fn || (() => {}), { quick: HLW.pk !== 'season' });
+{ const rl = hlwRoomLeave; hlwRoomLeave = function (fn) { if (TW.ph !== 'room' || !HLW.rm || !jCan() || (HLW.wk && !(window.JRN && JRN.rooms)) /* hall/journey.js: the trophy room walks the tunnel at Kick off too */ || !['season', 'highlight'].concat(window.JRN && JRN.gym ? ['training'] : []) /* hall/journey.js: a Training drill walks out to the field too */ .includes(HLW.pk)) return rl.apply(this, arguments); const m = hlwRoomShut(); if (!m) return; const el = m.el; document.body.appendChild(el); el.style.position = 'fixed'; el.style.zIndex = 99990; el.style.pointerEvents = 'none'; el.style.transition = 'opacity .5s ease'; HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); jGo(fn || (() => {}), { quick: HLW.pk !== 'season' });
     requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('in'); el.style.opacity = 0; })); setTimeout(() => el.remove(), 720); }; }
 /* the flyover before a Season game waits until you are out there */
 { const pf = pgFrame; pgFrame = function (dt) { if (J.K && !J.K.back) { PG.t = 0; dt = 0; } return pf.call(this, dt); }; }
@@ -33758,14 +33758,14 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 </script>
 <script src="body/reader.js?v=77d4eaf1"></script>
 <script src="body/body.js?v=17d6fa90"></script>
-<script src="body/setup.js?v=9920274a"></script>
+<script src="body/setup.js?v=da8a3b6d"></script>
 <script src="body/replaycam.js?v=188ca707"></script>
 <script src="body/handsigns.js?v=035b257b"></script>
 <script src="body/rec.js?v=789cd59b"></script>
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=e6f9fcf3"></script>
+<script src="hall/phone-play.js?v=1348bcc8"></script>
 <script src="hall/phone-more.js?v=5f5a307c"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/hold.js?v=c357b6ad"></script>
@@ -33774,5 +33774,5 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="hall/feel.js?v=75cf0f21"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
-<script src="hall/journey.js?v=48ec09c2"></script>
+<script src="hall/journey.js?v=ba58a3ec"></script>
 </body></html>

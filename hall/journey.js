@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (typeof HLW === 'undefined' || typeof TW === 'undefined' || typeof HLSC === 'undefined' || typeof PB === 'undefined') return;
-  const JRN = window.JRN = { rooms: true, small: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), on: false, walk: true, page: false, el: null, menu: null };
+  const JRN = window.JRN = { gym: true, backs: true, rooms: true, small: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), on: false, walk: true, page: false, el: null, menu: null };
   const TYPES = [['punt', 'After a punt', 'Deep in your own end. March the field.'], ['redzone', 'Red zone', 'Inside their 20. Tight windows.'], ['2min', '2-Minute Drill', 'Own 25, 2:00 left, 3 timeouts.'], ['game', 'Full game', 'Four quarters against a CPU team.'], ['custom', 'Choose spot', 'Pick the yard line, down and distance.']];
   const name = k => (TYPES.find(t => t[0] === k) || TYPES[0])[1];
   function css() { if (document.getElementById('jrnCss')) return; const s = document.createElement('style'); s.id = 'jrnCss'; s.textContent =

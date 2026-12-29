@@ -7671,7 +7671,7 @@ const STK = (() => { const kit = new THREE.Group(), snowG = new THREE.Group(), r
   scene.add(rainG);
   let bt = 0;
   const tick = dt => { bt += dt; 
-    const t = performance.now() * .00015, cz = 50 + Math.sin(t) * 40, cx = Math.sin(t * 1.7) * 8; cam.position.set(cx, 22, cz);
+    const t = performance.now() * .00015, cz = 50 + Math.sin(t) * 40, cx = Math.sin(t * 1.7) * 8; cam.position.set(cx, 22, cz); cam.visible = cables.visible = camera.position.distanceToSquared(cam.position) > 324; /* it passes right in front of the map view before the snap */
     { const a = cables.geometry.attributes.position; towerSpots.forEach(([x, y, z], i) => { a.setXYZ(i * 2, x, y - 5, z); a.setXYZ(i * 2 + 1, cx, 22.4, cz); }); a.needsUpdate = true; }
     if (rainG.visible) rings.forEach(m => { m.userData.life += dt * 1.4; if (m.userData.life >= 1) { m.userData.life = 0; const p = pud[(Math.random() * pud.length) | 0]; m.position.x = p.x + (Math.random() - .5) * p.w * 1.2; m.position.z = p.z + (Math.random() - .5) * p.d * 1.2; } const l = m.userData.life; m.scale.setScalar(.06 + l * .5); m.material.opacity = .65 * (1 - l); }); };
   return { kit, snowG, rainG, tick };
@@ -33630,14 +33630,14 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 </script>
 <script src="body/reader.js?v=77d4eaf1"></script>
 <script src="body/body.js?v=17d6fa90"></script>
-<script src="body/setup.js?v=9920274a"></script>
+<script src="body/setup.js?v=da8a3b6d"></script>
 <script src="body/replaycam.js?v=188ca707"></script>
 <script src="body/handsigns.js?v=035b257b"></script>
 <script src="body/rec.js?v=789cd59b"></script>
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=e6f9fcf3"></script>
+<script src="hall/phone-play.js?v=1348bcc8"></script>
 <script src="hall/phone-more.js?v=5f5a307c"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
