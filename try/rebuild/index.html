@@ -14776,8 +14776,8 @@ function drvSheet() { const D = $('#pbDetail'); if (!D) return; const bar = D.qu
   optBtn(); drvFit(); }
 try { matchMedia('(max-height:480px) and (orientation:landscape)').addEventListener('change', () => { try { drvSheet(); } catch (e) {} }); } catch (e) {} /* (v429) turning the phone rebuilds the Drive sheet's tabs */
 function gameDlg(html, btns, wakeMs) { // one centered card for the coin flip, the opponent's drives, halftime and the final
-  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + '</div></div>';
-  d.hidden = false; d.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => { const f = btns[+b.dataset.gb][1]; f(); });
+  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + (S.game && !S.game.over && !document.documentElement.classList.contains('ph') ? '<button type="button" class="btn" data-gout="1" title="Back to the menu">Menu <kbd>M</kbd></button>' : '') /* a way out of every game card; a phone has its own Menu button there (hall/phone-more.js) */ + '</div></div>';
+  d.hidden = false; d.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => { const f = btns[+b.dataset.gb][1]; f(); }); { const o = d.querySelector('[data-gout]'); if (o) o.onclick = () => leaveToMenu(); }
   { const r = $('#result'); if (r && !r.hidden) { r.hidden = true; d._hidRes = true; } } /* (v351, Zach) the last play's card clears while a game card is up (the opponent's drive, halftime, the final), so it doesn't sit under it */
   if (document.pointerLockElement) document.exitPointerLock();
   wakeUp(d, wakeMs); fitDlg(); { const c = d.querySelector('.gd-card'); if (c) c.classList.add('cin'); } countUp(d);
@@ -20975,11 +20975,11 @@ const openMenu = tab => openPlaybook('menu', tab);
 function leaveToMenu(tab) { // from the field: confirm, then the drive (or drill) is over
   if (PB.open && PB.ctx === 'menu') return;
   const what = S.mode === 'drive' ? (S.game ? 'game' : S.tm ? '2-Minute Drill' : 'drive') : S.mode === 'highlight' ? 'challenge' : S.mode === 'practice' ? 'practice' : isArcade() ? 'round' : 'drill';
-  $('#ldT').textContent = 'Leave this ' + what + '?'; $('#ldP').textContent = S.mode === 'drive' ? 'Your stats so far are saved, but this ' + what + ' ends and you can\'t come back to it.' : 'Your stats so far are saved. You can start a new one from the menu.';
+  $('#ldT').textContent = 'Leave this ' + what + '?'; $('#ldP').textContent = S.mode === 'drive' && S.game && S.game.season && !S.game.over ? 'This game is saved as it stands. Season shows Resume the game, and you pick it up at the same score and clock.' : S.mode === 'drive' ? 'Your stats so far are saved, but this ' + what + ' ends and you can\'t come back to it.' : 'Your stats so far are saved. You can start a new one from the menu.';
   try { if (MEV.cine || MEV.el) mevStop(); } catch (e) {} // read the question, not the weather
   const d = $('#leaveDlg'); d.hidden = false; if (document.pointerLockElement) document.exitPointerLock();
   const close = () => { d.hidden = true; }; $('#ldStay').onclick = close; d.onclick = e => { if (e.target === d) close(); };
-  $('#ldGo').onclick = () => { close(); if (S.state === 'live' || S.state === 'dead' || S.state === 'snapping') { S.paused = false; } if (S.state === 'replay') closeReplay(); $('#pause').hidden = true; $('#result').hidden = true; if (S.mode === 'drive') { drive.plays = 0; S.tm = null; hideTmEnd(); } if (S.state !== 'presnap') enterPresnapView(); openMenu(tab); };
+  $('#ldGo').onclick = () => { close(); try { if (!$('#gameDlg').hidden) closeGameDlg(); } catch (e) {} if (S.state === 'live' || S.state === 'dead' || S.state === 'snapping') { S.paused = false; } if (S.state === 'replay') closeReplay(); $('#pause').hidden = true; $('#result').hidden = true; if (S.mode === 'drive') { drive.plays = 0; S.tm = null; hideTmEnd(); } if (S.state !== 'presnap') enterPresnapView(); openMenu(tab); };
   setTimeout(() => $('#ldGo').focus(), 30);
 }
 const openCaller = tab => { if (isPlayMode() || (isArcade() && S.arc && S.arc.moving && S.state === 'presnap')) { let pre = null; try { pre = trvPre(); } catch (e) {} openPlaybook('call', tab); try { trvBack(pre); } catch (e) {} } else openMenu(); };
@@ -22998,7 +22998,7 @@ window.addEventListener('keydown', e => {
   if (S.state === 'replay' && !RP.cine && e.key.toLowerCase() === 'v' && !(tag === 'INPUT' || tag === 'TEXTAREA')) { e.preventDefault(); winToggle(); return; } /* (v433) V: the throwing window */
   if (S.state === 'replay' && !RP.cine && e.key.toLowerCase() === 'f' && !(tag === 'INPUT' || tag === 'TEXTAREA')) { e.preventDefault(); rpFreeze(); return; }
   if (S.state === 'replay' && e.key === ' ' && !(tag === 'INPUT' && e.target.type !== 'range') && tag !== 'TEXTAREA') { e.preventDefault(); if (e.target.blur) e.target.blur(); if (!e.repeat) replaySpace(); return; } // Space = play / pause in replays, even right after using the scrubber or a button
-  if (S.state === 'replay' && e.key === 'Escape' && !(tag === 'INPUT' && e.target.type !== 'range')) { e.preventDefault(); if (e.target.blur) e.target.blur(); if (RP.cine) finishCine(); else closeReplay(true); return; } // Esc always backs out of a replay
+  if (S.state === 'replay' && e.key === 'Escape' && $('#leaveDlg').hidden && !(tag === 'INPUT' && e.target.type !== 'range')) { e.preventDefault(); if (e.target.blur) e.target.blur(); if (RP.cine) finishCine(); else closeReplay(true); return; } // Esc always backs out of a replay
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (!$('#leaveDlg').hidden) { e.preventDefault(); if (k === 'escape') $('#ldStay').click(); else if (k === 'enter') $('#ldGo').click(); return; }
@@ -23023,7 +23023,7 @@ window.addEventListener('keydown', e => {
   if (k === '4' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && isPlayMode()) { e.preventDefault(); rdToggle(); return; } /* (v430, Prompt 34) 4 = read the defense: safeties first, then the corners */
   if (k === '3' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && mikeOn()) { e.preventDefault(); mikeCycle(); return; } /* (Prompt 20Z4) 3 = call the Mike (press again for the next man; past the last = no call) */
   if (k === 'y' && !e.repeat && S.state === 'presnap' && isPlayMode() && !drawerKind) { e.preventDefault(); if (PB.open && PB.ctx === 'call') { if (!curPlay().run || PB.sel) callWithHot(); } else openHot(); return; }
-  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } return; }
+  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } else if ((k === 'm' || k === 'escape') && S.game && !S.game.over && !e.repeat && !$('#gameDlg button:disabled') /* not while the coin is in the air or a card is counting: its buttons are off then */) { e.preventDefault(); leaveToMenu(); } return; }
   if (S.game && S.state === 'presnap' && !e.repeat && !drawerKind && !(PB.open && PB.ctx !== 'call') && canKick() && (k === 'u' || k === 'g')) { e.preventDefault(); if (k === 'u') punt(); else kickFG(); return; }
   if (!$('#tmEnd').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); $('#tmAgain').click(); } else if (k === 'm' || k === 'escape') $('#tmMenu').click(); return; }
   if (k === 't' && !e.repeat && S.tm && !(PB.open && PB.ctx !== 'call') && !drawerKind && tmTimeout()) return;
@@ -28275,7 +28275,7 @@ function jRoll() { try { const f = rollField(), w = MAPS[f] && MAPS[f].randomWx 
       if (J.lab != null) { J.lab = Math.min(1, J.lab + 0.045); const k = J.lab; HLW_P.forEach(p => { p.mat.opacity *= k; }); if (k >= 1) J.lab = null; } } } catch (e) { reportErr(e); } return hp.apply(this, arguments); }; }
 /* the start screen puts its own stadium up when it opens; the field through the door stays as it is */
 { const ts = twStart; twStart = function () { if (!J.map) return ts.apply(this, arguments); const ae = applyEnvironment; applyEnvironment = () => {}; const f = WX.field, r = WX.roll; try { return ts.apply(this, arguments); } finally { applyEnvironment = ae; WX.field = f; WX.roll = r; } }; }
-const jCan = () => J.ok && J.g && big() && !calm() && HLW.on && HLW.ok;
+const jCan = () => J.ok && J.g && (big() || window.JRN && JRN.small) /* hall/journey.js: phones walk the tunnel too */ && !calm() && HLW.on && HLW.ok;
 /* ---- the walk itself ---- */
 const herm = (a, b, ma, mb, t) => { const t2 = t * t, t3 = t2 * t; return a * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + b * (3 * t2 - 2 * t3) + mb * (t3 - t2); };
 function jTimes(K) { const full = !J.seen && !K.back; K.full = full; K.T = K.back ? 2300 : full ? 5900 : 3900; K.um = K.back ? 0.56 : full ? 0.56 : 0.6; K.ur = K.back ? 0.5 : full ? 0.72 : 0.56; if (K.quick) { K.T = 3000; K.um = 0.62; K.ur = 0.58; K.full = false; }
@@ -28290,7 +28290,7 @@ function jPose(K) { const u = Math.max(0, K.u), W = innerWidth, H = innerHeight,
   if (K.full) { const v = (u - um * 0.95) / 0.28; if (v > 0 && v < 1) yaw += -24 * Math.sin(v * Math.PI * 2) * Math.sin(v * Math.PI); } /* the look around: one side, then the other */
   const zM = K.zm, wz = zM + (s - J.SM) / J.YD, bob = 0.022 * Math.sin(s / 0.78 * Math.PI) * sm(u, 0, 0.12) * (1 - up) * (K.back ? 0 : 1), h = J.EYE + bob, m = K.m || (K.m = new THREE.PerspectiveCamera());
   /* where it ends: the play page's own camera, or the game's */
-  let tf, ox = 0, oy = 0; if (page) { jT.p.copy(cam.position); jT.q.copy(cam.quaternion); tf = cam.fov; ox = cam.view.offsetX; oy = cam.view.offsetY; } else { camera.updateMatrixWorld(); camera.getWorldPosition(jT.p); camera.getWorldQuaternion(jT.q); tf = camera.fov / 1; if (camera.zoom !== 1) tf = 2 * Math.atan(Math.tan(tf * HR / 2) / camera.zoom) / HR; }
+  let tf, ox = 0, oy = 0; const je = J.end && J.end(K); /* hall/journey.js: the walk ends in his own eyes */ if (je) { jT.p.copy(je.position); jT.q.copy(je.quaternion); tf = je.fov; } else if (page) { jT.p.copy(cam.position); jT.q.copy(cam.quaternion); tf = cam.fov; ox = cam.view.offsetX; oy = cam.view.offsetY; } else { camera.updateMatrixWorld(); camera.getWorldPosition(jT.p); camera.getWorldQuaternion(jT.q); tf = camera.fov / 1; if (camera.zoom !== 1) tf = 2 * Math.atan(Math.tan(tf * HR / 2) / camera.zoom) / HR; }
   m.position.set(K.x0 * (1 - tn) * -1 / J.YD, h / J.YD, wz).lerp(jT.p, up); jT.e.set(pit * HR, Math.PI - yaw * HR, 0); m.quaternion.setFromEuler(jT.e).slerp(jT.q, up);
   const px = f => H / 2 / Math.tan(f * HR / 2), b0 = K.back ? K.f0 : jBase(), f = px(K.f0) * Math.pow(px(b0) / px(K.f0), tn) * Math.pow(px(52) / px(b0), sm(s, 0, J.D * 0.95)) * Math.pow(px(tf) / px(52), up); m.fov = 2 * Math.atan(H / 2 / f) / HR; m.aspect = W / H; m.far = camera.far; m.near = camera.near; K.in = s < J.SM - 0.02; { const v = s < J.D - 0.25; (J.mv || []).forEach(q => { q[0].visible = q[3] && v; }); HLW.cm.visible = false; }
   const cd = (J.SM - s) / J.YD; m.near = camera.near + Math.max(0, 1 - camera.near) * (1 - up); /* nothing is closer than 3.5 yards out there, and the far video board flickers with a smaller one */ if (K.in) m.near = Math.max(m.near, (cd * Math.cos(yaw * HR) - Math.abs(Math.sin(yaw * HR)) * 4.4) * 0.985);
@@ -28316,8 +28316,8 @@ function jNear(on) { if (!on) { (J.mv || []).splice(0).forEach(([o, p, c, v]) =>
 function jEnd() { const K = J.K; if (!K) return; jNear(false); J.K = null; J.go = false; clearTimeout(J.to); app0.classList.remove('trjoin'); if (TR.wk === K) { TR.wk = null; } if (pb.classList.contains('walk')) { pb.classList.remove('walk'); if (TR.on) again(); } }
 /* the camera for this frame, or null when the walk is over */
 function jFrame() { const K = J.K; if (!K) return null; const u = jStep(K); if (K.back) { if (u <= 0) { jPose(K); if (!K.done) { K.done = true; setTimeout(() => jHome(K), 0); } return K.m; } return jPose(K); }
-  if (u >= 1) { const page = TR.on; jEnd(); return page ? cam : null; }
-  if (TR.on && !K.pg && u > (K.full ? 0.9 : 0.86)) { K.pg = true; setTimeout(() => { if (J.K === K && TR.on) { TR.wk = null; pb.classList.remove('walk'); again(); TR.wk = J.K === K ? K : null; } }, 0); } return jPose(K); }
+  if (u >= 1) { const page = TR.on, je = J.end && J.end(K); if (je && J.after) { try { J.after(K); } catch (e) { reportErr(e); } } jEnd(); if (je) return K.m; return page ? cam : null; }
+  if (TR.on && !K.pg && u > (K.full ? 0.9 : 0.86) && !(J.end && J.end(K))) { K.pg = true; setTimeout(() => { if (J.K === K && TR.on) { TR.wk = null; pb.classList.remove('walk'); again(); TR.wk = J.K === K ? K : null; } }, 0); } return jPose(K); }
 /* the same way back, shorter: the page goes, the camera comes down onto the grass and backs through the tunnel to the middle of the locker room */
 function jBack(then) { if (!jCan() || !TR.on || J.go) return false; const K = { u: 1, ms: 0, t: 0, k: 1, y0: 0, p0: 0, f0: jBase(), x0: 0, j: true, back: true, op: [], then }; jTimes(K); K.zm = jMouth(S.los); J.go = true; HLW.pm.color.setScalar(1); HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); HLW.dm.opacity = 0; jNear(true); J.K = K; TR.wk = K; TR.bl = null; app0.classList.add('trjoin'); pb.classList.add('walkout'); clearTimeout(J.to); J.to = setTimeout(() => { if (J.K === K) jHome(K); }, 9000); return true; }
 const jBase = () => { const a = innerWidth / innerHeight; return a > 1.15 ? HLW.F : Math.min(72, 2 * Math.atan(Math.tan(30 * HR) / a) / HR); };
@@ -28326,7 +28326,7 @@ function jHome(K) { if (J.K !== K) return; clearTimeout(J.to); jNear(false); con
 { const hp = hlwPick; hlwPick = function (i, page) { const k = i >= 0 ? HLW_P[i].k : page; if (k !== 'drive' || TW.ph !== 'idle' || HLW.set || !jCan()) return hp.apply(this, arguments); if (J.go || J.pend) return; J.pend = true; setTimeout(() => { J.pend = false; if (TW.on && TW.ph === 'idle') jGo(startDrive); }, 0); }; }
 { const hn = hlwNext; hlwNext = function () { if (TW.ph !== 'idle' || HLW.set || !hlwSeasonOn() || !jCan()) return hn.apply(this, arguments); if (J.go || J.pend) return; J.pend = true; setTimeout(() => { J.pend = false; if (TW.on && TW.ph === 'idle') jGo(seasonPlay); }, 0); }; }
 /* from a room (Season's game button and the others): the room's picture melts into the locker room at its door, you turn, and it is the same walk */
-{ const rl = hlwRoomLeave; hlwRoomLeave = function (fn) { if (TW.ph !== 'room' || !HLW.rm || !jCan() || HLW.wk || !['season', 'highlight'].includes(HLW.pk)) return rl.apply(this, arguments); const m = hlwRoomShut(); if (!m) return; const el = m.el; document.body.appendChild(el); el.style.position = 'fixed'; el.style.zIndex = 99990; el.style.pointerEvents = 'none'; el.style.transition = 'opacity .5s ease'; HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); jGo(fn || (() => {}), { quick: HLW.pk !== 'season' });
+{ const rl = hlwRoomLeave; hlwRoomLeave = function (fn) { if (TW.ph !== 'room' || !HLW.rm || !jCan() || (HLW.wk && !(window.JRN && JRN.rooms)) /* hall/journey.js: the trophy room walks the tunnel at Kick off too */ || !['season', 'highlight'].includes(HLW.pk)) return rl.apply(this, arguments); const m = hlwRoomShut(); if (!m) return; const el = m.el; document.body.appendChild(el); el.style.position = 'fixed'; el.style.zIndex = 99990; el.style.pointerEvents = 'none'; el.style.transition = 'opacity .5s ease'; HLW_P.forEach(p => { p.mat.opacity = 0; p.gm.opacity = 0; }); jGo(fn || (() => {}), { quick: HLW.pk !== 'season' });
     requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('in'); el.style.opacity = 0; })); setTimeout(() => el.remove(), 720); }; }
 /* the flyover before a Season game waits until you are out there */
 { const pf = pgFrame; pgFrame = function (dt) { if (J.K && !J.K.back) { PG.t = 0; dt = 0; } return pf.call(this, dt); }; }
@@ -28540,7 +28540,7 @@ function hlwOldBack() { if (!HLW.hold) return; HLW.hold = false; app.classList.r
 function hlwOldKey(e) { if (!HLW.hold || e.key !== 'Escape') return; if (!(PB.open && PB.ctx === 'menu' && PB.menu === 'drive') || (typeof drawerKind !== 'undefined' && drawerKind) || document.querySelector('dialog[open],.fdd-m,#gameDlg:not([hidden]),#leaveDlg:not([hidden])')) return; e.preventDefault(); e.stopPropagation(); hlwOldBack(); }
 function hlwOldDrive() { hlwOldCss(); const top = document.querySelector('#playbook .pb-top'); if (top && !document.getElementById('hlOldBack')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'hlOldBack'; b.textContent = '\u2190 Locker room'; b.onclick = hlwOldBack; top.insertBefore(b, top.firstChild); }
   HLW.hold = true; app.classList.add('hlold'); try { twEnd(); PB.menu = 'drive'; renderPlaybook(); } catch (e) { reportErr(e); } addEventListener('keydown', hlwOldKey, true); }
-{ const hp = hlwPick; hlwPick = function (i, page) { const k = i >= 0 ? HLW_P[i].k : page; if (k !== 'drive' || TW.ph !== 'idle' || HLW.set) return hp.apply(this, arguments); hlwOldDrive(); }; }
+{ const hp = hlwPick; hlwPick = function (i, page) { const k = i >= 0 ? HLW_P[i].k : page; if (k !== 'drive' || TW.ph !== 'idle' || HLW.set) return hp.apply(this, arguments); /* hall/journey.js: the door walks you out; the Drive page opens from the sign over the door */ if (window.JRN && JRN.walk && !JRN.page) return hp.apply(this, arguments); hlwOldDrive(); }; }
 { const ha = hlwAuto; hlwAuto = function () { if (HLW.hold) { if (PB.open && PB.ctx === 'menu' && PB.menu === 'drive') return; hlwOldBack(); /* a drive or a game started, or another page opened: the hold is over */ } return ha.apply(this, arguments); }; }
 /*HLOLD-END*/
 
@@ -33765,8 +33765,8 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=41bab1e2"></script>
-<script src="hall/phone-more.js?v=4360b0e8"></script>
+<script src="hall/phone-play.js?v=e6f9fcf3"></script>
+<script src="hall/phone-more.js?v=5f5a307c"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/hold.js?v=c357b6ad"></script>
 <script src="hall/setup-field.js?v=7032d832"></script>
@@ -33774,4 +33774,5 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="hall/feel.js?v=75cf0f21"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
+<script src="hall/journey.js?v=e1054953"></script>
 </body></html>

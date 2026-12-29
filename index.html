@@ -14698,7 +14698,7 @@ function drvSheet() { const D = $('#pbDetail'); if (!D) return; const bar = D.qu
   optBtn(); drvFit(); }
 try { matchMedia('(max-height:480px) and (orientation:landscape)').addEventListener('change', () => { try { drvSheet(); } catch (e) {} }); } catch (e) {} /* (v429) turning the phone rebuilds the Drive sheet's tabs */
 function gameDlg(html, btns, wakeMs) { // one centered card for the coin flip, the opponent's drives, halftime and the final
-  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + (S.game && !S.game.over ? '<button type="button" class="btn" data-gout="1" title="Back to the menu">Menu <kbd>M</kbd></button>' : '') /* a way out of every game card */ + '</div></div>';
+  const d = $('#gameDlg'); d.innerHTML = '<div class="gd-card glass">' + html + '<div class="gd-btns">' + btns.map((b, i) => '<button type="button" class="btn' + (i === 0 ? ' primary' : '') + '" data-gb="' + i + '">' + b[0] + (i === 0 ? ' <kbd>Space</kbd>' : '') + '</button>').join('') + (S.game && !S.game.over && !document.documentElement.classList.contains('ph') ? '<button type="button" class="btn" data-gout="1" title="Back to the menu">Menu <kbd>M</kbd></button>' : '') /* a way out of every game card; a phone has its own Menu button there (hall/phone-more.js) */ + '</div></div>';
   d.hidden = false; d.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => { const f = btns[+b.dataset.gb][1]; f(); }); { const o = d.querySelector('[data-gout]'); if (o) o.onclick = () => leaveToMenu(); }
   { const r = $('#result'); if (r && !r.hidden) { r.hidden = true; d._hidRes = true; } } /* (v351, Zach) the last play's card clears while a game card is up (the opponent's drive, halftime, the final), so it doesn't sit under it */
   if (document.pointerLockElement) document.exitPointerLock();
@@ -22942,7 +22942,7 @@ window.addEventListener('keydown', e => {
   if (k === '4' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && isPlayMode()) { e.preventDefault(); rdToggle(); return; } /* (v430, Prompt 34) 4 = read the defense: safeties first, then the corners */
   if (k === '3' && !e.repeat && S.state === 'presnap' && !drawerKind && !PB.open && mikeOn()) { e.preventDefault(); mikeCycle(); return; } /* (Prompt 20Z4) 3 = call the Mike (press again for the next man; past the last = no call) */
   if (k === 'y' && !e.repeat && S.state === 'presnap' && isPlayMode() && !drawerKind) { e.preventDefault(); if (PB.open && PB.ctx === 'call') { if (!curPlay().run || PB.sel) callWithHot(); } else openHot(); return; }
-  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } else if ((k === 'm' || k === 'escape') && S.game && !S.game.over && !e.repeat) { e.preventDefault(); leaveToMenu(); } return; }
+  if (!$('#gameDlg').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) { const b = $('#gdGo') || $('#gameDlg [data-gb="0"]'); if (b && !b.disabled) b.click(); } } else if ((k === 'm' || k === 'escape') && S.game && !S.game.over && !e.repeat && !$('#gameDlg button:disabled') /* not while the coin is in the air or a card is counting: its buttons are off then */) { e.preventDefault(); leaveToMenu(); } return; }
   if (S.game && S.state === 'presnap' && !e.repeat && !drawerKind && !(PB.open && PB.ctx !== 'call') && canKick() && (k === 'u' || k === 'g')) { e.preventDefault(); if (k === 'u') punt(); else kickFG(); return; }
   if (!$('#tmEnd').hidden) { if (k === ' ' || k === 'enter') { e.preventDefault(); $('#tmAgain').click(); } else if (k === 'm' || k === 'escape') $('#tmMenu').click(); return; }
   if (k === 't' && !e.repeat && S.tm && !(PB.open && PB.ctx !== 'call') && !drawerKind && tmTimeout()) return;
@@ -33570,7 +33570,7 @@ function fplLine() { if (!fplOn() || S.state !== 'presnap' || PB.open || !$('#re
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=41bab1e2"></script>
+<script src="hall/phone-play.js?v=e6f9fcf3"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
