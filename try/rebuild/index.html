@@ -14973,7 +14973,7 @@ function pgJet(col) { const g = new THREE.Group(), body = new THREE.MeshBasicMat
 function pgTrailTex() { if (PG.tex) return PG.tex; const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); const t = new THREE.CanvasTexture(c); t.userData = { cached: true }; PG.tex = t; return t; }
 function pgNames(G) { const ab = G.opp, opp = TEAM_AB[ab] ? TEAM_AB[ab].nm : (oppTeam(ab)[1] || 'Visitors'), season = !!(G.season && typeof SEASON !== 'undefined' && SEASON && TEAM_AB[SEASON.team]), me = season ? TEAM_AB[SEASON.team].nm : 'You';
   const mc = season ? TEAM_AB[SEASON.team].p1 : '#ffc83d', oc = TEAM_AB[ab] ? TEAM_AB[ab].p1 : '#c8102e', sc = G.scene || {}, wx = sc.f === 'snow' ? 'Snow' : sc.f === 'rain' ? 'Rain' : sc.f === 'night' ? 'Night game' : '';
-  const title = season ? (G.neutral ? me + ' vs ' + opp : G.home ? opp + ' at ' + me : me + ' at ' + opp) : 'You vs ' + opp, sub = [G.playoff ? ROUND_NAMES[G.round] : G.season && G.wk ? 'Week ' + G.wk : G.opts && G.opts.q ? G.opts.q + '-minute quarters' : '', wx].filter(Boolean).join(' · ');
+  const title = season ? (G.neutral ? me + ' vs ' + opp : G.home ? opp + ' at ' + me : me + ' at ' + opp) : 'You vs ' + opp, sub = [G.playoff ? ROUND_NAMES[G.round] : G.season && G.wk != null ? 'Week ' + (G.wk + 1) : G.opts && G.opts.q ? G.opts.q + '-minute quarters' : '', wx].filter(Boolean).join(' · ');
   return { title, sub, mc, oc }; }
 function pregame(G, done) { let fired = false; const fin = () => { if (fired) return; fired = true; done(); };
   try { if (PG.on) pgEnd(); if (S.planning) { fin(); return; } const N = pgNames(G), low = gfxLow(), slots = low ? [[0, 0], [-9, -11], [9, -11]] : [[0, 0], [-9, -11], [9, -11], [-18, -22], [18, -22]];
@@ -33774,5 +33774,5 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="hall/feel.js?v=75cf0f21"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
-<script src="hall/journey.js?v=e1054953"></script>
+<script src="hall/journey.js?v=48ec09c2"></script>
 </body></html>
