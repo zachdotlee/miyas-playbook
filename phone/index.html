@@ -2592,6 +2592,7 @@ body:has(#gameDlg:not([hidden]) .gd-card.bx) #csTip:not(.pr):not(.mn){left:4px;b
   151. After a practice throw the game shows what it read and the one thing to change, and says so when the camera missed something. (Zach, 2026-12-22 and 12-23)
   152. The phone camera's framing puts the hands first. Feet are a bonus and are never required. (Zach, 2026-12-23)
   153. In 360 mode nothing covers the field, and everything can be read from across the room. Pop-ups are small, can be skipped, and close by themselves. Warnings such as "too low" sit by the camera button and show only when something is wrong. (Zach, 2026-12-21 to 12-23)
+  154. ON A PHONE the layout may be smaller, but nothing the computer has may be simplified or taken out, and every screen looks as good as the computer's. What does not fit in a row is one tap away. (2027-01-01)
    
    TEACHING AND HONESTY
    31. The game teaches football in plain words. Coach messages say what happened and what to do next.
@@ -26341,7 +26342,7 @@ function npSync() { /* after a setting or uniform change */ const on = !!NPX.set
 function npProf(p) { const s = NPX.sets[NPX.isLine(p) ? 1 : 0]; if (s.prof) return s.prof; const G = s.geo[0], b = new THREE.SkinnedMesh(G, KIT_MAT); b.skeleton = { bones: NP_INV, boneInverses: NP_INV }; const si = G.attributes.skinIndex, q = si.array, o = q.slice(); for (let i = 0; i < o.length; i++) if (o[i] >= 26) o[i] = o[i] > 40 ? BN.handR : BN.handL; else if (o[i] >= 20) o[i] = o[i] & 1 ? BN.armR : BN.armL;
   /* a point shared by the arm and its helpers belongs to the arm: add their shares up */ const w = G.attributes.skinWeight.array, w2 = w.slice(); for (let i = 0; i < o.length; i += 4) for (let j = 1; j < 4; j++) for (let k = 0; k < j; k++) if (w2[i + j] && o[i + j] === o[i + k]) { w2[i + k] += w2[i + j]; w2[i + j] = 0; }
   const F = { m: { body: { geometry: { attributes: { position: G.attributes.position, skinIndex: { array: o }, skinWeight: { array: w2 } } }, skeleton: b.skeleton, bindMatrix: b.bindMatrix } } }; NPX.asking = true; try { s.prof = bvProfile(F); } finally { NPX.asking = false; } BV.map.delete(F.m.body); return s.prof; }
-async function npStart() { if (NPX.sets || NPX.busy || !NPX.want()) return; NPX.busy = true; try { const S2 = await Promise.all(['try/rebuild/players/skill/', 'try/rebuild/players/line/'].map(npLoadSet)); for (const s of S2) { const n = NPX.size(); await npRest(); npNrm(s, n); renderer.initTexture(s.nrm); s.early = n; for (const t of npParts(s)) { await npRest(); renderer.initTexture(t); } } await npRest(); NPX.env = npEnv(); await npRest(); NPX.sets = S2; npSync(); await npRest(); if (NPX.live) { npLOD(); try { renderer.compile(scene, camera); } catch (e) {} } } catch (e) { NPX.err = String(e && e.message || e); NPX.sets = null; } NPX.busy = false; }
+async function npStart() { if (NPX.sets || NPX.busy || !NPX.want()) return; NPX.busy = true; try { const S2 = await Promise.all(['try/rebuild/players/skill/', 'try/rebuild/players/line/'].map(npLoadSet)); for (const s of S2) { const n = NPX.size(); await npRest(); npNrm(s, n); renderer.initTexture(s.nrm); s.early = n; for (const t of npParts(s)) { await npRest(); renderer.initTexture(t); } } await npRest(); NPX.env = npEnv(); await npRest(); NPX.sets = S2; npSync(); await npRest(); if (NPX.live) { npLOD(); try { renderer.compile(scene, camera); } catch (e) {} } } catch (e) { NPX.err = String(e && e.message || e); NPX.sets = null; if ((NPX.tries = (NPX.tries || 0) + 1) < 7) setTimeout(npStart, 2500 * NPX.tries); /* a file that did not arrive (weak signal): try again, or everyone keeps the old bodies for the whole visit */ } NPX.busy = false; }
 renderer.domElement.addEventListener('webglcontextrestored', () => { if (!NPX.sets) return; NPX.key.off = NPX.key.def = ''; NPX.nn = 0; NPX.env = npEnv(); NPX.sets.forEach(s => { if (s.fold) s.fold.needsUpdate = true; }); ALL.forEach(p => { const X = NPX.st.get(p); if (X) X.m.envMap = NPX.env; }); npSync(); });
 setTimeout(npStart, 400);
 /*NP-END*/
@@ -33654,14 +33655,17 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=7c8f7ceb"></script>
-<script src="hall/phone-more.js?v=5f5a307c"></script>
-<script src="hall/phone-pics.js?v=0eee2194"></script>
+<script src="hall/phone-play.js?v=f36c3a86"></script>
+<script src="hall/phone-more.js?v=a8248299"></script>
+<script src="hall/phone-pics.js?v=344c829d"></script>
+<script src="hall/phone-result.js?v=5796498d"></script>
+<script src="hall/phone-field.js?v=44163b11"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-clips.js?v=7ff541c9"></script>
-<script src="hall/phone-menus.js?v=1e0d7b7a"></script>
+<script src="hall/phone-menus.js?v=9eac73a0"></script>
 <script src="hall/phone-app.js?v=e402bdd9"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
-<script src="hall/journey.js?v=9f54222e"></script>
+<script src="hall/drive-save.js?v=612ca259"></script>
+<script src="hall/journey.js?v=4b1f08d7"></script>
 </body></html>
