@@ -5305,7 +5305,7 @@ const FIELD_THEMES = { china: { a: '#5f7f35', b: '#58782f', ez1: '#8c1a14', ez2:
 FIELD_THEMES.sb = Object.assign({}, FIELD_THEMES.grass, { ez1: '#0b1d3f', ez2: '#0b1d3f' });
 const fieldTexCache = {};
 function makeFieldTexture(theme) {
-  const TH = FIELD_THEMES[theme || 'grass'];
+  const TH = FIELD_THEMES[theme === 'gd' ? 'grass' : theme || 'grass'];
   const PPY = 16, W = Math.round(53.333 * PPY), H = 120 * PPY;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -5334,10 +5334,11 @@ function makeFieldTexture(theme) {
   }
   g.font = 'italic 800 ' + Math.round(5.5 * PPY) + 'px "Barlow Condensed", Arial Narrow, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,.85)';
   const EZT = theme === 'sb' ? 'SUPER BOWL' : "MIYA'S PLAYBOOK"; if (theme === 'sb') g.fillStyle = '#ffc83d';
-  g.save(); g.translate(W / 2, row(-5)); g.rotate(Math.PI); g.fillText(EZT, 0, 0); g.restore();
-  g.save(); g.translate(W / 2, row(105)); g.fillText(EZT, 0, 0); g.restore();
+  if (theme !== 'gd') { g.save(); g.translate(W / 2, row(-5)); g.rotate(Math.PI); g.fillText(EZT, 0, 0); g.restore();
+  g.save(); g.translate(W / 2, row(105)); g.fillText(EZT, 0, 0); g.restore(); }
   // midfield mark
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 6; g.beginPath(); g.arc(W / 2, row(50), 4 * PPY, 0, Math.PI * 2); g.stroke();
+  if (theme === 'gd') gdPaint(g, W, PPY); /* a Season game: the teams' own end zones */
   if (theme === 'sb') { const cx = W / 2, cy = row(50), R = 4 * PPY; g.fillStyle = '#0b1d3f'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.strokeStyle = '#ffc83d'; g.lineWidth = 7; g.stroke(); // the Super Bowl mark
     g.fillStyle = '#ffc83d'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.28 : R * 0.68; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.fill(); }
   const tex = new THREE.CanvasTexture(c);
@@ -5892,7 +5893,7 @@ function wxLine(kind) { const H = S.wxHit; if (!H || WX.kind === 'clear') return
 function applyEnvironment(newDrive) {
   if (newDrive) { const sc = gameSceneFor(); if (sc) { WX.field = sc.f; WX.roll = sc.w; } else { WX.field = rollField(); WX.roll = MAPS[WX.field] && MAPS[WX.field].randomWx && (S.mode === 'drive' || S.mode === 'practice') ? rollWeather() : 'clear'; } }
   if (!MAPS[WX.field]) WX.field = 'stadium'; const M = MAPS[WX.field]; WX.kind = M.wx || (M.randomWx ? (WX.roll || 'clear') : 'clear'); WX.lvl = WX.kind === 'clear' ? 0 : 2; try { const T = wxTarget(), k0 = WX.kind; if (T && !M.wx && T.k !== 'clear' && WX.kind === 'clear' && (newDrive || T.sc.wxSeen === T.k + T.l)) { WX.prevClear = T.sc.wxSeen != null && T.sc.wxSeen !== T.k + T.l; WX.kind = T.k; } if (T && T.k === WX.kind) { WX.lvl = T.k === 'clear' ? 0 : T.l; wxSay(T, k0, null); } } catch (e) { console.error(e); } /* (Prompt 30C) */
-  field.material.map = fieldTexCache[M.field] || (fieldTexCache[M.field] = makeFieldTexture(M.field)); if (sbGame() && M.field === 'grass') field.material.map = fieldTexCache.sb || (fieldTexCache.sb = makeFieldTexture('sb')); field.material.needsUpdate = true;
+  field.material.map = fieldTexCache[M.field] || (fieldTexCache[M.field] = makeFieldTexture(M.field)); if (sbGame() && M.field === 'grass') field.material.map = fieldTexCache.sb || (fieldTexCache.sb = makeFieldTexture('sb')); try { const gd = gdField(M); if (gd) field.material.map = gd; } catch (e) { reportErr(e); } field.material.needsUpdate = true;
   snowCover.visible = WX.kind === 'snow' && !M.stands; S.traction = wxTraction(); /* (Prompt 30C) steady snow is the old 0.78 */
   setNight(!!M.night); sun.color.set(0xffffff);
   const moon = WX.field === 'moon';
@@ -15021,6 +15022,55 @@ function pgEnd() { if (!PG.on) return; PG.on = false; const S0 = PG.saved;
   app.classList.remove('cerem'); if (PG.ui) { PG.ui.remove(); PG.ui = null; } removeEventListener('keydown', pgKey, true);
   const d = PG.done; PG.done = null; if (d) d(); }
 function pgKey(e) { if (!PG.on) return; e.stopPropagation(); if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); if (!e.repeat && PG.t > 0.4) pgEnd(); } }
+/* (GDX, Jan 2027) GAME DAY EXTRAS, Season games only. 1) END ZONES in the home team's colors and name; playoffs: stripes, a gold frame and a gold mark at midfield; a neutral site gives each team one end.
+   2) THE GIANT FLAG in big games (a division rival, the playoffs, week 1): it lies over the field while the jets come over, then it is rolled off to the side. Dry weather, stadium maps.
+   The flag is one sheet moved in its own program, one roll and one set of simple people along the edge: three draws, made for the opening and thrown away after it. Nothing is left when the coin toss starts, so nothing of it can move in a play.
+   A tap or click anywhere ends the opening (Space, Enter, Esc and Skip as before). Picture only: no dice of the game are used. */
+const GDX = { on: true, tex: null, key: '', flag: null, big: false, dur0: PG.dur, t00: PG.T0 };
+const gdSeason = G => !!(GDX.on && G && G.season && typeof SEASON !== 'undefined' && SEASON && TEAM_AB[SEASON.team] && TEAM_AB[G.opp]);
+function gdEnds(G) { const a = TEAM_AB[SEASON.team], b = TEAM_AB[G.opp]; return G.neutral ? [a, b] : G.home === false ? [b, b] : [a, a]; }
+/* the field's picture for this game, or null for the usual one */
+function gdField(M) { const G = S.game; if (!gdSeason(G) || G.over || M.field !== 'grass') return null; const E = gdEnds(G), k = E[0].nm + '|' + E[1].nm + '|' + (G.playoff ? 1 + (G.round || 0) : 0); if (GDX.key === k) return GDX.tex; if (GDX.tex) GDX.tex.dispose(); GDX.key = k; GDX.po = !!G.playoff; GDX.sb = sbGame(); GDX.E = E; GDX.tex = makeFieldTexture('gd'); return GDX.tex; }
+/* called by makeFieldTexture: the two end zones and the mark at midfield. PPY dots a yard */
+function gdPaint(g, W, PPY) { const gold = '#ffc83d', L = c => lum(c), row = z => (z + 10) * PPY, H = 10 * PPY; [-10, 100].forEach((z0, e) => { const T = GDX.E[e], c1 = L(T.p1) < .02 ? '#15171c' : T.p1, c2 = Math.abs(L(T.p2) - L(c1)) > .16 ? T.p2 : L(c1) > .5 ? '#101318' : '#ffffff', y = row(z0);
+    g.save(); g.beginPath(); g.rect(0, y, W, H); g.clip(); g.fillStyle = c1; g.fillRect(0, y, W, H); g.translate(W / 2, y + H / 2); if (e) g.rotate(Math.PI); /* each name reads from the middle of the field, where the quarterback stands */ g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(-W / 2, -H / 2, W, H);
+    if (GDX.po) { g.globalAlpha = .26; g.fillStyle = L(c1) < .12 ? '#ffffff' : '#000000'; for (let x = -W; x < W; x += 5 * PPY) { g.beginPath(); g.moveTo(x, H / 2); g.lineTo(x + 2.5 * PPY, H / 2); g.lineTo(x + 6.5 * PPY, -H / 2); g.lineTo(x + 4 * PPY, -H / 2); g.fill(); } g.globalAlpha = 1; g.strokeStyle = gold; g.lineWidth = .5 * PPY; g.strokeRect(-W / 2 + PPY, -H / 2 + PPY, W - 2 * PPY, H - 2 * PPY); }
+    const px = (GDX.po ? 6.2 : 7.2) * PPY; g.font = 'italic 800 ' + Math.round(px) + 'px "Barlow Condensed", Arial Narrow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const s = T.nm.toUpperCase().split('').join('\u200a'), w = g.measureText(s).width; g.scale(Math.min(1.9, W * (GDX.po ? .80 : .84) / w), 1); g.lineJoin = 'round'; g.lineWidth = .55 * PPY; g.strokeStyle = GDX.po ? (L(c2) > .5 ? '#101318' : '#ffffff') : L(c2) > .5 ? 'rgba(0,0,0,.45)' : '#ffffff'; g.strokeText(s, 0, .3 * PPY); g.fillStyle = c2; g.fillText(s, 0, .3 * PPY); g.restore(); });
+  if (!GDX.po) return; const cx = W / 2, cy = row(50), R = 4 * PPY; g.fillStyle = '#0b1d3f'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.strokeStyle = gold; g.lineWidth = 8; g.stroke(); g.fillStyle = gold; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * .28 : R * .68; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.fill(); }
+/* ---- the flag ---- */
+const gdBig = G => gdSeason(G) && (!!G.playoff || !!G.neutral || (typeof isRival === 'function' && isRival(G.opp)) || G.wk === 0);
+const GD_U = { uT: { value: 0 }, uF: { value: -99 }, uR: { value: .3 }, tF: { value: null }, uAmb: crowdU.uAmb, uDir: crowdU.uDir, uSun: crowdU.uSun, uShd: shadeU };
+function gdFlagTex() { const W = PHST ? 1024 : 2048, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f1f0ea' : '#b2203a'; g.fillRect(0, i * H / 13, W, H / 13 + 1); } const uw = W * .4, uh = H * 7 / 13; g.fillStyle = '#27305e'; g.fillRect(0, 0, uw, uh); g.fillStyle = '#fbfaf4';
+  for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) { const x = uw * (1 + 2 * k + (r % 2)) / 12, y = uh * (r + 1) / 10, R = H * .0616 / 2; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R * .382 : R; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.LinearEncoding; t.anisotropy = 8; return t; }
+/* x -25 to 25 is the flag's height (stars at the far sideline), z 2.5 to 97.5 its length. uF: everything left of this line is already on the roll */
+function gdFlagMake() { const g = new THREE.Group(), lit = 'uniform vec3 uAmb, uDir; vec3 L3(vec3 c){ return c * (c * (c * .305306011 + .682171111) + .012522878); }\n', end = '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}', own = [GD_U.tF.value = gdFlagTex()];
+  const WV = 'uniform float uT; float wv(vec2 p){ float e = smoothstep(0., 9., min(25. - abs(p.x), 47.5 - abs(p.y - 50.))); return 1. + e * (.55 * sin(p.y * .19 - uT * 2.3 + p.x * .07) + .30 * sin(p.x * .31 + uT * 1.7 + p.y * .11) + .16 * sin(p.y * .62 - uT * 3.4)) + .05 * sin(p.y * .5 + uT * 3.); }\n';
+  const pg = new THREE.PlaneGeometry(50, 95, PHST ? 24 : 40, PHST ? 48 : 80); pg.rotateX(-Math.PI / 2); pg.translate(0, 0, 50);
+  const sheet = new THREE.Mesh(pg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: GD_U, vertexShader: SHADE_FN + WV + 'uniform vec3 uSun; varying vec2 vP; varying float vL; varying float vS; void main(){ vec3 p = position; float h = wv(p.xz); vec3 n = normalize(vec3(h - wv(p.xz + vec2(.6, 0.)), .6, h - wv(p.xz + vec2(0., .6)))); p.y = h; vP = p.xz; vS = 1. - shade(p); vL = max(0., dot(n, uSun)); vS *= vL; vL = n.x * .5 + n.z * .35; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: lit + 'uniform sampler2D tF; uniform float uF; varying vec2 vP; varying float vL; varying float vS; void main(){ if (vP.x < uF) discard; vec3 c = L3(texture2D(tF, vec2((vP.y - 2.5) / 95., (vP.x + 25.) / 50.)).rgb); gl_FragColor = vec4(c * .82 * (uAmb * (1. + vL) + uDir * vS + vec3(.02)), 1.);' + end })); sheet.frustumCulled = false; g.add(sheet); own.push(pg, sheet.material);
+  const cg = new THREE.CylinderGeometry(1, 1, 95, 20, 1, false); cg.rotateX(Math.PI / 2); cg.translate(0, 0, 50); const roll = new THREE.Mesh(cg, new THREE.ShaderMaterial({ uniforms: GD_U, vertexShader: 'uniform float uF, uR; varying vec3 vN; varying vec3 vQ; void main(){ vec3 p = position; p.xy *= uR; p.x += uF; p.y += uR + .02; vN = normal; vQ = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: lit + 'uniform sampler2D tF; uniform float uF, uR; uniform vec3 uSun; varying vec3 vN; varying vec3 vQ; void main(){ float a = atan(vQ.y, vQ.x) * uR - uF; vec3 c = L3(texture2D(tF, vec2((vQ.z - 2.5) / 95., clamp((uF - mod(a, 8.) + 25.) / 50., .01, .99))).rgb); if (abs(vN.z) > .5) c = mod(length(vQ.xy) * uR * 9., 2.) < 1. ? vec3(.45, .03, .07) : vec3(.80); c *= .8 + .2 * sin(vQ.z * 2.1 + sin(vQ.z * .7) * 2.); gl_FragColor = vec4(c * .8 * (uAmb * (.75 + .45 * vN.y) + uDir * max(0., dot(vN, uSun)) + vec3(.02)), 1.);' + end })); roll.frustumCulled = false; g.add(roll); own.push(cg, roll.material);
+  /* the people round the edge: legs, shirt, head, two arms; each is a handful of boxes, all in one draw. Those on the rolled side walk behind the roll and push it */
+  const P = [], C = [], A = [], I = [], NS = PHST ? 5 : 8, rnd = crowdRnd(61), sk = [[.72, .5, .36], [.5, .32, .2], [.3, .18, .11], [.8, .6, .46]], cols = [[.80, .80, .82], [.80, .80, .82], [.07, .10, .22]];
+  /* a limb: rings [y, half width, half depth] round a line that may lean forward */ const limb = (x, z, rings, c, at, k) => { const n = P.length / 3; rings.forEach(([y, a, b, dz]) => { for (let i = 0; i < NS; i++) { const t = i / NS * Math.PI * 2; P.push(x + Math.cos(t) * a, y, z + (dz || 0) + Math.sin(t) * b); C.push(...c); A.push(at[0], at[1], at[2], k); } }); for (let q = 0; q < rings.length - 1; q++) for (let i = 0; i < NS; i++) { const a = n + q * NS + i, b = n + q * NS + (i + 1) % NS; I.push(a, a + NS, b, b, a + NS, b + NS); } };
+  const man = (x, z, ry) => { const at = [x, z, ry], ph = (rnd() * 900 | 0) * 10, s = sk[rnd() * 4 | 0], c = cols[rnd() * 3 | 0], tr = [.035, .04, .065]; [[-.1, .25], [.1, .5]].forEach(([q, l]) => limb(q, 0, [[0, .05, .13], [.1, .06, .08], [.5, .075, .08], [.95, .11, .11]], tr, at, ph + l)); limb(0, 0, [[.88, .17, .11], [1.15, .18, .12], [1.45, .24, .13], [1.56, .17, .10], [1.6, .06, .06]], c, at, ph); limb(0, .02, [[1.56, .055, .06], [1.66, .09, .11], [1.76, .105, .125], [1.86, .08, .10], [1.91, .01, .01]], s, at, ph); [-1, 1].forEach(q => limb(q * .24, 0, [[1.5, .05, .05], [1.28, .055, .055, .10], [1.14, .045, .045, .30], [1.1, .04, .04, .50]], s, at, ph)); };
+  for (let z = 3; z < 98; z += PHST ? 2.9 : 1.9) { man(-25.5, z + rnd() * .5, Math.PI / 2); man(25.5, z + rnd() * .5, -Math.PI / 2); } for (let x = -23.5; x < 24.5; x += PHST ? 2.9 : 1.9) { man(x, 2, 0); man(x, 98, Math.PI); }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); mg.setAttribute('at', new THREE.Float32BufferAttribute(A, 4)); mg.setIndex(I);
+  const men = new THREE.Mesh(mg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: GD_U, extensions: { derivatives: true }, vertexShader: 'attribute vec3 col; attribute vec4 at; uniform float uT, uF, uR; varying vec3 vC; varying vec3 vW; void main(){ vC = col; vec3 p = position; float ph = floor(at.w / 10. + .01) * 10., lg = at.w - ph, x = at.x, r = at.z, zz = at.y; float push = step(x, uF + .6) * step(-25.4, uF); if (push > .5) { x = uF - uR - .45 - fract(ph * .0137) * .5 - step(-25., at.x) * (.9 + fract(ph * .037) * 1.6); r = 1.5708; if (abs(at.y - 50.) > 47.) zz = 3. + 94. * fract(ph * .0137 + at.x * .0193); } float sw = lg > .1 ? (lg > .4 ? 1. : -1.) * sin(uT * 9. + ph) * .42 * push * (1. - p.y / .9) : 0.; p.z += sw; p.y += abs(sin(uT * 9. + ph)) * .04 * push; float c = cos(r), s = sin(r); p = vec3(p.x * c + p.z * s + x, p.y, -p.x * s + p.z * c + zz); vW = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: lit + 'uniform vec3 uSun; varying vec3 vC; varying vec3 vW; void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); gl_FragColor = vec4(vC * (uAmb * (.8 + .3 * n.y) + uDir * max(0., dot(n, uSun)) + vec3(.015)), 1.);' + end })); men.frustumCulled = false; g.add(men); own.push(mg, men.material);
+  g.userData.own = own; return g; }
+function gdFlagOff() { const f = GDX.flag; if (!f) return; GDX.flag = null; scene.remove(f); f.userData.own.forEach(o => o.dispose()); GD_U.tF.value = null; }
+{ const _pg = pregame; pregame = function (G, done) { gdFlagOff(); GDX.big = false; PG.dur = GDX.dur0; PG.T0 = GDX.t00; try { if (gdBig(G) && !S.planning && LUX.stands && WX.kind === 'clear') { GDX.big = true; PG.dur = 13.2; PG.T0 = 3.4; GDX.flag = gdFlagMake(); scene.add(GDX.flag); } } catch (e) { reportErr(e); GDX.big = false; gdFlagOff(); PG.dur = GDX.dur0; PG.T0 = GDX.t00; } const r = _pg.apply(this, arguments); addEventListener('pointerup', gdTap, true); return r; }; }
+/* a tap ends it, a moment later, so the same tap cannot press a button of the coin toss */
+function gdTap(e) { if (!PG.on) { removeEventListener('pointerup', gdTap, true); return; } if (PG.t < .6 || (e.target && e.target.closest && e.target.closest('button'))) return; const d = PG.done; setTimeout(() => { if (PG.on && PG.done === d) pgEnd(); }, 90); }
+{ const _pa = pgApply; pgApply = function (t) { _pa.apply(this, arguments); if (!GDX.big || !GDX.flag) return; GD_U.uT.value = t; const q = Math.max(0, Math.min(1, (t - 8.1) / 4.7)), e = q * q * (3 - 2 * q); GD_U.uF.value = q > 0 ? -25 + e * 52 : -99; GD_U.uR.value = .32 + .95 * Math.sqrt(e); GDX.flag.children[1].visible = q > 0;
+    const J = PG.Z0 + Math.max(0, t - PG.T0) * PG.V;
+    if (t < PG.T0) { const a = .62 + t * .10; camera.position.set(Math.sin(a) * 84, 62 - t * 3.5, 50 - Math.cos(a) * 104); camera.lookAt(0, 2, 52); }
+    else if (t < 5.5) { camera.position.set(9, PG.Y + 24, J - 44); camera.lookAt(0, PG.Y - 40, J + 42); } /* over the jets, the flag coming up under them */
+    else if (t < 8) { const k = (t - 5.5) / 2.5; camera.position.set(14, 4.0 + k * .4, 113); camera.lookAt(0, 24 + k * k * 46, 40); } /* behind the flag's end, the jets coming right over */
+    else { const k = Math.max(0, Math.min(1, (t - 8) / 5)), s = k * k * (3 - 2 * k); camera.position.set(-22 + s * 9, 11.5 - s * 3, -15 + s * 5); camera.lookAt(3 + s * 10, .5, 36); } }; }
+{ const _pe = pgEnd; pgEnd = function () { removeEventListener('pointerup', gdTap, true); gdFlagOff(); GDX.big = false; return _pe.apply(this, arguments); }; }
 function coinFlip() {
   const G = S.game, team = oppTeam(G.opp);
   gameDlg(poIntro(G) + '<div class="gd-k">Coin toss</div><h2>You vs ' + esc(team[1]) + '</h2><p class="gd-sub">' + G.opts.q + '-minute quarters · ' + CPU_LEVELS[G.opts.cpu] + ' opponent' + (G.opts.pens ? ' · penalties on' : '') + '</p><div class="coin two" id="gCoin"><span class="cf">H</span><span class="cb">T</span></div><p class="gd-sub">You\'re the visitors. Call it in the air.</p>',
@@ -24377,7 +24427,7 @@ function luxApply() { const b = LUX.base; if (!b) return; const U = crowdU, k = 
   turfU.uShow.value.set(LUX.showT >= 0 && LUX.night ? Math.min(1, LUX.showT * 4) * Math.min(1, (LUX.showN - LUX.showT) / 1.2) : 0, LUX.showT, 0); turfU.uC1.value.copy(BEAM.H.material.uniforms.c1.value); turfU.uC2.value.copy(BEAM.H.material.uniforms.c2.value); }
 /* every frame, right before the picture is drawn. During a play the fans hold nearly still (their clock runs slow) and nothing here changes */
 scene.onBeforeRender = (R, s) => THREE.mxLate(s); /* your own arms on a run use the same hook: both run */
-/* (CRD, Jan 2027) THE CROWD DRESSES BY SECTION, AND HOLDS UP CARDS (Zach: crowd colours in sections for team games, or words, and they can flip). Full games only, never a plain drive. All of it is one picture, one dot a seat:
+/* (CRD, Jan 2027) THE CROWD DRESSES BY SECTION, AND HOLDS UP CARDS. Full games only, never a plain drive. All of it is one picture, one dot a seat:
    2048 x 256 = 8 sides of the bowl (256 dots each, seats from 24 on) by 72 rows (32 lower, 14 club, 26 top), three times: what they wear, card side A, card side B; under that one row a deck with each section's average.
    The crowd program looks its seat up there; the processor only paints it, a slice a frame, when a game starts or a word changes, never in a play. Cards are down for every snap.
    CRD.up / CRD.flip / the wave are eased here. CRD.on = false (or ?nocards) = the crowd as it was. Picture only: no dice of the game are used. */
@@ -28353,13 +28403,14 @@ const unhide = () => { hid.splice(0).forEach(o => { o.visible = true; }); shr.sp
 /* just inside the goal line's posts, so you never walk through them */
 const jMouth = los => Math.max(los - 60, -9);
 renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(() => { try { if (J.map && !J.K && TW.ph === 'idle' && hlwPre && J.los != null) jSnap(J.los); } catch (e) { reportErr(e); } }, 1500)); // the door's picture was lost with the graphics memory
-function jSnap(los) { J.los = los; const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
+const jReady = () => { const f = WX.field; return NM.L[f] ? NM.up(f) : f === 'vegas' ? !!VEG.ready : f === 'sf' ? !!(propGroups.sf && (SFN.bad || SFN.data)) : !LUX.stands || !settings.crowd || !crowdOK() || (!!crowdBake.key && !crowdBake.todo.length && crowdBake.key === crowdPk + '|' + (crowdU.uSnow.value > 0)); }; /* is the real map up, with its crowd, or still the stand-in? */
+function jSnap(los) { J.los = los; J.rd = jReady(); const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
   const rt = renderer.getRenderTarget(), ac = renderer.autoClear, up = renderer.shadowMap.needsUpdate; bare(); try { renderer.autoClear = true; renderer.setRenderTarget(a); TR.r0.call(renderer, scene, m); } finally { renderer.setRenderTarget(rt); renderer.autoClear = ac; unhide(); } J.sq.visible = true; J.sm.uniforms.o.value = 1; J.shot = [WX.field, WX.kind].join(); }
 /* the next drive's map is picked while you stand in the locker room, so the field through the door is the field you get and nothing loads on the way */
 function jRoll() { try { const f = rollField(), w = MAPS[f] && MAPS[f].randomWx ? rollWeather() : 'clear'; J.map = { f, w, key: settings.field }; WX.field = f; WX.roll = w; applyEnvironment(false); warmScene(); let los = 25; try { los = PB.spot === 'game' ? 25 : spotValues().los; } catch (e) {} jSnap(los); } catch (e) { reportErr(e); J.map = null; } }
 { const rf = rollField, rw = rollWeather; rollField = function () { return J.use ? J.use.f : rf.apply(this, arguments); }; rollWeather = function () { return J.use ? J.use.w : rw.apply(this, arguments); }; }
 /* standing in the locker room */
-{ const hp = hlwPre; hlwPre = function () { try { if (J.g && J.ok) { const pc = HLW.pc; HLW.cm.visible = false; jEye(0); J.u.eye.value.set(pc.position.x, -pc.position.z - J.D, J.EYE); if ((!J.map || J.map.key !== settings.field) && TW.ph === 'idle' && HLW.lt > 0.9 && (performance.now() - MAPWARM.input > 250 || HLW.lt > 3)) jRoll();
+{ const hp = hlwPre; hlwPre = function () { try { if (J.g && J.ok) { const pc = HLW.pc; HLW.cm.visible = false; jEye(0); J.u.eye.value.set(pc.position.x, -pc.position.z - J.D, J.EYE); if ((!J.map || J.map.key !== settings.field) && TW.ph === 'idle' && HLW.lt > 0.9 && (performance.now() - MAPWARM.input > 250 || HLW.lt > 3)) jRoll(); else if (J.map && !J.rd && !J.K && TW.ph === 'idle' && WX.field === J.map.f && performance.now() - MAPWARM.input > 250 && jReady()) jSnap(J.los); // the map has loaded: take the door's picture again
       if (J.lab != null) { J.lab = Math.min(1, J.lab + 0.045); const k = J.lab; HLW_P.forEach(p => { p.mat.opacity *= k; }); if (k >= 1) J.lab = null; } } } catch (e) { reportErr(e); } return hp.apply(this, arguments); }; }
 /* the start screen puts its own stadium up when it opens; the field through the door stays as it is */
 { const ts = twStart; twStart = function () { if (!J.map) return ts.apply(this, arguments); const ae = applyEnvironment; applyEnvironment = () => {}; const f = WX.field, r = WX.roll; try { return ts.apply(this, arguments); } finally { applyEnvironment = ae; WX.field = f; WX.roll = r; } }; }
@@ -33853,7 +33904,7 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=8743d653"></script>
+<script src="hall/phone-play.js?v=7c8f7ceb"></script>
 <script src="hall/phone-clips.js?v=7ff541c9"></script>
 <script src="hall/phone-more.js?v=5f5a307c"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
@@ -33863,5 +33914,5 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="hall/feel.js?v=75cf0f21"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
-<script src="hall/journey.js?v=22312892"></script>
+<script src="hall/journey.js?v=9f54222e"></script>
 </body></html>

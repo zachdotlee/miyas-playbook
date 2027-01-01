@@ -28163,13 +28163,14 @@ const unhide = () => { hid.splice(0).forEach(o => { o.visible = true; }); shr.sp
 /* just inside the goal line's posts, so you never walk through them */
 const jMouth = los => Math.max(los - 60, -9);
 renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(() => { try { if (J.map && !J.K && TW.ph === 'idle' && hlwPre && J.los != null) jSnap(J.los); } catch (e) { reportErr(e); } }, 1500)); // the door's picture was lost with the graphics memory
-function jSnap(los) { J.los = los; const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
+const jReady = () => { const f = WX.field; return NM.L[f] ? NM.up(f) : f === 'vegas' ? !!VEG.ready : f === 'sf' ? !!(propGroups.sf && (SFN.bad || SFN.data)) : !LUX.stands || !settings.crowd || !crowdOK() || (!!crowdBake.key && !crowdBake.todo.length && crowdBake.key === crowdPk + '|' + (crowdU.uSnow.value > 0)); }; /* is the real map up, with its crowd, or still the stand-in? */
+function jSnap(los) { J.los = los; J.rd = jReady(); const m = mix, n = J.SM / J.YD, w = 7.9 / J.YD, y0 = -J.EYE / J.YD, y1 = (3.394 - J.EYE) / J.YD, a = J.rt; m.clearViewOffset(); m.position.set(0, J.EYE / J.YD, jMouth(los) - n); m.up.set(0, 1, 0); m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true); const N = n * 0.985; m.near = N; m.far = camera.far; const k = N / n; m.projectionMatrix.makePerspective(-w / 2 * k, w / 2 * k, y1 * k, y0 * k, N, m.far); m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
   const rt = renderer.getRenderTarget(), ac = renderer.autoClear, up = renderer.shadowMap.needsUpdate; bare(); try { renderer.autoClear = true; renderer.setRenderTarget(a); TR.r0.call(renderer, scene, m); } finally { renderer.setRenderTarget(rt); renderer.autoClear = ac; unhide(); } J.sq.visible = true; J.sm.uniforms.o.value = 1; J.shot = [WX.field, WX.kind].join(); }
 /* the next drive's map is picked while you stand in the locker room, so the field through the door is the field you get and nothing loads on the way */
 function jRoll() { try { const f = rollField(), w = MAPS[f] && MAPS[f].randomWx ? rollWeather() : 'clear'; J.map = { f, w, key: settings.field }; WX.field = f; WX.roll = w; applyEnvironment(false); warmScene(); let los = 25; try { los = PB.spot === 'game' ? 25 : spotValues().los; } catch (e) {} jSnap(los); } catch (e) { reportErr(e); J.map = null; } }
 { const rf = rollField, rw = rollWeather; rollField = function () { return J.use ? J.use.f : rf.apply(this, arguments); }; rollWeather = function () { return J.use ? J.use.w : rw.apply(this, arguments); }; }
 /* standing in the locker room */
-{ const hp = hlwPre; hlwPre = function () { try { if (J.g && J.ok) { const pc = HLW.pc; HLW.cm.visible = false; jEye(0); J.u.eye.value.set(pc.position.x, -pc.position.z - J.D, J.EYE); if ((!J.map || J.map.key !== settings.field) && TW.ph === 'idle' && HLW.lt > 0.9 && (performance.now() - MAPWARM.input > 250 || HLW.lt > 3)) jRoll();
+{ const hp = hlwPre; hlwPre = function () { try { if (J.g && J.ok) { const pc = HLW.pc; HLW.cm.visible = false; jEye(0); J.u.eye.value.set(pc.position.x, -pc.position.z - J.D, J.EYE); if ((!J.map || J.map.key !== settings.field) && TW.ph === 'idle' && HLW.lt > 0.9 && (performance.now() - MAPWARM.input > 250 || HLW.lt > 3)) jRoll(); else if (J.map && !J.rd && !J.K && TW.ph === 'idle' && WX.field === J.map.f && performance.now() - MAPWARM.input > 250 && jReady()) jSnap(J.los); // the map has loaded: take the door's picture again
       if (J.lab != null) { J.lab = Math.min(1, J.lab + 0.045); const k = J.lab; HLW_P.forEach(p => { p.mat.opacity *= k; }); if (k >= 1) J.lab = null; } } } catch (e) { reportErr(e); } return hp.apply(this, arguments); }; }
 /* the start screen puts its own stadium up when it opens; the field through the door stays as it is */
 { const ts = twStart; twStart = function () { if (!J.map) return ts.apply(this, arguments); const ae = applyEnvironment; applyEnvironment = () => {}; const f = WX.field, r = WX.roll; try { return ts.apply(this, arguments); } finally { applyEnvironment = ae; WX.field = f; WX.roll = r; } }; }
@@ -33570,7 +33571,7 @@ function fplLine() { if (!fplOn() || S.state !== 'presnap' || PB.open || !$('#re
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
 <script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=8743d653"></script>
+<script src="hall/phone-play.js?v=7c8f7ceb"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
