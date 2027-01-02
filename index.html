@@ -14995,7 +14995,7 @@ function pgKey(e) { if (!PG.on) return; e.stopPropagation(); if (e.key === ' ' |
    3) THE JETS in every Season game on a stadium map, in any weather: see GDJ.
    The flag is one sheet moved in its own program, one roll and one set of simple people along the edge: three draws, made for the opening and thrown away after it. Nothing is left when the coin toss starts, so nothing of it can move in a play.
    A tap or click anywhere ends the opening (Space, Enter, Esc and Skip as before). Picture only: no dice of the game are used. */
-const GDX = { on: true, tex: null, key: '', flag: null, big: false, dur0: PG.dur, t00: PG.T0 };
+const GDX = { on: true, ln: [], tex: null, key: '', flag: null, big: false, dur0: PG.dur, t00: PG.T0 };
 const gdSeason = G => !!(GDX.on && G && G.season && typeof SEASON !== 'undefined' && SEASON && TEAM_AB[SEASON.team] && TEAM_AB[G.opp]);
 function gdEnds(G) { const a = TEAM_AB[SEASON.team], b = TEAM_AB[G.opp]; return G.neutral ? [a, b] : G.home === false ? [b, b] : [a, a]; }
 /* the field's picture for this game, or null for the usual one */
@@ -15077,7 +15077,7 @@ function gdJetsAt(t, from) { const J = GDJ, W = GDV, L = Math.max(.02, Math.min(
 /* a tap ends it, a moment later, so the same tap cannot press a button of the coin toss */
 function gdTap(e) { if (!PG.on) { removeEventListener('pointerup', gdTap, true); return; } if (PG.t < .6 || (e.target && e.target.closest && e.target.closest('button'))) return; const d = PG.done; setTimeout(() => { if (PG.on && PG.done === d) pgEnd(); }, 90); }
 /* four shots: over the stadium; beside the jets as they bank in, swinging round behind them; from the sideline, the camera whips round as they go over and fan out; the flag rolled off (big games) */
-{ const T1 = 2.3, T2 = 4.9, T3 = 9.1, _pa = pgApply; pgApply = function (t) { _pa.apply(this, arguments); if (!GDJ.on) return; PG.grp.visible = false; const J = GDJ, C = camera.position, o = GDV.a, w = Math.max(0, 1 - Math.abs(t - J.TC - .25) / .9);
+{ const T1 = 2.3, T2 = 4.9, T3 = 9.1, _pa = pgApply; pgApply = function (t) { _pa.apply(this, arguments); routeGroup.visible = markerGroup.visible = false; [losLine, fdLine].forEach((o, i) => { if (o.visible) { GDX.ln[i] = true; o.visible = false; } }); /* no play lines on the grass before the coin toss */ if (!GDJ.on) return; PG.grp.visible = false; const J = GDJ, C = camera.position, o = GDV.a, w = Math.max(0, 1 - Math.abs(t - J.TC - .25) / .9);
     if (GDX.flag) { GD_U.uT.value = t + w * .5; GD_U.uW.value = 1 + w * .9; const q = Math.max(0, Math.min(1, (t - T3 + .25) / 2.7)), e = q * q * (3 - 2 * q); GD_U.uF.value = q > 0 ? -25 + e * 52 : -99; GD_U.uR.value = .32 + .95 * Math.sqrt(e); GDX.flag.children[1].visible = q > 0; }
     J.g.visible = t >= T1 && t < T3; J.turn = t < T2; if (J.g.visible) gdJetsAt(t, J.turn ? T1 : T2); let fov = 50;
     if (t < T1) { const a = .62 + t * .13; C.set(Math.sin(a) * 84, 60 - t * 4, 50 - Math.cos(a) * 104); camera.lookAt(0, 2, 52); }
@@ -15085,7 +15085,7 @@ function gdTap(e) { if (!PG.on) { removeEventListener('pointerup', gdTap, true);
     else if (t < T3) { const q = t - J.TC, b = gdJetAt(0, t - .05 - .10 * gdS((q + .3) / 1.1), o); C.set(-29.4, 2.1, 47); const f = gdS((T2 + .55 - t) / .55); camera.lookAt(lerp(b.x, 0, .3), lerp(b.y, 30, f * .5) - 2, b.z - 9); fov = 58 - 22 * gdS((q - .8) / 1.5); const sh = w * .006; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { camera.rotateX(Math.sin(t * 71) * sh); camera.rotateY(Math.sin(t * 57 + 1) * sh); } }
     else { const s = gdS((t - T3) / 2.6); C.set(-22 + s * 9, 11.5 - s * 3, -15 + s * 5); camera.lookAt(3 + s * 10, .5, 36); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }; }
-{ const _pe = pgEnd; pgEnd = function () { removeEventListener('pointerup', gdTap, true); gdFlagOff(); gdJetsOff(); GDX.big = false; return _pe.apply(this, arguments); }; }
+{ const _pe = pgEnd; pgEnd = function () { removeEventListener('pointerup', gdTap, true); gdFlagOff(); gdJetsOff(); GDX.big = false; [losLine, fdLine].forEach((o, i) => { if (GDX.ln[i]) o.visible = true; }); GDX.ln = []; return _pe.apply(this, arguments); }; }
 function coinFlip() {
   const G = S.game, team = oppTeam(G.opp);
   gameDlg(poIntro(G) + '<div class="gd-k">Coin toss</div><h2>You vs ' + esc(team[1]) + '</h2><p class="gd-sub">' + G.opts.q + '-minute quarters · ' + CPU_LEVELS[G.opts.cpu] + ' opponent' + (G.opts.pens ? ' · penalties on' : '') + '</p><div class="coin two" id="gCoin"><span class="cf">H</span><span class="cb">T</span></div><p class="gd-sub">You\'re the visitors. Call it in the air.</p>',
@@ -16426,6 +16426,7 @@ function railRandomPlay() { const ok = q => q && !q.run && !q.variant && Object.
 
 // ---------- version history (newest first). Versions before 104 were rebuilt from notes and backups, so some are grouped and approximate ----------
 const VERSIONS = [
+  { v: '556', d: '2027-01-01', t: 'Running out to the field', items: ['Walk through the Drive door: a drone leaves your eyes, turns to catch you and your team running out, circles the scenery and drops back into your view. A tap or click hurries it.', 'The play\'s lines and names stay hidden until the coin toss in a game\'s opening.'] },
   { v: '555', d: '2027-01-01', img: [['upd/v555-1.webp', 'A big Season game: the flag, the jets and the crowd in team colors', 1200, 675], ['upd/v555-2.webp', 'The jets go over low and fan out', 1200, 675]], t: 'Game day', items: ['In Season and full games the crowd wears team colors by section and holds up cards that spell words. The cards flip between plays and come down at the snap.', 'Every Season game in a stadium has the home team\'s name and colors in the end zones, with a special look in the playoffs.', 'Season games open with a new flyover: the jets bank round the stadium, pass low over the field and fan out.', 'Week 1, division rivals, the playoffs and neutral sites also have a giant flag over the field, in dry weather.', 'Tap or click anywhere to skip the opening.', 'Phone: every hold and release of a ball button throws, running and looking around go together, the replay controls sit along the borders, and the Settings and Updates boxes are bigger.', 'Backyard is no longer in the scenery list. Old clips there still open.'] },
   { v: '554', d: '2027-01-01', t: 'Power bar on the phone, only the newer sceneries', items: ['On the phone, hold the ball button and a bar fills up. A tap is a soft throw, a decent hold is normal, a longer hold is harder. Slide your thumb off the button to cancel.', 'Jungle Temple, Colosseum, Battleship, Rooftop and The Moon are no longer in the scenery list or in Random. Clips you saved there still open.'] },
   { v: '553', d: '2027-01-01', img: [['upd/v553-1.webp', 'A diving catch: he keeps the speed he dives with', 1200, 675], ['upd/v553-2.webp', 'Down where he lands', 1200, 675]], t: 'Newer physics', items: ['A receiver who dives keeps his speed until he lands. The faster he runs, the farther he carries. A standing or off-balance dive carries him less than a yard.', 'Tackles, missed tackles and dives look right up close: men land on their chests and stay where they came down.', 'Blockers on a quarterback power run get to the linebacker more often, and the pass rush wins sooner when you hold the ball.', 'Running out behind your own end zone is now a safety.', 'The view no longer jumps when you keep the ball on a Zone Read or an RPO.'] },
@@ -33934,6 +33935,6 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-save.js?v=549b2b5b"></script>
-<script src="hall/journey.js?v=4b1f08d7"></script>
+<script src="hall/journey-fly.js?v=71fb1ceb"></script>
 <script src="hall/drive-save.js?v=612ca259"></script>
 </body></html>
