@@ -294,7 +294,7 @@ function look(dx, dy, a) {
    Never while a finger is down, on the field or on a ball button, so an aim stays put; not after the throw, and not once he runs, because the stick steers from where he looks */
 const BACK = { on: false, t: 0, s: 0, y: 0, p: 0, wait: 1000, dur: 500 };
 function back(now) {
-  const eye = S.state === 'presnap' ? S.presnapView === 'eye' && !S.camT : S.state === 'live' && S.phase === 'pre' && !S.pending && !S.sprint && !carrying();
+  const eye = S.state === 'presnap' ? S.presnapView === 'eye' && !S.camT : S.state === 'live' && S.phase === 'pre' && !S.pending && !carrying();
   if (!BACK.on || !eye || held || AIM.size || !FIELD.on && (STK.f || STK.s)) { BACK.t = now; BACK.s = 0; return; } if (now - BACK.t < BACK.wait) return;
   if (!BACK.s) { BACK.s = now; BACK.y = S.yaw; BACK.p = S.pitch; } const u = Math.min(1, (now - BACK.s) / BACK.dur), f = 1 - u * u * (3 - 2 * u); S.yaw = BACK.y * f; S.pitch = -.04 + (BACK.p + .04) * f; if (u >= 1) { BACK.on = false; BACK.s = 0; }
 }
