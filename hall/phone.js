@@ -191,9 +191,12 @@ const holdTick = dt => { if (!HOLD.on && !HOLD.v) return; if (TW.ph !== 'idle') 
 addEventListener('touchstart', e => { if (!mine(e)) return; const t = e.touches[0]; PH.drag = e.touches.length > 1 ? null : { x: t.clientX, y: t.clientY, y0: HLW.yaw, x1: t.clientX, t1: e.timeStamp, v: 0, mv: false, id: t.identifier }; holdStart(t.clientX); e.stopPropagation(); }, { capture: true, passive: true });
 addEventListener('touchmove', e => { const d = PH.drag; if (!d || !mine(e)) return; e.preventDefault(); e.stopPropagation(); const t = e.touches[0], dx = t.clientX - d.x; if (HOLD.on || !d.mv && Math.abs(dx) < 9) return; clearTimeout(HOLD.t); if (!d.mv) { d.mv = true; d.x = t.clientX; d.x1 = t.clientX; d.t1 = e.timeStamp; tipOff(); return; }
   const dps = 2 * half() / innerWidth, dt = Math.max(1, e.timeStamp - d.t1); d.v = d.v * 0.4 + 0.6 * (-(t.clientX - d.x1) * dps / dt * 1000); d.x1 = t.clientX; d.t1 = e.timeStamp; if (TW.ph !== 'idle') return; if (PH.gyro) { PH.by = d.y0g = (d.y0g == null ? PH.by : d.y0g); PH.off = -dx * dps; } else look(d.y0 - dx * dps, true); }, { capture: true, passive: false });
+/* a tap on the Settings or Updates box. The page only knew which box a mouse rests on, so a finger there walked into Training */
+const ray = { r: new THREE.Raycaster(), v: new THREE.Vector2() };
+function trunkAt(x, y) { const u = TW.ui.getBoundingClientRect(), X = HLW.trx || [-60.6, -49.4]; if (!u.width || !HLW.trk) return -1; ray.r.setFromCamera(ray.v.set((x - u.left) / u.width * 2 - 1, 1 - (y - u.top) / u.height * 2), HLW.pc); const d = ray.r.ray.direction, a = Math.atan2(d.x, -d.z) / HLW_R, el = Math.asin(Math.max(-1, Math.min(1, d.y))) / HLW_R; return a > X[0] && a < X[1] ? HLW.trk.findIndex(q => el >= q.e0 && el < q.e1) : -1; }
 const up = e => { clearTimeout(HOLD.t); const d = PH.drag; if (!d) return; PH.drag = null; if (HOLD.on) { HOLD.on = 0; if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; } if (!mine(e)) return; if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'touchcancel') return;
   if (!d.mv && e.target.closest('#phTip')) { tipOff(); $id('phTip').classList.add('off'); return; } /* a tap on the words only puts them away, it never opens the place behind them */
-  if (!d.mv) { hlwClick({ clientX: d.x, clientY: d.y }); return; } if (TW.ph !== 'idle') return; if (PH.gyro) { PH.by += PH.off || 0; PH.off = 0; return; }
+  if (!d.mv) { if (TW.ph === 'idle' && !HLW.set) HLW.tk = trunkAt(d.x, d.y); hlwClick({ clientX: d.x, clientY: d.y }); HLW.tk = -1; return; } if (TW.ph !== 'idle') return; if (PH.gyro) { PH.by += PH.off || 0; PH.off = 0; return; }
   /* it glides on in the direction of the flick and settles on a place */
   const v = e.timeStamp - d.t1 > 90 ? 0 : d.v, i0 = near(d.y0); let i = near(HLW.yaw + v * 0.22); const far = d.x - d.x1; if (i === i0 && (Math.abs(v) > 60 || Math.abs(far) > innerWidth * 0.2)) i = Math.max(0, Math.min(HLW_P.length - 1, i0 + Math.sign(far))); look(HLW_P[i].ly); };
 addEventListener('touchend', up, { capture: true, passive: false }); addEventListener('touchcancel', up, { capture: true, passive: false });
@@ -220,7 +223,38 @@ if (TW.on && TW.ui) deck();
 let dot = -1; const frame0 = hlwFrame; hlwFrame = function (dt) { if (TW.on) holdTick(Math.min(.05, dt || .016)); const r = frame0.call(this, dt); if (TW.on && TW.ph === 'idle') { const i = near(HLW.yaw); const b = $id('phDots'); if (b && (i !== dot || !b.querySelector('.on'))) { dot = i; [...b.children].forEach((c, j) => c.classList.toggle('on', Math.abs(lim(HLW_P[j].ly) - lim(HLW_P[i].ly)) < 1)); } /* on a wide phone Season and Stats share one view: both light up */ } return r; };
 
 /* ---------- lighter: while you stand in the locker room the stadium outside is not drawn at all, and under a page that covers the screen nothing is ---------- */
-const draw0 = renderer.render; renderer.render = function (sc, cam) { if (TW.on && HLW.on && HLW.ok && HLW.pre && sc === scene) return; return draw0.call(this, sc, cam); };
+const draw0 = renderer.render; renderer.render = function (sc, cam) { if (TW.on && HLW.on && HLW.ok && HLW.pre && sc === scene) return; if ((sc === HLW.ps || sc === scene) && !this.getRenderTarget()) { crisp(sc === HLW.ps); if (sc === HLW.ps) trunks(); } return draw0.call(this, sc, cam); };
+
+/* ---------- sharp while you stand in the room ----------
+   A play is drawn with half of the screen's dots each way, to keep it smooth. The locker room is only a round picture and a few boards, so it can have nearly all of them: the words on the Challenges screen and the Stats board stay readable from across the room.
+   The moment you walk off it is back to what a play uses. Save battery, Performance graphics and a phone that can't keep up stay as they were. */
+const CRISP = { max: 2.5, on: false, pr: 0, slow: false, sum: 0, n: 0, t: 0 };
+function crisp(room) {
+  const now = performance.now(), sv = window.PHONESAVE || {}, pr = renderer.getPixelRatio();
+  if (CRISP.on) { const d = now - CRISP.t; if (d < 120 && (sv.gap || 0) < 20 && !sv.low) { CRISP.sum += d; if (++CRISP.n >= 90) { if (CRISP.sum / CRISP.n > 21) CRISP.slow = true; CRISP.sum = CRISP.n = 0; } } } CRISP.t = now;
+  const hi = Math.min(CRISP.max, window.devicePixelRatio || 1), want = room && TW.on && HLW.on && HLW.ok && (TW.ph === 'idle' || TW.ph === 'room') && !(window.JRN && JRN.on) && !CRISP.slow && !sv.on && !gfxLow() && hi > curPR;
+  if (want ? pr !== hi : CRISP.on) { CRISP.on = want; CRISP.sum = CRISP.n = 0; renderer.setPixelRatio(want ? hi : curPR); resize(); }
+}
+
+/* ---------- the Settings and Updates boxes, a good quarter bigger on a phone ----------
+   They are part of the room's round picture. hall/trunks.webp is the same pair, larger and with larger words, laid over them on the same wall; the gold reflection on the floor is the room's own, pulled as wide. */
+const TRK = { w: 7000, h: 2128, x0: 1707.5, x1: 2126, y0: 1169, ym: 1380, y1: 1566, im: null, done: false };
+{ const im = new Image(); im.onload = () => { TRK.im = im; }; im.src = 'hall/trunks.webp'; }
+function onWall(x0, y0, x1, y1, u0, v0, u1, v1, near) { /* a piece of the room's wall and floor, in dots of the round picture */
+  const nx = 24, ny = 24, pos = [], uv = [], idx = [], v = new THREE.Vector3();
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = i / nx, b = j / ny, lo = ((x0 + (x1 - x0) * a) / TRK.w * 2 - 1) * HLW.LON, la = (1 - (y0 + (y1 - y0) * b) / TRK.h * 2) * HLW.LAT, sl = Math.sin(la * HLW_R);
+    hlwDir(lo, la, Math.min(hlkWall(lo) / Math.cos(la * HLW_R), sl < -1e-3 ? 1.68 / -sl : 99) * near, v); pos.push(v.x, v.y, v.z); uv.push(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, c = a + nx + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }
+function trunks() {
+  if (TRK.done) { TRK.mat.color.copy(HLW.pm.color); return; } if (!TRK.im || !HLW.pm || !HLW.pm.map || !HLW.trk) return; TRK.done = true;
+  const K = TRK, add = (g, m, o) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; HLW.ps.add(q); return q; };
+  add(onWall(K.x0, K.y1 - 6, K.x1, K.h, 1799 / K.w, 1 - (K.y1 - 6) / K.h, K.x1 / K.w, 0, 1), HLW.pm, .01);
+  const t = new THREE.Texture(K.im); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; t.needsUpdate = true; K.mat = new THREE.MeshBasicMaterial({ map: t, color: HLW.pm.color.clone(), transparent: true, toneMapped: false, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+  add(onWall(K.x0, K.y0, K.x1, K.y1, 0, 1, 1, 0, 1), K.mat, .05);
+  const el = y => (1 - y / K.h * 2) * HLW.LAT, lo = x => (x / K.w * 2 - 1) * HLW.LON; HLW.trx = [lo(K.x0 - 12), lo(K.x1 + 12)]; /* where a finger counts: a little past the edges */
+  HLW.trk.forEach(q => { const up = q.k === 'settings', a = up ? K.y0 + 20 : K.ym, b = up ? K.ym : K.y1; q.m.geometry.dispose(); q.m.geometry = onWall(K.x0 + 3, a, K.x1 - 3, b, 0, 1, 1, 0, 1); q.m.material.side = THREE.DoubleSide; q.m.position.set(0, 0, 0); q.m.rotation.set(0, 0, 0); q.m.frustumCulled = false; q.e0 = el(up ? K.ym : K.y1 + 30); q.e1 = el(up ? K.y0 - 24 : K.ym); });
+}
 /* My locker has its own phone layout; sideways it gets the same one, set side by side */
 { const fix = () => { const m = HLW.rm; if (m && m.k === 'clips' && !m.el.classList.contains('sm')) m.el.classList.add('sm'); }; const o0 = hlwRoomOpen; hlwRoomOpen = function (k) { const r = o0.apply(this, arguments); if (k === 'clips') { fix(); const m = HLW.rm; if (m) new MutationObserver(fix).observe(m.el, { attributes: true, attributeFilter: ['class'] }); } return r; }; }
 const toast0 = window.toast; if (typeof toast0 === 'function') window.toast = function (tx) { if (TW.on && /^Running slow/.test(String(tx))) return; return toast0.apply(this, arguments); };

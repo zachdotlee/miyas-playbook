@@ -6809,7 +6809,7 @@ const MAPS = {
   china: { name: 'China', field: 'china', R: 120, ground: 'lawn', noApron: true, blurb: 'A red cliff above the clouds: a general of the Terracotta Army as tall as a mountain, his army as the crowd, a gold dragon through a giant ring of jade and the Great Wall.' }
 };
 /* the older sceneries are no longer offered: not in the picker, not in Random, not in the daily challenges. They still draw, for clips, drives and games saved on them. To bring one back, take it out of this list */
-const MAP_OFF = ['rooftop', 'moon', 'battleship', 'colosseum', 'jungle'];
+const MAP_OFF = ['backyard', 'rooftop', 'moon', 'battleship', 'colosseum', 'jungle'];
 const MAP_IDS = Object.keys(MAPS).filter(k => !MAP_OFF.includes(k)); if (MAP_OFF.includes(settings.field)) settings.field = 'stadium';
 const PW = 4096, PH = 1024, H0 = Math.round(PH * 0.66);
 const pano = () => { const c = document.createElement('canvas'); c.width = PW; c.height = PH; return [c, c.getContext('2d')]; };
@@ -9914,7 +9914,7 @@ function updateQB(h) {
     if (L > 0) S.runCtl = true;
     else { const bo = pl.bounce && S.t >= pl.bounce.at, t = bo ? toW(pl.bounce.lat, Math.max(qbP.z - S.los, -1) + (Math.abs(-qbP.x - pl.bounce.lat) < 1.5 ? 6 : 1.2)) : toW(S.zr && S.zr.dec === 'keep' ? (pl.keepLat || pl.lane) : pl.lane, Math.max(qbP.z - S.los, -1) + 6); wx = t.x - qbP.x; wz = t.z - qbP.z; /* (a bounce: along the line to the edge, then up) */ L = Math.hypot(wx, wz); if (L > 0) { wx /= L; wz /= L; top = R.top; } }
   }
-  if (top === 0 && L > 0) { wx /= L; wz /= L; top = R.top * (inp.f < 0 ? (inp.s ? (M.back + M.strafe) / 2 : M.back) : inp.f === 0 ? M.strafe : 1); }
+  if (top === 0 && L > 0) { wx /= L; wz /= L; top = R.top * (window.PHONEPLAY && PHONEPLAY.pace ? PHONEPLAY.pace(inp, M) : inp.f < 0 ? (inp.s ? (M.back + M.strafe) / 2 : M.back) : inp.f === 0 ? M.strafe : 1); }
   if (S.crossed) top *= 1 + 0.06 * clamp((R.mob - 0.5) * 2, 0, 1); // past the line the real runners open it up
   if (S.qbMove && S.t - S.qbMove.t >= S.qbMove.dur) S.qbMove = null;
   if (S.qbMove && S.qbMove.type === 'hesi') top *= S.t - S.qbMove.t < CONFIG.scramble.hesi.stutter ? CONFIG.scramble.hesi.slow : CONFIG.scramble.hesi.burst; // stutter, then go
@@ -21131,7 +21131,7 @@ const ABOUT_CARDS = [
   ['A real playbook', '50 pass concepts across 14 formations (Bunch, Empty, Trips, Twins, Stack, Pistol, I-form, Heavy and more), with TE-focused plays, max protection, play-action, screens and QB runs.'],
   ['Pick your QB', 'Play as real NFL quarterbacks with their own arm, accuracy, release, mobility and height, which changes what you can see over the line. Or try the Regular Guy at 5\'7" and see how small the window gets.'],
   ['Motion and hot routes', 'Before the snap, send a receiver in motion (N) to see how the defense reacts: a man defender running with him means man coverage, a zone that just shifts means zone. Then change any receiver\'s route on the spot with a hot route (Y), or flip the whole play to the other side.'],
-  ['Maps that come alive', 'Fifteen places to play, from stadiums in rain and snow to China, Egypt, a volcano, Las Vegas and San Francisco. Every so often something happens: Karl the Fog rolls in, Kīlauea shakes the ground, the tide floods the end zone, a storm brings lightning.']
+  ['Maps that come alive', 'Fourteen places to play, from stadiums in rain and snow to China, Egypt, a volcano, Las Vegas and San Francisco. Every so often something happens: Karl the Fog rolls in, Kīlauea shakes the ground, the tide floods the end zone, a storm brings lightning.']
 ];
 
 /* About page: what opens on the right when you click a card. img paths are files published next to the page. */
@@ -26682,9 +26682,9 @@ function hlwBoardDraw() { const c = HLW.bcv, x = c.getContext('2d'), W = c.width
   let n = 0, cm = 0, td = 0, it = 0, yd = 0, lg = 0; try { for (const r of THROWS) { n++; if (r.k === 'catch' || r.k === 'td') { cm++; yd += r.y > 0 ? r.y : 0; if (r.y > lg) lg = r.y; } if (r.k === 'td') td++; if (r.k === 'int') it++; } } catch (e) {}
   /* the board says what it is: ALL TIME on top (every throw saved on this computer, normal stats only), then this season, or the last day he played */
   const tot = L => { let n = 0, cm = 0, td = 0, yd = 0; for (const r of L) { n++; if (r.k === 'catch' || r.k === 'td') { cm++; yd += r.y > 0 ? r.y : 0; } if (r.k === 'td') td++; } return { n, cm, td, yd }; }, num = v => v.toLocaleString('en-US');
-  const rowOf = (y, big, o) => { [[num(o.n), 'THROWS'], [o.n ? Math.round(o.cm / o.n * 100) + '%' : '0%', 'COMPLETED'], [num(o.yd), 'YARDS'], [String(o.td), 'TOUCHDOWNS']].forEach((q, i) => { const cx = 44 + i * 300; x.fillStyle = i === 3 ? '#1b7a3a' : '#14171f'; x.font = 'italic 800 ' + big + 'px ' + TW_DF; x.fillText(q[0], cx, y, 280); x.fillStyle = '#1f4fb5'; x.font = '700 ' + (big > 120 ? 34 : 28) + 'px ' + TW_BF; x.fillText(q[1], cx + 4, y + (big > 120 ? 46 : 38)); }); };
-  x.fillStyle = '#14171f'; x.font = 'italic 800 92px ' + TW_DF; x.fillText('ALL TIME', 44, 100); x.fillStyle = '#c23a3a'; x.fillRect(44, 118, 230, 8); x.fillStyle = '#4a5266'; x.font = '600 30px ' + TW_BF; x.textAlign = 'right'; x.fillText('Every throw you have made. Saved on this computer.', W - 44, 92); x.textAlign = 'left';
-  if (!n) { x.fillStyle = '#1f4fb5'; x.font = '600 44px ' + TW_BF; x.fillText('Throw a few and your numbers go up on the board.', 46, 250); }
+  const rowOf = (y, big, o) => { [[num(o.n), 'THROWS'], [o.n ? Math.round(o.cm / o.n * 100) + '%' : '0%', 'COMPLETED'], [num(o.yd), 'YARDS'], [String(o.td), 'TOUCHDOWNS']].forEach((q, i) => { const cx = 44 + i * 300; x.fillStyle = i === 3 ? '#1b7a3a' : '#14171f'; x.font = 'italic 800 ' + big + 'px ' + TW_DF; x.fillText(q[0], cx, y, 280); x.fillStyle = '#1f4fb5'; x.font = '700 ' + (big > 120 ? 44 : 40) + 'px ' + TW_BF; x.fillText(q[1], cx + 4, y + (big > 120 ? 54 : 50), 276); }); };
+  x.fillStyle = '#14171f'; x.font = 'italic 800 92px ' + TW_DF; x.fillText('ALL TIME', 44, 100); x.fillStyle = '#c23a3a'; x.fillRect(44, 118, 230, 8); x.fillStyle = '#4a5266'; x.font = '600 40px ' + TW_BF; x.textAlign = 'right'; x.fillText('Every throw you have made on this phone', W - 44, 96, 880); x.textAlign = 'left';
+  if (!n) { x.fillStyle = '#1f4fb5'; x.font = '600 52px ' + TW_BF; x.fillText('Throw a few and your numbers go up on the board.', 46, 250, W - 92); }
   else { let all = { n: 0 }, sub = null, lab = ''; try { all = tot(THROWS); } catch (e) {} rowOf(290, 150, all);
     try { if (typeof SEASON !== 'undefined' && SEASON && SEASON.start) { sub = tot(THROWS.filter(r => (r.m === 'season' || r.sn) && r.t >= SEASON.start)); lab = 'THIS SEASON'; } } catch (e) {}
     if (!sub || !sub.n) { try { let last = 0; for (const r of THROWS) if (r.t > last) last = r.t; const d0 = new Date(last); d0.setHours(0, 0, 0, 0); if (last > 1e11) { sub = tot(THROWS.filter(r => r.t >= d0.getTime())); lab = 'THE LAST DAY YOU PLAYED'; } } catch (e) {} }
@@ -26786,7 +26786,7 @@ function hlwFrame(dt) { { const b_ = TW.ph !== 'idle'; if (HLW.busy !== b_) { HL
     const W = HLK[HLW.wk].W, g = TW.ph === 'room' ? 1 : HLW.g, tn = twSm(g / 0.45), u = twCl((g - 0.12) / 0.88, 0, 1), e = u * u * u * (u * (6 * u - 15) + 10), a = W.yaw * HLW_R; HLW.yaw = lerp(HLW.y0, W.yaw, tn); HLW.pit = lerp(HLW.p0, 0, tn); fov = lerp(HLW.f0 || base, hlkFov(HLW.wk, pc.aspect), e); { const hf = Math.atan(Math.tan(fov / 2 * HLW_R) * pc.aspect) / HLW_R, D = hlkWall(W.yaw < 0 ? -HLW.LON : HLW.LON), o = (HLW.LON - Math.abs(W.yaw)) * HLW_R, m = Math.abs(W.yaw) + Math.atan2(D * Math.sin(o), D * Math.cos(o) - W.back * e) / HLW_R - hf - 0.6, M = lerp(Math.min(m, Math.abs(W.yaw)), Math.abs(W.yaw), twSm((e - 0.5) / 0.4)); HLW.yaw = twCl(HLW.yaw, -M, M); } /* never past the edge of the picture on a wide screen */ pc.position.set(Math.sin(a) * W.back * e, 0, -Math.cos(a) * W.back * e); hlkAt(HLW.wk, -W.back * (1 - e)); const lu = HLK[HLW.wk].u.lum; lu.value = lerp(lu.value, 1, e); }
   pc.fov = fov; pc.rotation.set(HLW.pit * HLW_R, -HLW.yaw * HLW_R, 0); pc.updateProjectionMatrix(); pc.updateMatrixWorld();
   /* which place the pointer is on: every direction belongs to one, so there are no dead gaps */
-  let hov = -1, tk = -1; if (TW.ph === 'idle' && !HLW.set) { if (HLW.kf >= 0) hov = HLW.kf; else if (TW.inside && TW.moved) { _hlwR.setFromCamera(_hlwV.set(TW.px, TW.py), pc); const d = _hlwR.ray.direction, y = Math.atan2(d.x, -d.z) / HLW_R, el = Math.asin(twCl(d.y, -1, 1)) / HLW_R; tk = y > -60.6 && y < -49.4 ? HLW.trk.findIndex(q => el >= q.e0 && el < q.e1) : -1; hov = tk >= 0 ? -1 : HLW_P.findIndex(p => y >= p.y0 && y < p.y1); } } if (hov >= 0 && hov !== HLW.hov) hlwRoomPre(HLW_P[hov].k); HLW.hov = hov; HLW.tk = tk; HLW.trk.forEach((q, i) => { q.hv += ((i === tk ? 1 : 0) - q.hv) * Math.min(1, dt * 12); q.m.material.opacity = 0.3 * q.hv * on; }); if (TW.ui) TW.ui.classList.toggle('pt', (hov >= 0 || tk >= 0) && HLW.kf < 0);
+  let hov = -1, tk = -1; if (TW.ph === 'idle' && !HLW.set) { if (HLW.kf >= 0) hov = HLW.kf; else if (TW.inside && TW.moved) { _hlwR.setFromCamera(_hlwV.set(TW.px, TW.py), pc); const d = _hlwR.ray.direction, y = Math.atan2(d.x, -d.z) / HLW_R, el = Math.asin(twCl(d.y, -1, 1)) / HLW_R; tk = y > (HLW.trx ? HLW.trx[0] : -60.6) && y < (HLW.trx ? HLW.trx[1] : -49.4) ? HLW.trk.findIndex(q => el >= q.e0 && el < q.e1) : -1; hov = tk >= 0 ? -1 : HLW_P.findIndex(p => y >= p.y0 && y < p.y1); } } if (hov >= 0 && hov !== HLW.hov) hlwRoomPre(HLW_P[hov].k); HLW.hov = hov; HLW.tk = tk; HLW.trk.forEach((q, i) => { q.hv += ((i === tk ? 1 : 0) - q.hv) * Math.min(1, dt * 12); q.m.material.opacity = 0.3 * q.hv * on; }); if (TW.ui) TW.ui.classList.toggle('pt', (hov >= 0 || tk >= 0) && HLW.kf < 0);
   /* the names and the light on each place */
   const idle = TW.ph === 'idle', away = TW.ph === 'arm' ? 1 : twSm(HLW.g * 1.7);
   HLW_P.forEach((p, i) => { const h = idle && hov === i ? 1 : 0; p.hv += (h - p.hv) * Math.min(1, dt * 11); const tg = 1 + 0.1 * h; p.sv += ((tg - p.s) * 190 - p.sv * 15) * dt; p.s += p.sv * dt; const ap = twCl((lt - 0.42 - i * 0.05) / 0.3, 0, 1), sh = idle ? 1 : 1 - away;
@@ -33772,13 +33772,13 @@ if (PHST && CONFIG.rnr && CONFIG.rnr.on) { const R = document.documentElement, o
 <script src="body/rec.js?v=789cd59b"></script>
 <script src="body/saw.js?v=55dffaa0"></script>
 <script src="body/updates.js?v=5210e643"></script>
-<script src="hall/phone.js?v=7cfcd330"></script>
-<script src="hall/phone-play.js?v=b0c1a709"></script>
+<script src="hall/phone.js?v=6ef5c515"></script>
+<script src="hall/phone-play.js?v=3b352c5a"></script>
 <script src="hall/hold.js?v=3edf6577"></script>
 <script src="hall/phone-more.js?v=1db05be8"></script>
 <script src="hall/phone-pics.js?v=344c829d"></script>
 <script src="hall/phone-result.js?v=5796498d"></script>
-<script src="hall/phone-field.js?v=c02c57b4"></script>
+<script src="hall/phone-field.js?v=6aaf7952"></script>
 <script src="hall/phone-hud.js?v=8968651a"></script>
 <script src="hall/friend.js?v=186b781a"></script>
 <script src="hall/phone-clips.js?v=7ff541c9"></script>
